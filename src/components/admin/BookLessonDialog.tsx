@@ -92,7 +92,12 @@ export default function BookLessonDialog({
   const [bkKind, setBkKind] = useState<"paid" | "trial" | "makeup" | "bonus">(
     "paid",
   );
-  const [bkDuration, setBkDuration] = useState(30);
+  // Lesson length (owner, 27 Nov 2026): 30, 60 or 90 minutes for any kind of
+  // lesson; it sets the Google Calendar event's end. Default: 30 for a trial,
+  // 60 otherwise.
+  const [bkDuration, setBkDuration] = useState(60);
+  const durHours = Math.floor(Math.max(0, bkDuration || 0) / 60);
+  const durMins = Math.max(0, bkDuration || 0) % 60;
   const [bkNotes, setBkNotes] = useState("");
   const [bkBusy, setBkBusy] = useState(false);
   const [bkWarn, setBkWarn] = useState<string[] | null>(null);
@@ -103,6 +108,19 @@ export default function BookLessonDialog({
   // "Lecție în plus": same student, but a registration of its own (package used up).
   const [bkExtra, setBkExtra] = useState(false);
   const [bkStudents, setBkStudents] = useState<PrivateStudent[] | null>(null);
+
+  // Start + length, as "HH:MM" in Romania's time; setting it sets the length.
+  const toMin = (hhmm: string) => {
+    const [h, m] = hhmm.split(":").map(Number);
+    return (h ?? 0) * 60 + (m ?? 0);
+  };
+  const endTotal = toMin(bkTime) + (bkDuration || 0);
+  const endTime = `${String(Math.floor(endTotal / 60) % 24).padStart(2, "0")}:${String(endTotal % 60).padStart(2, "0")}`;
+  const setEndTime = (hhmm: string) => {
+    let diff = toMin(hhmm) - toMin(bkTime);
+    if (diff <= 0) diff += 24 * 60;
+    setBkDuration(diff);
+  };
 
   const reset = (initial?: {
     date: string;
@@ -125,7 +143,7 @@ export default function BookLessonDialog({
     setBkQuantity(1);
     setBkPaid(false);
     setBkKind("paid");
-    setBkDuration(30);
+    setBkDuration(60);
     setBkNotes("");
     setBkWarn(null);
     setBkStudentId("");
@@ -148,7 +166,10 @@ export default function BookLessonDialog({
           }
           setBkStudentId(s.id);
           // A website trial sign-up opened from its sheet: the free trial.
-          if (s.form_type === "trial") setBkKind("trial");
+          if (s.form_type === "trial") {
+            setBkKind("trial");
+            setBkDuration(30);
+          }
           setBkName(s.name ?? "");
           setBkEmail(s.email ?? "");
           setBkPhone(s.phone ?? "");
@@ -172,6 +193,7 @@ export default function BookLessonDialog({
     // A website trial sign-up: the lesson is the trial it asked for.
     if (s.form_type === "trial") {
       setBkKind("trial");
+      setBkDuration(30);
       setBkExtra(false);
     }
   };
@@ -191,6 +213,13 @@ export default function BookLessonDialog({
       ![y, m, d, hh, mm].every((n) => Number.isFinite(n))
     ) {
       toast({ title: "Data sau ora nu sunt valide", variant: "destructive" });
+      return;
+    }
+    if (!Number.isInteger(bkDuration) || bkDuration < 10 || bkDuration > 240) {
+      toast({
+        title: "Durata trebuie să fie între 10 și 240 de minute",
+        variant: "destructive",
+      });
       return;
     }
     setBkBusy(true);
@@ -219,9 +248,8 @@ export default function BookLessonDialog({
         quantity: bkKind === "paid" ? bkQuantity : 1,
         paid: bkKind === "paid" && bkPaid,
         ...(bkKind === "makeup" || bkKind === "bonus" ? { free: true } : {}),
-        ...(bkKind === "trial"
-          ? { trial: true, duration_min: bkDuration }
-          : {}),
+        ...(bkKind === "trial" ? { trial: true } : {}),
+        duration_min: bkDuration,
         ...(bkKind === "bonus" ? { bonus: true } : {}),
         notes: bkNotes.trim() || undefined,
         force,
@@ -372,14 +400,27 @@ export default function BookLessonDialog({
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-xs">Ora (ora României)</Label>
+            <Label className="text-xs">De la (ora României)</Label>
             <TimeField
-              label="Ora lecției"
+              label="Ora de început"
               value={bkTime}
               onChange={(hhmm) => {
                 setBkTime(hhmm);
                 setBkWarn(null);
               }}
+            />
+          </div>
+          {/* The lesson is set as an interval (owner, 27 Nov 2026): start and
+              end; the length is worked out from them, never typed. */}
+          <div className="space-y-1.5">
+            <Label className="text-xs">Până la</Label>
+            <TimeField
+              value={endTime}
+              onChange={(hhmm) => {
+                setEndTime(hhmm);
+                setBkWarn(null);
+              }}
+              label="Ora de final"
             />
           </div>
           <div className="space-y-1.5">
@@ -424,6 +465,7 @@ export default function BookLessonDialog({
                       setBkKind(kind);
                       if (kind !== "paid") setBkPaid(false);
                       if (kind === "trial") setBkDuration(30);
+                      else if (bkKind === "trial") setBkDuration(60);
                     }}
                   />
                   {label}
@@ -445,24 +487,33 @@ export default function BookLessonDialog({
               </p>
             )}
           </fieldset>
-          {bkKind === "trial" && (
-            <div className="space-y-1.5">
-              <Label className="text-xs">Durata probei (minute)</Label>
-              <Input
-                className="h-9"
-                type="number"
-                min={10}
-                max={240}
-                step={5}
-                value={bkDuration}
-                onChange={(e) =>
-                  setBkDuration(
-                    Math.min(240, Math.max(10, Number(e.target.value) || 30)),
-                  )
-                }
-              />
+          <div className="space-y-1.5">
+            <Label className="text-xs">Durata</Label>
+            {/* Worked out from "De la" and "Până la"; the quick picks only
+                move the end time. 10–240 min, the range booking-create
+                accepts. */}
+            <p
+              className="text-sm font-semibold tabular-nums"
+              data-testid="bk-duration"
+            >
+              {durHours > 0 ? `${durHours} h` : ""}
+              {durHours > 0 && durMins > 0 ? " " : ""}
+              {durMins > 0 || durHours === 0 ? `${durMins} min` : ""}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {[30, 60, 90].map((m) => (
+                <Button
+                  key={m}
+                  type="button"
+                  size="sm"
+                  variant={bkDuration === m ? "default" : "outline"}
+                  onClick={() => setBkDuration(m)}
+                >
+                  {m} min
+                </Button>
+              ))}
             </div>
-          )}
+          </div>
           {(!bkStudentId || bkExtra) && bkKind === "paid" && (
             <>
               <div className="space-y-1.5">
