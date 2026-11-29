@@ -78,6 +78,8 @@ import {
   packageNumbers,
 } from "../_shared/package-lessons.ts";
 import { syncPackageTitles } from "../_shared/package-titles.ts";
+import { creditState } from "../_shared/credit.ts";
+import { moneyReceived } from "../_shared/money-received.ts";
 
 function jsonResponseWith(cors: Record<string, string>) {
   return (body: unknown, status = 200) =>
@@ -539,6 +541,13 @@ Deno.serve(async (req) => {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean);
     const isAdmin = !!callerEmail && adminEmails.includes(callerEmail);
+    // Force delete is for the owner alone (OWNER_EMAIL, comma-separated).
+    // Unset means nobody: the safe default.
+    const ownerEmails = (Deno.env.get("OWNER_EMAIL") || "")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const isOwner = !!callerEmail && ownerEmails.includes(callerEmail);
 
     if (!isAdmin) {
       return jsonResponse({ error: "Neautorizat" });
@@ -661,7 +670,7 @@ Deno.serve(async (req) => {
     // accounts since October 2026): the game shows its teacher controls only
     // when this answers.
     if (action === "whoami") {
-      return jsonResponse({ isAdmin: true });
+      return jsonResponse({ isAdmin: true, isOwner });
     }
 
     // Student accounts: each student's saved Yalla progress (summary columns
@@ -5149,37 +5158,133 @@ Deno.serve(async (req) => {
     // are financial records and must never be deleted — only anonymized —
     // so the local payment trail survives (Stripe alone is not enough for
     // the admin's own history/exports).
-    if (action === "delete" && Array.isArray(ids) && ids.length > 0) {
+    // What a delete would take with it, per registration: shared by the
+    // read-only preview and by the delete itself.
+    const loadDeleteFacts = async (regIds: string[]) => {
       const { data: rows, error: rowsErr } = await supabase
         .from("registrations")
         .select(
-          "id, payment_status, paid_at, refunded_at, refunded_amount, stripe_subscription_id",
+          "id, name, payment_status, paid_at, refunded_at, refunded_amount, no_show_fee_status, subscription_status",
         )
-        .in("id", ids);
+        .in("id", regIds);
       if (rowsErr) throw rowsErr;
+      const [pay, book, req, exc, cred] = await Promise.all([
+        supabase
+          .from("registration_payments")
+          .select("registration_id, amount_lei, kind, method")
+          .in("registration_id", regIds),
+        supabase
+          .from("bookings")
+          .select("registration_id, start_at, status")
+          .in("registration_id", regIds),
+        supabase
+          .from("cancellation_requests")
+          .select("registration_id")
+          .in("registration_id", regIds),
+        supabase
+          .from("lesson_excusals")
+          .select("registration_id")
+          .in("registration_id", regIds),
+        supabase
+          .from("student_credits")
+          .select(
+            "id, registration_id, amount_lei, created_at, expires_at, refund_at_expiry, reminder_sent_at",
+          )
+          .in("registration_id", regIds),
+      ]);
+      for (const r of [pay, book, req, exc, cred]) if (r.error) throw r.error;
+      const creditIds = (cred.data ?? []).map((c: { id: string }) => c.id);
+      const uses = creditIds.length
+        ? await supabase
+            .from("student_credit_uses")
+            .select("credit_id, kind, amount_lei")
+            .in("credit_id", creditIds)
+        : { data: [], error: null };
+      if (uses.error) throw uses.error;
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const facts = (rows ?? []).map((r) => {
+        const payments = (pay.data ?? []).filter(
+          (p) => p.registration_id === r.id,
+        );
+        const money = moneyReceived(r, payments);
+        const bookings = (book.data ?? []).filter(
+          (b) => b.registration_id === r.id,
+        );
+        const credits = (cred.data ?? []).filter(
+          (c) => c.registration_id === r.id,
+        );
+        const creditsLei = credits.reduce(
+          (sum: number, c) => sum + Number(c.amount_lei ?? 0),
+          0,
+        );
+        const unspentLei = credits.reduce(
+          (sum: number, c) =>
+            sum +
+            creditState(
+              c,
+              (uses.data ?? []).filter((u) => u.credit_id === c.id),
+              now,
+            ).remainingLei,
+          0,
+        );
+        return {
+          id: r.id as string,
+          name: (r.name ?? "") as string,
+          blocked: money.blocked,
+          money_received_lei: money.receivedLei,
+          paid_by_stripe_without_rows: money.stripeWithoutRows,
+          payments: payments.length,
+          bookings: bookings.length,
+          upcoming_bookings: bookings.filter(
+            (b) => b.status === "confirmed" && b.start_at > nowIso,
+          ).length,
+          cancellation_requests: (req.data ?? []).filter(
+            (q) => q.registration_id === r.id,
+          ).length,
+          lesson_excusals: (exc.data ?? []).filter(
+            (q) => q.registration_id === r.id,
+          ).length,
+          credits: credits.length,
+          credits_lei: Math.round(creditsLei * 100) / 100,
+          credits_unspent_lei: Math.round(unspentLei * 100) / 100,
+        };
+      });
+      return facts;
+    };
 
-      const hasMoney = (r: {
-        payment_status?: string | null;
-        paid_at?: string | null;
-        refunded_at?: string | null;
-        refunded_amount?: number | null;
-        stripe_subscription_id?: string | null;
-      }) =>
-        ["paid", "refunded", "past_due"].includes(r.payment_status ?? "") ||
-        !!r.paid_at ||
-        !!r.refunded_at ||
-        (r.refunded_amount ?? 0) > 0 ||
-        !!r.stripe_subscription_id;
+    // Read-only: what deleting these sign-ups would lose.
+    if (
+      action === "preview_delete" &&
+      Array.isArray(ids) &&
+      ids.length > 0
+    ) {
+      return jsonResponse({
+        success: true,
+        data: await loadDeleteFacts(ids as string[]),
+      });
+    }
 
-      // force=true: admin explicitly confirmed (typed confirmation in the UI)
-      // that these are test rows; payment traces are deleted too.
+    if (action === "delete" && Array.isArray(ids) && ids.length > 0) {
+      // force=true skips the money check, so only the owner may send it.
       const force = body?.force === true;
+      if (force && !isOwner) {
+        return jsonResponse(
+          {
+            error:
+              "Ștergerea forțată este doar pentru proprietar." +
+              (ownerEmails.length === 0 ? " (lipsește OWNER_EMAIL)" : ""),
+          },
+          403,
+        );
+      }
+      const facts = await loadDeleteFacts(ids as string[]);
       const blocked = force
         ? []
-        : (rows ?? []).filter(hasMoney).map((r) => r.id);
+        : facts.filter((f) => f.blocked).map((f) => f.id);
       const deletable = force
-        ? (rows ?? []).map((r) => r.id)
-        : (rows ?? []).filter((r) => !hasMoney(r)).map((r) => r.id);
+        ? facts.map((f) => f.id)
+        : facts.filter((f) => !f.blocked).map((f) => f.id);
 
       if (deletable.length > 0) {
         // The lessons go with the registration (bookings cascade), so their
@@ -5221,17 +5326,42 @@ Deno.serve(async (req) => {
             });
           }
         }
+        // Force: the credits of these sign-ups go first (their uses cascade
+        // via credit_id); the FK alone would only detach them.
+        if (force) {
+          const { error: credDelErr } = await supabase
+            .from("student_credits")
+            .delete()
+            .in("registration_id", deletable);
+          if (credDelErr) throw credDelErr;
+        }
         const { error } = await supabase
           .from("registrations")
           .delete()
           .in("id", deletable);
         if (error) throw error;
         await supabase.from("audit_logs").insert(
-          deletable.map((rid) => ({
-            actor: callerEmail!,
-            action: force ? "force_delete" : "delete",
-            registration_id: rid,
-          })),
+          deletable.map((rid) => {
+            const f = facts.find((x) => x.id === rid);
+            return {
+              actor: callerEmail!,
+              action: force ? "force_delete" : "delete",
+              registration_id: rid,
+              // Counts and amounts only: no names, emails or phones.
+              ...(force && f
+                ? {
+                    details: {
+                      payments_count: f.payments,
+                      payments_lei: f.money_received_lei,
+                      credits_count: f.credits,
+                      credits_lei: f.credits_lei,
+                      cancellation_requests: f.cancellation_requests,
+                      bookings: f.bookings,
+                    },
+                  }
+                : {}),
+            };
+          }),
         );
       }
 
