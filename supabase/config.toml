@@ -7,6 +7,10 @@ project_id = "pzouzxgswccyhxhpgfwb"
     verify_jwt = false
   [functions.auth-email-hook]
     verify_jwt = false
+  [functions.site-email]
+    # Called only by our own server routes with the service-role key as the
+    # Bearer token; the function compares it itself and answers 401 otherwise.
+    verify_jwt = false
   [functions.create-month-payment]
     verify_jwt = false
   [functions.student-cancel]

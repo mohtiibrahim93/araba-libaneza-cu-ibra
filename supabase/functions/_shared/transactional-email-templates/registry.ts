@@ -36,6 +36,9 @@ import { template as adminGroupOverCapacity } from "./admin-group-over-capacity.
 import { template as creditExpiryReminder } from "./credit-expiry-reminder.tsx";
 import { template as cancelRequestReceived } from "./cancel-request-received.tsx";
 import { template as adminCancelRequest } from "./admin-cancel-request.tsx";
+import { template as adminContactMessage } from "./admin-contact-message.tsx";
+import { template as contactConfirmation } from "./contact-confirmation.tsx";
+import { template as bookingsAccess } from "./bookings-access.tsx";
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   "registration-confirmation": registrationConfirmation,
@@ -63,4 +66,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "credit-expiry-reminder": creditExpiryReminder,
   "cancel-request-received": cancelRequestReceived,
   "admin-cancel-request": adminCancelRequest,
+  "admin-contact-message": adminContactMessage,
+  "contact-confirmation": contactConfirmation,
+  "bookings-access": bookingsAccess,
 };

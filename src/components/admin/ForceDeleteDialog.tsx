@@ -151,9 +151,10 @@ const ForceDeleteDialog = ({
           <p className="rounded-md border border-destructive bg-destructive/10 p-2 text-sm font-medium text-destructive">
             {totalReceived > 0
               ? `A plătit ${totalReceived} lei.`
-              : "A plătit prin Stripe."}{" "}
-            Pentru un cursant real: anonimizează sau rambursează întâi (Termeni,
-            secțiunea 4).
+              : "A plătit prin Stripe."}
+            {
+              " Pentru un cursant real: anonimizează sau rambursează întâi (Termeni, secțiunea 4)."
+            }
           </p>
         )}
         {previews && (

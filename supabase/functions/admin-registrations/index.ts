@@ -74,6 +74,10 @@ import {
 import { notifyGoogleCancellations } from "../_shared/calendar-cancel-emails.ts";
 import { verifyRegistrationSignature } from "../_shared/registration-access.ts";
 import {
+  CONTACT_ACTIONS,
+  handleAdminContactAction,
+} from "../_shared/admin-contact.ts";
+import {
   countsAgainstPackage,
   packageNumbers,
 } from "../_shared/package-lessons.ts";
@@ -550,6 +554,16 @@ Deno.serve(async (req) => {
 
     if (!isAdmin) {
       return jsonResponse({ error: "Neautorizat" });
+    }
+
+    // Contact-form messages (list, handled, resend): in _shared/admin-contact.ts.
+    if (CONTACT_ACTIONS.includes(action)) {
+      const contactResponse = await handleAdminContactAction(action, body, {
+        supabase,
+        callerEmail: callerEmail!,
+        json: jsonResponse,
+      });
+      if (contactResponse) return contactResponse;
     }
 
     if (action === "update_contact") {

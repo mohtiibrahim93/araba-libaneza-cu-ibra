@@ -44,6 +44,7 @@ import {
   Clock,
   HeartPulse,
   Inbox,
+  Mail,
   UserPlus,
   Wallet,
   BarChart3,
@@ -74,6 +75,7 @@ const PagesAdmin = lazy(() => import("@/components/admin/PagesAdmin"));
 const SiteTextsAdmin = lazy(() => import("@/components/admin/SiteTextsAdmin"));
 const BacklinksAdmin = lazy(() => import("@/components/admin/BacklinksAdmin"));
 import CourseRequestsAdmin from "@/components/admin/CourseRequestsAdmin";
+import ContactMessagesAdmin from "@/components/admin/ContactMessagesAdmin";
 import BookingSettingsAdmin from "@/components/admin/BookingSettingsAdmin";
 import BookingsAdmin from "@/components/BookingsAdmin";
 import CalendarHealth from "@/components/admin/CalendarHealth";
@@ -192,6 +194,14 @@ const Admin = () => {
       try {
         await loadData();
         if (!cancelled) setAuthenticated(true);
+        void invokeAdmin<{ unhandled?: number }>({
+          action: "list_contact_messages",
+        })
+          .then(
+            ({ data }) =>
+              !cancelled && setUnhandledMessages(data?.unhandled ?? 0),
+          )
+          .catch(() => undefined);
         void invokeAdmin<{ isOwner?: boolean }>({ action: "whoami" })
           .then(({ data }) => !cancelled && setIsOwner(data?.isOwner === true))
           .catch(() => undefined);
@@ -350,6 +360,8 @@ const Admin = () => {
   const [personId, setPersonId] = useState<string | null>(null);
   const [calendarOk, setCalendarOk] = useState<boolean | null>(null);
   const [peopleToDo, setPeopleToDo] = useState(0);
+  // Contact-form messages nobody has marked "Rezolvat" yet (badge on "Mesaje").
+  const [unhandledMessages, setUnhandledMessages] = useState(0);
   const onTodayLoaded = useCallback((s: TodaySummary) => {
     setCalendarOk(s.calendarOk);
     setPeopleToDo(s.peopleToDo);
@@ -826,6 +838,13 @@ const Admin = () => {
           label: "Cereri de curs",
           icon: Inbox,
           hint: "Cereri pentru grupe care nu există încă",
+        },
+        {
+          value: "messages",
+          label: "Mesaje",
+          icon: Mail,
+          badge: unhandledMessages,
+          hint: "Mesajele din formularul de contact și starea emailurilor",
         },
         {
           value: "manual-signups",
@@ -1388,6 +1407,10 @@ const Admin = () => {
 
         <TabsContent value="course-requests" className="mt-0 space-y-6">
           <CourseRequestsAdmin />
+        </TabsContent>
+
+        <TabsContent value="messages" className="mt-0 space-y-6">
+          <ContactMessagesAdmin onUnhandledChange={setUnhandledMessages} />
         </TabsContent>
 
         <TabsContent value="manual-signups" className="mt-0 space-y-6">

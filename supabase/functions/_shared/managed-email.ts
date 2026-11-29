@@ -31,6 +31,8 @@ export interface SendTemplateEmailOptions {
   templateData?: Record<string, unknown>;
   /** Dedupes retries of the same logical send. */
   idempotencyKey?: string;
+  /** Where a reply goes for this send; wins over the template's own replyTo. */
+  replyTo?: string;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -138,6 +140,8 @@ export async function sendTemplateEmail(
     // A template that asks the reader to reply names where replies go; the
     // sender itself is a no-reply address.
     ...(template.replyTo ? { reply_to: template.replyTo } : {}),
+    // A per-send replyTo (the contact form's visitor) wins over the template's.
+    ...(options.replyTo ? { reply_to: options.replyTo } : {}),
   };
   const sendOptions = { apiKey, sendUrl: Deno.env.get("LOVABLE_SEND_URL") };
 

@@ -154,12 +154,16 @@ export const Route = createFileRoute("/api/public/bookings-access")({
           const path =
             parsed.data.lang === "en" ? "/en/my-bookings" : "/rezervari";
           const accessUrl = `${SITE_URL}${path}?token=${encodeURIComponent(token)}`;
-          const { sendTemplateEmail } =
-            await import("@/lib/email-templates/send-email");
+          const { sendSiteEmail } = await import("@/lib/siteEmail.server");
           try {
-            await sendTemplateEmail("bookings-access", email, {
+            const sent = await sendSiteEmail({
+              template: "bookings-access",
+              to: email,
               templateData: { accessUrl, lang: parsed.data.lang },
+              idempotencyKey: crypto.randomUUID(),
             });
+            if (!sent.ok && sent.reason !== "recipient_suppressed")
+              console.error("[bookings-access] email failed", sent.reason);
           } catch (error) {
             console.error("[bookings-access] email failed", error);
           }

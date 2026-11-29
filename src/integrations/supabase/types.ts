@@ -665,6 +665,12 @@ export type Database = {
           name: string
           phone: string | null
           source: string
+          confirm_error: string | null
+          confirm_status: string | null
+          confirmed_at: string | null
+          notified_at: string | null
+          notify_error: string | null
+          notify_status: string | null
         }
         Insert: {
           created_at?: string
@@ -676,6 +682,12 @@ export type Database = {
           name: string
           phone?: string | null
           source?: string
+          confirm_error?: string | null
+          confirm_status?: string | null
+          confirmed_at?: string | null
+          notified_at?: string | null
+          notify_error?: string | null
+          notify_status?: string | null
         }
         Update: {
           created_at?: string
@@ -687,6 +699,12 @@ export type Database = {
           name?: string
           phone?: string | null
           source?: string
+          confirm_error?: string | null
+          confirm_status?: string | null
+          confirmed_at?: string | null
+          notified_at?: string | null
+          notify_error?: string | null
+          notify_status?: string | null
         }
         Relationships: []
       }

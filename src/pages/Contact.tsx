@@ -40,6 +40,8 @@ import {
 } from "@/components/RegistrationForm/LeadFields";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { trackGenerateLead } from "@/lib/tracking";
+import { getRecaptchaToken } from "@/lib/recaptcha";
+import { supabase } from "@/integrations/supabase/client";
 import {
   GOOGLE_MAPS_PROFILE_URL,
   GOOGLE_REVIEW_URL,
@@ -54,7 +56,7 @@ const MAPS_URL = GOOGLE_MAPS_PROFILE_URL;
 const COPY = {
   ro: {
     h1: "Contact",
-    lead: "Scrie-ne despre cursuri, orare, niveluri sau grupele pentru copii. Răspundem de obicei în aceeași zi.",
+    lead: "Scrie-ne despre cursuri, orare, niveluri sau grupele pentru copii. Răspundem în cel mult 48 de ore.",
     formTitle: "Trimite un mesaj",
     formLead: "Completează formularul și îți răspundem pe email.",
     name: "Nume",
@@ -66,8 +68,7 @@ const COPY = {
     send: "Trimite mesajul",
     sending: "Se trimite…",
     sentTitle: "Mesajul a fost trimis",
-    sentBody:
-      "Îți răspundem pe emailul lăsat, de obicei în aceeași zi lucrătoare.",
+    sentBody: "Îți răspundem pe emailul lăsat, în cel mult 48 de ore.",
     sentAgain: "Trimite alt mesaj",
     channels: "Alte moduri de a ne scrie",
     whatsapp: "WhatsApp și telefon",
@@ -82,6 +83,8 @@ const COPY = {
     errPhone: "Numărul de telefon nu pare valid.",
     errMessage: "Scrie te rugăm câteva cuvinte în mesaj.",
     errGdpr: "Te rugăm să accepți politica de confidențialitate.",
+    errRecaptcha:
+      "Verificarea de securitate a eșuat. Te rugăm să încerci din nou.",
     errSend:
       "Mesajul nu a putut fi trimis. Încearcă din nou sau scrie-ne pe WhatsApp.",
     alt: "Preferi să vorbim direct? Rezervă o lecție de probă gratuită.",
@@ -92,7 +95,7 @@ const COPY = {
   },
   en: {
     h1: "Contact",
-    lead: "Write to us about courses, schedules, levels or the children's groups. We usually reply the same day.",
+    lead: "Write to us about courses, schedules, levels or the children's groups. We reply within 48 hours at most.",
     formTitle: "Send a message",
     formLead: "Fill in the form and we'll reply by email.",
     name: "Name",
@@ -104,8 +107,7 @@ const COPY = {
     send: "Send message",
     sending: "Sending…",
     sentTitle: "Message sent",
-    sentBody:
-      "We'll reply to the email you left, usually within the same working day.",
+    sentBody: "We'll reply to the email you left within 48 hours at most.",
     sentAgain: "Send another message",
     channels: "Other ways to reach us",
     whatsapp: "WhatsApp and phone",
@@ -120,6 +122,7 @@ const COPY = {
     errPhone: "That phone number doesn't look valid.",
     errMessage: "Please write a few words in your message.",
     errGdpr: "Please accept the privacy policy.",
+    errRecaptcha: "Security check failed. Please try again.",
     errSend:
       "The message couldn't be sent. Please try again, or message us on WhatsApp.",
     alt: "Rather talk in person? Book a free trial lesson.",
@@ -165,8 +168,38 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
     setGdprError(undefined);
     setSubmitting(true);
     try {
-      // The server route records the message and emails the centre's inbox
-      // with the visitor's address as Reply-To.
+      // reCAPTCHA v3, the same soft check the registration form uses: block
+      // only on Google's own verdict (a low score, no error codes). A missing
+      // token, a failed verify call or a broken key lets the message through;
+      // the per-IP and per-email rate limits in the route are the hard gate.
+      const recaptchaToken = await getRecaptchaToken("contact");
+      if (recaptchaToken) {
+        const { data: verify, error: verifyErr } =
+          await supabase.functions.invoke("verify-recaptcha", {
+            body: { token: recaptchaToken },
+          });
+        const configProblem =
+          !verify ||
+          (Array.isArray(verify.errors) && verify.errors.length > 0) ||
+          Boolean(verify.error);
+        if (verifyErr || configProblem) {
+          console.warn(
+            "[contact] recaptcha unavailable, proceeding",
+            verifyErr ?? verify,
+          );
+        } else if (verify.success === false) {
+          toast.error(c.errRecaptcha);
+          setSubmitting(false);
+          return;
+        }
+      } else {
+        console.warn(
+          "[contact] no recaptcha token — proceeding without verification",
+        );
+      }
+
+      // The server route records the message, emails the centre's inbox with
+      // the visitor's address as Reply-To and sends the visitor a confirmation.
       const response = await fetch("/api/public/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
