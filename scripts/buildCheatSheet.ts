@@ -148,7 +148,7 @@ const html = `<!doctype html>
 </div>
 
 <div class="page2">
-  <div class="cta">Pasul următor: vorbește 30 de minute cu un profesor nativ, gratuit și fără obligații.</div>
+  <div class="cta">Pasul următor: vorbește 50 de minute cu un profesor nativ, gratuit și fără obligații.</div>
   <p class="links">Rezervă proba: <b>centruldearabalibaneza.com/trial</b></p>
   <p class="links">Ghidul complet Arabizi: <b>centruldearabalibaneza.com/arabizi</b></p>
   <div class="foot">Centrul de Arabă Libaneză cu Ibra — București (Str. Icoanei 80) și online.</div>

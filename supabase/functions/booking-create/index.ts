@@ -7,6 +7,7 @@ import {
   gcalBusyOrNull,
   overlaps,
   candidateSlotsForDays,
+  slotStepFor,
   utcToZonedParts,
 } from "../_shared/booking.ts";
 import {
@@ -441,6 +442,7 @@ Deno.serve(async (req) => {
           et.slug === LEVEL_CHECK_SLUG ? LEVEL_CHECK_RULES : undefined,
         ),
         et.duration_min,
+        slotStepFor(et),
       );
       if (!offered.includes(startISO))
         return json(

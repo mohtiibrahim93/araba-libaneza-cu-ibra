@@ -18,8 +18,8 @@ describe("hand-booked private lessons", () => {
     "utf8",
   );
 
-  it("offers 30, 60, 90 or any length for every kind of lesson", () => {
-    expect(dialog).toContain("[30, 60, 90].map");
+  it("offers 30, 50, 60, 90 or any length for every kind of lesson", () => {
+    expect(dialog).toContain("[30, 50, 60, 90].map");
     expect(dialog).toContain("bkDuration < 10 ||");
     // Set as an interval: start and end; the length is worked out.
     expect(dialog).toContain("De la (ora României)");

@@ -105,7 +105,7 @@ Cursul pentru copii este un program interactiv, bazat pe joc, fizic, la centru. 
 
 ## Proba este gratuită
 
-Nu trebuie să plătești nimic ca să începi. Prima lecție este o [probă gratuită](/trial) de 30 de minute, fără nicio obligație — o rezervi online, îți alegi un interval și vorbești cu profesorul. Abia după ce vezi cum e, decizi dacă te înscrii.
+Nu trebuie să plătești nimic ca să începi. Prima lecție este o [probă gratuită](/trial) de 50 de minute, fără nicio obligație — o rezervi online, îți alegi un interval și vorbești cu profesorul. Abia după ce vezi cum e, decizi dacă te înscrii.
 
 ## Există costuri ascunse?
 
@@ -131,7 +131,7 @@ The kids course is an interactive, game-based program, in person at the centre. 
 
 ## The trial is free
 
-You don't have to pay anything to start. The first lesson is a [free trial](/trial) of 30 minutes, with no obligation — you book it online, pick a slot and talk to the teacher. Only after you see how it is do you decide whether to enrol.
+You don't have to pay anything to start. The first lesson is a [free trial](/trial) of 50 minutes, with no obligation — you book it online, pick a slot and talk to the teacher. Only after you see how it is do you decide whether to enrol.
 
 ## Are there hidden costs?
 

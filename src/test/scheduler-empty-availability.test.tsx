@@ -43,7 +43,7 @@ it("renders the empty state for an older backend without a date map", async () =
     vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          event_type: { name_ro: "Probă", name_en: "Trial", duration_min: 30 },
+          event_type: { name_ro: "Probă", name_en: "Trial", duration_min: 50 },
           slots: [],
           tz: "Europe/Bucharest",
         }),

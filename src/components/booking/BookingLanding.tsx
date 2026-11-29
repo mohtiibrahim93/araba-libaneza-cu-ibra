@@ -58,7 +58,7 @@ const BookingLanding = () => {
       id: "proba",
       Icon: Gift,
       title: en ? "Free trial lesson" : "Lecție de probă gratuită",
-      meta: en ? "30 min · 0 lei" : "30 min · 0 lei",
+      meta: en ? "50 min · 0 lei" : "50 min · 0 lei",
       text: en
         ? "We meet, you ask anything, and we find your level. Online any day, in person with 24 hours’ notice."
         : "Ne cunoaștem, întrebi orice și îți aflăm nivelul. Online în orice zi, fizic cu cel puțin 24 de ore înainte.",

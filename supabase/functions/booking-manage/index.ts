@@ -8,6 +8,7 @@ import {
   overlaps,
   utcToZonedParts,
   candidateSlotsForDays,
+  slotStepFor,
   passesTimingRules,
   cohortBusyForDays,
   ACTIVE_COHORT_SELECT,
@@ -403,6 +404,7 @@ Deno.serve(async (req) => {
             : undefined,
         ),
         et.duration_min,
+        slotStepFor(et),
       );
       const outsideAvailability =
         !offered.includes(startISO) ||

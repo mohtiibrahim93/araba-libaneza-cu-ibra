@@ -90,7 +90,7 @@ const PreturiPage = () => {
                 Icon: Gift,
                 title: en ? "Free trial" : "Lecție de probă",
                 price: "0 lei",
-                sub: "30 min",
+                sub: "50 min",
                 href: "/trial",
               },
               {
@@ -384,8 +384,8 @@ const PreturiPage = () => {
               </h2>
               <p className="text-foreground/80">
                 {en
-                  ? "30 minutes with Ibra: we meet, you ask anything, and we find your level. Once per person."
-                  : "30 de minute cu Ibra: ne cunoaștem, întrebi orice și îți aflăm nivelul. O singură dată de persoană."}
+                  ? "50 minutes with Ibra: we meet, you ask anything, and we find your level. Once per person."
+                  : "50 de minute cu Ibra: ne cunoaștem, întrebi orice și îți aflăm nivelul. O singură dată de persoană."}
               </p>
               {/* The no-show charge was said only on /trial (audit, 1 Nov
                   2026); "0 lei" on its own read as no strings attached. */}
@@ -481,8 +481,8 @@ const PreturiPage = () => {
               </h2>
               <p className="mt-1 text-white/85">
                 {en
-                  ? "30 minutes, 0 lei — we find the right course together."
-                  : "30 de minute, 0 lei — găsim împreună cursul potrivit."}
+                  ? "50 minutes, 0 lei — we find the right course together."
+                  : "50 de minute, 0 lei — găsim împreună cursul potrivit."}
               </p>
             </div>
             <Link

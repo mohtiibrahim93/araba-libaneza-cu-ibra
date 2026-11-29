@@ -174,8 +174,8 @@ const CursAdulti = () => {
           </h2>
           <p className="mt-1 text-foreground/75">
             {en
-              ? "30 minutes, 0 lei: we meet and find your level."
-              : "30 de minute, 0 lei: ne cunoaștem și îți aflăm nivelul."}
+              ? "50 minutes, 0 lei: we meet and find your level."
+              : "50 de minute, 0 lei: ne cunoaștem și îți aflăm nivelul."}
           </p>
         </div>
         <Link

@@ -488,6 +488,8 @@ export async function gcalDiagnose(
 export interface SlotEventType {
   slug: string;
   duration_min: number;
+  /** Minutes between offered starts; null/absent = the default 30. */
+  slot_step_min?: number | null;
   min_notice_hours?: number | null;
   max_advance_days?: number | null;
   /** In-person days (0 = Sunday); null = any day; absent on an old database. */
@@ -510,10 +512,19 @@ export const ACTIVE_COHORT_STATUSES = [
 ];
 
 /** Candidate slot starts (UTC ISO) from the availability rules for the given local days. */
+export const DEFAULT_SLOT_STEP_MIN = 30;
+
+/** Step between offered starts for a lesson type (its slot_step_min, else 30). */
+export function slotStepFor(et: { slot_step_min?: number | null }): number {
+  const n = Number(et.slot_step_min);
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_SLOT_STEP_MIN;
+}
+
 export function candidateSlotsForDays(
   days: LocalDay[],
   rules: AvailabilityRule[],
   durationMin: number,
+  stepMin: number = DEFAULT_SLOT_STEP_MIN,
 ): string[] {
   const rulesByDay = new Map<
     number,
@@ -530,7 +541,14 @@ export function candidateSlotsForDays(
     const windows = rulesByDay.get(weekdayInTzLocal(probe));
     if (!windows) continue;
     out.push(
-      ...generateSlotsForDate(day.y, day.m, day.d, windows, durationMin, 30),
+      ...generateSlotsForDate(
+        day.y,
+        day.m,
+        day.d,
+        windows,
+        durationMin,
+        stepMin,
+      ),
     );
   }
   return out;
@@ -612,7 +630,7 @@ export async function offeredSlot(
   const { data: et } = await supabase
     .from("booking_event_types")
     .select(
-      "slug,duration_min,min_notice_hours,max_advance_days,physical_weekdays,is_active",
+      "slug,duration_min,slot_step_min,min_notice_hours,max_advance_days,physical_weekdays,is_active",
     )
     .eq("slug", slug)
     .maybeSingle();
@@ -638,6 +656,7 @@ export async function offeredSlot(
       slug === LEVEL_CHECK_SLUG ? LEVEL_CHECK_RULES : undefined,
     ),
     et.duration_min,
+    slotStepFor(et),
   );
   return (
     offered.includes(iso) &&

@@ -178,7 +178,7 @@ const CursuriArabaBucuresti = () => (
       </p>
 
       <p>
-        Începe cu o <Link to="/trial">lecție de probă gratuită de 30 min</Link>,
+        Începe cu o <Link to="/trial">lecție de probă gratuită de 50 min</Link>,
         fizic la sală sau online.
       </p>
     </LandingLayout>

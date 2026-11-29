@@ -258,6 +258,7 @@ export type Database = {
           physical_weekdays: number[] | null
           price_cents: number
           requires_payment: boolean
+          slot_step_min: number | null
           slug: string
           updated_at: string
         }
@@ -277,6 +278,7 @@ export type Database = {
           physical_weekdays?: number[] | null
           price_cents?: number
           requires_payment?: boolean
+          slot_step_min?: number | null
           slug: string
           updated_at?: string
         }
@@ -296,6 +298,7 @@ export type Database = {
           physical_weekdays?: number[] | null
           price_cents?: number
           requires_payment?: boolean
+          slot_step_min?: number | null
           slug?: string
           updated_at?: string
         }

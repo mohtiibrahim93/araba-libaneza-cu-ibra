@@ -13,7 +13,7 @@ const FAQ = [
   },
   {
     q: "How much do the classes cost?",
-    a: `Group courses: ${PRICE.groupFromOnline} LEI / month online, ${PRICE.groupFromFizic} LEI / month in person in Bucharest (~€100 / €140). Private 1-on-1 lessons: ${PRICE.privateOnline} LEI online / ${PRICE.privateFizic} LEI in person, per 60 min (~€30 / €42). First 30-minute trial lesson is free.`,
+    a: `Group courses: ${PRICE.groupFromOnline} LEI / month online, ${PRICE.groupFromFizic} LEI / month in person in Bucharest (~€100 / €140). Private 1-on-1 lessons: ${PRICE.privateOnline} LEI online / ${PRICE.privateFizic} LEI in person, per 60 min (~€30 / €42). First 50-minute trial lesson is free.`,
   },
   {
     q: "When do the classes run?",
@@ -25,7 +25,7 @@ const FAQ = [
   },
   {
     q: "Is there a free trial?",
-    a: "Yes — a free 30-minute trial lesson with a native teacher. A secure card confirmation holds the spot, but the trial remains 0 LEI, with no obligation or auto-enrolment.",
+    a: "Yes — a free 50-minute trial lesson with a native teacher. A secure card confirmation holds the spot, but the trial remains 0 LEI, with no obligation or auto-enrolment.",
   },
 ];
 
@@ -107,7 +107,7 @@ const ArabicClassesNearMe = () => (
     </p>
 
     <p>
-      <Link to="/trial">Book the free 30-minute trial</Link> — you'll meet Ibra,
+      <Link to="/trial">Book the free 50-minute trial</Link> — you'll meet Ibra,
       see the method live, and decide whether in-person or online fits your life
       better.
     </p>

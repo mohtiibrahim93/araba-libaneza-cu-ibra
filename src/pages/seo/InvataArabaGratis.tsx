@@ -137,7 +137,7 @@ const InvataArabaGratis = () => (
         libaneză.
       </li>
       <li>
-        <Link to="/trial">Lecția de probă</Link> — 30 de minute cu profesor
+        <Link to="/trial">Lecția de probă</Link> — 50 de minute cu profesor
         nativ, fără plată.
       </li>
       <li>

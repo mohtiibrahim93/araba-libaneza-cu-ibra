@@ -59,7 +59,7 @@ export const HOME_META: Record<"ro" | "en", PageMeta> = {
 export const CURSURI_ARABA_META: PageMeta = {
   title: "Cursuri Arabă Libaneză A1–C2 | Prețuri și Niveluri",
   description:
-    "Toate cursurile de arabă libaneză într-un loc: grupe A1–C2, lecții private 1:1 și curs pentru copii, cu prețuri afișate. Probă gratuită de 30 de minute.",
+    "Toate cursurile de arabă libaneză într-un loc: grupe A1–C2, lecții private 1:1 și curs pentru copii, cu prețuri afișate. Probă gratuită de 50 de minute.",
 };
 
 /**

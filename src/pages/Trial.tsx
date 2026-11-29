@@ -24,7 +24,7 @@ const TrialPage = () => {
   // every page ended up with two titles and two descriptions.
 
   const facts = [
-    { Icon: Clock, text: "30 min" },
+    { Icon: Clock, text: "50 min" },
     { Icon: Wallet, text: "0 lei" },
     { Icon: CalendarDays, text: en ? "Online any day" : "Online în orice zi" },
     {

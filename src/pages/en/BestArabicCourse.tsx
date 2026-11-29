@@ -22,7 +22,7 @@ const FAQ = [
   },
   {
     q: "How much should a good Arabic course cost?",
-    a: "In Bucharest a serious group course runs 450–600 LEI per month and a private lesson 130–200 LEI per hour. Ours: 500 LEI / month for groups (2 × 90 min per week) and 150 LEI online / 210 LEI in person per 60-minute private lesson, with 15% off a package of 20. The first 30-minute trial lesson is free.",
+    a: "In Bucharest a serious group course runs 450–600 LEI per month and a private lesson 130–200 LEI per hour. Ours: 500 LEI / month for groups (2 × 90 min per week) and 150 LEI online / 210 LEI in person per 60-minute private lesson, with 15% off a package of 20. The first 50-minute trial lesson is free.",
   },
 ];
 
@@ -57,7 +57,7 @@ const BestArabicCourse = () => (
         Whatever you choose, judge it on three things: a native teacher,
         speaking in the first lesson, and public prices. Ours are taught by{" "}
         <strong>Ibra</strong>, online worldwide or in person in Bucharest, and
-        the first 30-minute lesson is free.
+        the first 50-minute lesson is free.
       </p>
     </DirectAnswer>
 
@@ -224,7 +224,7 @@ const BestArabicCourse = () => (
     </p>
     <p>
       The fastest way to find out whether it fits:{" "}
-      <Link to="/trial">the free 30-minute trial lesson</Link>.
+      <Link to="/trial">the free 50-minute trial lesson</Link>.
     </p>
   </EnLandingLayout>
 );

@@ -87,13 +87,13 @@ export default function BookLessonDialog({
   const [bkQuantity, setBkQuantity] = useState(1);
   const [bkPaid, setBkPaid] = useState(false);
   // The kind of lesson (owner, 2 Nov 2026): paid; free trial (its own
-  // registration, 30 min unless agreed otherwise); recuperare (free make-up,
+  // registration, 50 min unless agreed otherwise); recuperare (free make-up,
   // its own registration); bonus (the owner's gift, never counted).
   const [bkKind, setBkKind] = useState<"paid" | "trial" | "makeup" | "bonus">(
     "paid",
   );
-  // Lesson length (owner, 27 Nov 2026): 30, 60 or 90 minutes for any kind of
-  // lesson; it sets the Google Calendar event's end. Default: 30 for a trial,
+  // Lesson length (owner, 27 Nov 2026): 30, 50, 60 or 90 minutes for any kind of
+  // lesson; it sets the Google Calendar event's end. Default: 50 for a trial,
   // 60 otherwise.
   const [bkDuration, setBkDuration] = useState(60);
   const durHours = Math.floor(Math.max(0, bkDuration || 0) / 60);
@@ -168,7 +168,7 @@ export default function BookLessonDialog({
           // A website trial sign-up opened from its sheet: the free trial.
           if (s.form_type === "trial") {
             setBkKind("trial");
-            setBkDuration(30);
+            setBkDuration(50);
           }
           setBkName(s.name ?? "");
           setBkEmail(s.email ?? "");
@@ -193,7 +193,7 @@ export default function BookLessonDialog({
     // A website trial sign-up: the lesson is the trial it asked for.
     if (s.form_type === "trial") {
       setBkKind("trial");
-      setBkDuration(30);
+      setBkDuration(50);
       setBkExtra(false);
     }
   };
@@ -464,7 +464,7 @@ export default function BookLessonDialog({
                     onChange={() => {
                       setBkKind(kind);
                       if (kind !== "paid") setBkPaid(false);
-                      if (kind === "trial") setBkDuration(30);
+                      if (kind === "trial") setBkDuration(50);
                       else if (bkKind === "trial") setBkDuration(60);
                     }}
                   />
@@ -501,7 +501,7 @@ export default function BookLessonDialog({
               {durMins > 0 || durHours === 0 ? `${durMins} min` : ""}
             </p>
             <div className="flex flex-wrap gap-2">
-              {[30, 60, 90].map((m) => (
+              {[30, 50, 60, 90].map((m) => (
                 <Button
                   key={m}
                   type="button"

@@ -21,7 +21,7 @@ const FAQ = [
   },
   {
     q: "Cât costă cursul de arabă pentru adolescenți?",
-    a: "Aceleași prețuri ca la grupele de adulți: de la 500 lei/lună pentru grup (2 lecții de 90 min/săptămână), sau 150 lei/lecție online sau 210 lei fizic, de 60 min pentru meditații 1:1, cu reduceri la pachet. Prima lecție de probă de 30 de minute este gratuită.",
+    a: "Aceleași prețuri ca la grupele de adulți: de la 500 lei/lună pentru grup (2 lecții de 90 min/săptămână), sau 150 lei/lecție online sau 210 lei fizic, de 60 min pentru meditații 1:1, cu reduceri la pachet. Prima lecție de probă de 50 de minute este gratuită.",
   },
   {
     q: "Cât de mare este grupa?",
@@ -37,7 +37,7 @@ const FAQ = [
   },
   {
     q: "Cum știu dacă i se potrivește înainte să plătesc?",
-    a: "Prin lecția de probă gratuită de 30 de minute, online sau fizic (pentru adolescenții de 16+ care intră în grupele de adulți, sau când pornește cursul pentru adolescenți). Cardul se salvează în siguranță doar pentru confirmarea locului; proba rămâne 0 lei, iar dacă după cele 30 de minute nu vrei să continui, nu urmează nimic.",
+    a: "Prin lecția de probă gratuită de 50 de minute, online sau fizic (pentru adolescenții de 16+ care intră în grupele de adulți, sau când pornește cursul pentru adolescenți). Cardul se salvează în siguranță doar pentru confirmarea locului; proba rămâne 0 lei, iar dacă după cele 50 de minute nu vrei să continui, nu urmează nimic.",
   },
 ];
 
@@ -201,7 +201,7 @@ const CursuriArabaAdolescenti = () => (
         de 60 min, cu −15% de la 20 de lecții.
       </li>
       <li>
-        <strong>Lecție de probă (30 min):</strong> gratuită, cu părintele
+        <strong>Lecție de probă (50 min):</strong> gratuită, cu părintele
         prezent dacă dorește.
       </li>
     </ul>
@@ -267,7 +267,7 @@ const CursuriArabaAdolescenti = () => (
       </li>
       <li>
         <strong>Cum verific dacă i se potrivește?</strong> Cu{" "}
-        <Link to="/trial">lecția de probă gratuită de 30 de minute</Link>,
+        <Link to="/trial">lecția de probă gratuită de 50 de minute</Link>,
         înainte de orice plată. Dacă nu i se potrivește, nu urmează nimic.
       </li>
     </ul>

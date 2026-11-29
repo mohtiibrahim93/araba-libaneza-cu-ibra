@@ -222,8 +222,8 @@ const CatDureaza = () => {
           en: "Want to hear how it sounds?",
         }}
         text={{
-          ro: "30 de minute cu profesor nativ, gratuit — online sau fizic în București.",
-          en: "30 minutes with a native teacher, free — online or in person in Bucharest.",
+          ro: "50 de minute cu profesor nativ, gratuit — online sau fizic în București.",
+          en: "50 minutes with a native teacher, free — online or in person in Bucharest.",
         }}
         href="/trial"
         label={{ ro: "Rezervă lecția de probă", en: "Book the trial lesson" }}

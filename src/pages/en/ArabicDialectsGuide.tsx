@@ -353,7 +353,7 @@ const ArabicDialectsGuide = () => (
       taught in Romanian or in English, are open for registration — see the{" "}
       <Link to="/cursuri/grup/a1?mod=online">A1 online page</Link> for the dates
       and free places. Either way, the{" "}
-      <Link to="/trial">trial lesson is free</Link> — 30 minutes, 0 LEI, no
+      <Link to="/trial">trial lesson is free</Link> — 50 minutes, 0 LEI, no
       obligation.
     </p>
   </EnLandingLayout>

@@ -12,7 +12,7 @@ Generat la build din registrul de rute — nu edita manual.
 - [Găsește cursul de arabă potrivit pentru tine](/cursuri): Răspunde la trei întrebări scurte — pentru cine, online sau fizic, grup sau privat — și îți arătăm cursurile de arabă libaneză care ți se potrivesc.
 - [Arabă Libaneză pentru Adolescenți | Curs 11–17 ani](/cursuri-araba-adolescenti): Adolescenții de 11–17 ani învață arabă libaneză prin conversație, muzică și social media, online sau în București. Lecție de probă gratuită.
 - [Cursuri Arabă București 2026 | Prima Lecție Gratuită](/cursuri-araba-bucuresti): Cursuri de arabă în București, str. Icoanei 80: grupe mici A1–C2 de la 700 lei/lună, meditații 1:1 și curs pentru copii. Prima lecție de probă e gratuită.
-- [Cursuri Arabă Libaneză A1–C2 | Prețuri și Niveluri](/cursuri-limba-araba): Toate cursurile de arabă libaneză într-un loc: grupe A1–C2, lecții private 1:1 și curs pentru copii, cu prețuri afișate. Probă gratuită de 30 de minute.
+- [Cursuri Arabă Libaneză A1–C2 | Prețuri și Niveluri](/cursuri-limba-araba): Toate cursurile de arabă libaneză într-un loc: grupe A1–C2, lecții private 1:1 și curs pentru copii, cu prețuri afișate. Probă gratuită de 50 de minute.
 - [Cursuri Arabă Libaneză — Adulți (18+)](/cursuri/adulti): Cursuri de arabă libaneză pentru adulți (18+): grupe mici A1–C2 de la 500 lei/lună sau lecții private 1:1, online sau fizic în București.
 - [Cursuri de Arabă Libaneză pentru Copii — București](/cursuri/copii): Cursuri de arabă libaneză pentru copii 6–10 ani, în București. Învățare prin jocuri, activități și povești, cu profesor nativ libanez.
 - [Curs de Grup de Arabă Libaneză (A1–C2) — București & online](/cursuri/grup): Curs de grup de arabă libaneză cu profesor nativ. Niveluri A1–C2, grupe mici (max. 6 online, 10 fizic), fizic în București sau online. De la 500 LEI / lună.
@@ -29,7 +29,7 @@ Generat la build din registrul de rute — nu edita manual.
 - [Arabă Libaneză în Familie — Copii Bilingvi și Părinți | Ghid](/araba-in-familie): Cum crești un copil bilingv româno-libanez: rutine zilnice, expresii de acasă și cursuri pentru copii și părinți, în București sau online.
 - [Arabă Libaneză pentru Partener și Familie | Curs 1:1](/araba-pentru-partener): Învață expresii libaneze pentru partener și familie, de la alintări la urări la masă. Curs 1:1 cu profesor nativ, online sau în București.
 - [Arabizi: ce înseamnă 2, 3, 5 și 7 în arabă](/arabizi): Învață ce înseamnă cifrele 2, 3, 5, 7 și 8 în Arabizi, cu tabel complet, exemple din mesaje și cheat-sheet PDF gratuit.
-- [Rezervă o lecție — Arabă Libaneză cu Ibra](/booking): Rezervă o lecție de probă gratuită de 30 de minute sau înscrie-te la un curs de arabă libaneză cu profesor nativ — online sau fizic în București.
+- [Rezervă o lecție — Arabă Libaneză cu Ibra](/booking): Rezervă o lecție de probă gratuită de 50 de minute sau înscrie-te la un curs de arabă libaneză cu profesor nativ — online sau fizic în București.
 - [Ce Arabă Să Înveți în 2026: Libaneză, Standard sau Egipteană](/ce-araba-sa-inveti): Compară araba libaneză, standard și egipteană. Vezi ce se vorbește în familie, la muncă sau în călătorii și alege varianta potrivită în 5 minute.
 - [Cel mai bun curs de arabă în 2026 | Ghid de alegere](/cel-mai-bun-curs-de-araba): Compară cursurile de arabă: libaneză sau standard, grup, privat, online ori aplicații. Vezi prețuri, criterii și greșeli de evitat înainte să alegi.
 - [Dialecte Arabe: Levantin, Egiptean, Golf și Maghreb](/dialecte-arabe): Ghid clar al dialectelor arabe: levantin, egiptean, din Golf, maghrebin și irakian. Vezi cine pe cine înțelege și ce dialect merită învățat.
@@ -95,7 +95,7 @@ Generat la build din registrul de rute — nu edita manual.
 - [Languages of Lebanon: Lebanese Arabic, MSA, French, English](/en/blog/limbile-vorbite-in-liban): A complete guide to the languages of Lebanon — Lebanese Arabic, Modern Standard Arabic, French and English. Who speaks what, and why Lebanese Arabic is the key.
 - [Numbers in Lebanese Arabic: from 0 to 1000 (with a table)](/en/blog/numere-in-araba-libaneza): How to count in Lebanese Arabic: digits 0–10, tens, hundreds and thousands, in Arabizi and Arabic script — plus how to ask a price and give a phone number.
 - [The first 20 Lebanese Arabic phrases (with pronunciation)](/en/blog/primele-20-de-expresii-libaneze): The 20 most useful Lebanese phrases for beginners — greetings, politeness, café, taxi — written in Arabizi with pronunciation and translation.
-- [Book a Lesson — Lebanese Arabic with Ibra](/en/booking): Book a free 30-minute trial lesson or enrol on a Lebanese Arabic course with a native teacher — online, or in person in Bucharest. No card needed.
+- [Book a Lesson — Lebanese Arabic with Ibra](/en/booking): Book a free 50-minute trial lesson or enrol on a Lebanese Arabic course with a native teacher — online, or in person in Bucharest. No card needed.
 - [Lebanese Arabic Courses — Group, 1-on-1 & Kids](/en/courses): Lebanese Arabic courses with a native teacher: small groups A1–C2, private 1-on-1 lessons and a children's course. Online or in person in Bucharest.
 - [Lebanese Arabic Courses for Adults (18+)](/en/courses/adults): Lebanese Arabic for adults: A1–C2 group classes or private 1-on-1 lessons, online or in person in Bucharest, with a native teacher.
 - [Lebanese Arabic for Children (6–10) — Bucharest](/en/courses/children): Lebanese Arabic classes for children aged 6 to 10 in Bucharest. Learning through games, songs and stories with a native Lebanese teacher.
@@ -115,7 +115,7 @@ Generat la build din registrul de rute — nu edita manual.
 - [Privacy Policy — Lebanese Arabic with Ibra](/en/privacy): How the Lebanese Arabic Center collects, uses, stores and protects your personal data, in line with GDPR — and how to ask for a copy or its deletion.
 - [Free Level Test — Lebanese Arabic with Ibra](/en/quiz): Find out your Lebanese Arabic level (A1–C2) in two minutes and see which course fits. Free, no sign-up needed.
 - [Terms and Conditions — Lebanese Arabic with Ibra](/en/terms): The terms for enrolling on a Lebanese Arabic course with Ibra: bookings, payment, rescheduling, cancellations and refunds, and how the lessons run.
-- [Free Lebanese Arabic Trial Lesson | Ibra](/en/trial): Book a free Lebanese Arabic trial lesson with a native teacher — online or in person in Bucharest. 30 minutes, no obligation.
+- [Free Lebanese Arabic Trial Lesson | Ibra](/en/trial): Book a free Lebanese Arabic trial lesson with a native teacher — online or in person in Bucharest. 50 minutes, no obligation.
 
 ## Legal
 

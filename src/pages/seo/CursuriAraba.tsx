@@ -194,7 +194,7 @@ const CursuriAraba = () => (
         cum alegi cel mai bun curs de arabă
       </Link>
       . Sau începi direct cu{" "}
-      <Link to="/trial">lecția de probă gratuită de 30 de minute</Link>.
+      <Link to="/trial">lecția de probă gratuită de 50 de minute</Link>.
     </p>
   </LandingLayout>
 );

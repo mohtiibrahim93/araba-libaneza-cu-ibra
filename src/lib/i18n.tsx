@@ -453,16 +453,16 @@ export const translations = {
     kidsDepositRetryCta: "Încearcă din nou plata avansului",
     bookingIntroTitle: "Ultimul pas: rezervă-ți sesiunea gratuită de probă",
     bookingIntroDesc:
-      "30 de minute cu Ibra — vorbim despre obiectivele tale și îți răspund la întrebări. Prima sesiune este gratuită.",
+      "50 de minute cu Ibra — vorbim despre obiectivele tale și îți răspund la întrebări. Prima sesiune este gratuită.",
     trialPageTitle: "Lecție gratuită de probă",
     // "Fără obligații" stopped being the whole truth when the scheduler grew a
     // Stripe card confirmation: the visitor met the card only after clicking
     // through, which is the worst place to learn about it. Say it up front.
     trialPageSubtitle:
-      "30 de minute, 0 lei. Îți confirmi locul cu cardul, fără nicio plată. Online oricând, sau fizic în București, rezervat cu cel puțin 24 de ore înainte.",
+      "50 de minute, 0 lei. Îți confirmi locul cu cardul, fără nicio plată. Online oricând, sau fizic în București, rezervat cu cel puțin 24 de ore înainte.",
     trialPageSeoTitle: "Lecție gratuită de arabă libaneză | Ibra",
     trialPageSeoDesc:
-      "Rezervă o lecție gratuită de 30 de minute cu Ibra. Proba costă 0 lei; locul se confirmă cu cardul, fără plată.",
+      "Rezervă o lecție gratuită de 50 de minute cu Ibra. Proba costă 0 lei; locul se confirmă cu cardul, fără plată.",
     // Explanatory copy below the form. /trial was 67 words of visible text —
     // thin enough that Google can decline to index it — while being one of the
     // pages we most want indexed. Every claim here is already stated elsewhere
@@ -499,7 +499,7 @@ export const translations = {
     bookingLandingPricesP:
       "Grupa pornește de la {groupOnline} lei/lună online, respectiv {groupFizic} lei/lună fizic — prețul crește pe măsură ce urci în nivel. Lecțiile private sunt {priv} lei ședința de 60 de minute online ({privFizic} lei fizic), cu −15% la pachetul de 20 de lecții. Plata se face lunar sau integral; plata integrală a cursului are −15%. Proba rămâne 0 lei; cardul se salvează în siguranță doar pentru confirmarea locului.",
     bookingLandingWhichP:
-      "Dacă nu ai mai studiat cu noi, începe cu proba gratuită: 30 de minute în care ne cunoaștem, îți răspund la întrebări și stabilim de unde pornești. Dacă știi deja ce vrei — grupă, lecții 1:1 sau curs pentru copii — mergi direct la înscriere.",
+      "Dacă nu ai mai studiat cu noi, începe cu proba gratuită: 50 de minute în care ne cunoaștem, îți răspund la întrebări și stabilim de unde pornești. Dacă știi deja ce vrei — grupă, lecții 1:1 sau curs pentru copii — mergi direct la înscriere.",
     bookingLandingWhereH2: "Unde au loc lecțiile",
     bookingLandingWhereP:
       "Online pe Zoom, de oriunde, sau fizic la Raduga Creative Center, Strada Icoanei 80, București. Proba fizică se programează în orice zi, cu cel puțin 24 de ore înainte; online, în orice zi cu locuri libere.",
@@ -508,10 +508,10 @@ export const translations = {
       "Sloturile se rezervă cu cel puțin 12 ore înainte și cu cel mult 30 de zile în avans. Primești confirmarea pe email, cu un link din care poți anula sau reprograma.",
     trialWhatH2: "Ce se întâmplă în lecția de probă",
     trialWhatP:
-      "Sunt 30 de minute cu Ibra, profesor nativ din Liban. Vorbim despre motivul pentru care vrei să înveți arabă libaneză — familie, călătorie, muncă sau curiozitate — și îți răspund la întrebări despre cursuri, ritm și program. Nu e un test: nu ai nevoie de nicio pregătire și nu trebuie să știi niciun cuvânt în arabă.",
+      "Sunt 50 de minute cu Ibra, profesor nativ din Liban. Vorbim despre motivul pentru care vrei să înveți arabă libaneză — familie, călătorie, muncă sau curiozitate — și îți răspund la întrebări despre cursuri, ritm și program. Nu e un test: nu ai nevoie de nicio pregătire și nu trebuie să știi niciun cuvânt în arabă.",
     trialWhyH2: "De ce merită înainte să te înscrii",
     trialWhyP:
-      "Proba există ca să cunoști instructorul, să testezi metoda și să vezi dacă formatul ți se potrivește înainte de a plăti ceva. Dacă după cele 30 de minute simți că nu e pentru tine, nu se întâmplă nimic — nu ceri anulare, nu explici nimic.",
+      "Proba există ca să cunoști instructorul, să testezi metoda și să vezi dacă formatul ți se potrivește înainte de a plăti ceva. Dacă după cele 50 de minute simți că nu e pentru tine, nu se întâmplă nimic — nu ceri anulare, nu explici nimic.",
     trialHowH2: "Cum funcționează programarea",
     // These four describe the order of the page, so they moved when the page
     // did: the times come first now, and the details are asked for last.
@@ -618,9 +618,9 @@ export const translations = {
     bookingPageSubtitlePaid:
       "Alege un slot disponibil. Vei primi confirmarea pe email.",
     bookingPageSubtitleTrial:
-      "30 de minute, gratuit. Vei primi confirmarea pe email.",
+      "50 de minute, gratuit. Vei primi confirmarea pe email.",
     bookingTrialSeoDesc:
-      "Programează o lecție gratuită de 30 de minute de arabă libaneză. 0 lei; locul se confirmă cu cardul, confirmare pe email.",
+      "Programează o lecție gratuită de 50 de minute de arabă libaneză. 0 lei; locul se confirmă cu cardul, confirmare pe email.",
     // NativeScheduler
     schedulerNameRequired: "Completează numele și emailul",
     nameRequiredError: "Completează numele.",
@@ -1416,13 +1416,13 @@ export const translations = {
     kidsDepositRetryCta: "Retry deposit payment",
     bookingIntroTitle: "Last step: book your free trial session",
     bookingIntroDesc:
-      "30 minutes with Ibra — we'll discuss your goals and answer your questions. The first session is free.",
+      "50 minutes with Ibra — we'll discuss your goals and answer your questions. The first session is free.",
     trialPageTitle: "Free trial lesson",
     trialPageSubtitle:
-      "30 minutes, 0 lei. You confirm the spot with your card, with nothing charged. Online any day, or in person in Bucharest, booked at least 24 hours ahead.",
+      "50 minutes, 0 lei. You confirm the spot with your card, with nothing charged. Online any day, or in person in Bucharest, booked at least 24 hours ahead.",
     trialPageSeoTitle: "Free trial lesson — Lebanese Arabic",
     trialPageSeoDesc:
-      "Book a free 30-minute lesson with Ibra. The trial is 0 lei; your card confirms the spot, with no payment.",
+      "Book a free 50-minute lesson with Ibra. The trial is 0 lei; your card confirms the spot, with no payment.",
     schedulerPhysicalTrialWeekend:
       "At the Bucharest centre, a trial is booked at least 24 hours ahead. For an earlier time, choose online.",
     quizWhatH2: "What the quiz does",
@@ -1455,7 +1455,7 @@ export const translations = {
     bookingLandingPricesP:
       "Groups start at {groupOnline} lei/month online, or {groupFizic} lei/month in person — the price rises with the level. Private lessons are {priv} lei per 60-minute session online ({privFizic} lei in person), with −15% on a package of 20. You pay monthly or in full; paying for the whole course upfront takes −15% off. The trial remains 0 lei; your card is stored securely only to confirm the spot.",
     bookingLandingWhichP:
-      "If you have not studied with us before, start with the free trial: 30 minutes to meet, answer your questions and work out where you begin. If you already know what you want — a group, 1:1 lessons, or a course for children — go straight to enrolment.",
+      "If you have not studied with us before, start with the free trial: 50 minutes to meet, answer your questions and work out where you begin. If you already know what you want — a group, 1:1 lessons, or a course for children — go straight to enrolment.",
     bookingLandingWhereH2: "Where lessons happen",
     bookingLandingWhereP:
       "Online over Zoom from anywhere, or in person at Raduga Creative Center, Strada Icoanei 80, Bucharest. In-person trials are on any day, booked at least 24 hours ahead; online, any day with a free slot.",
@@ -1467,7 +1467,7 @@ export const translations = {
       "Thirty minutes with Ibra, a native teacher from Lebanon. We talk about why you want to learn Lebanese Arabic — family, travel, work or curiosity — and he answers your questions about the courses, the pace and the schedule. It is not a test: nothing to prepare, and you do not need to know a single word of Arabic.",
     trialWhyH2: "Why it is worth doing before you enrol",
     trialWhyP:
-      "The trial exists so you can meet the teacher, try the method and see whether the format suits you before paying for anything. If after those 30 minutes it is not for you, nothing happens — no cancellation to request, nothing to explain.",
+      "The trial exists so you can meet the teacher, try the method and see whether the format suits you before paying for anything. If after those 50 minutes it is not for you, nothing happens — no cancellation to request, nothing to explain.",
     trialHowH2: "How booking works",
     trialHowLi1:
       "Choose the format — online on any open day, or in person at the Bucharest centre, booked at least 24 hours ahead.",
@@ -1569,9 +1569,9 @@ export const translations = {
     bookingPageSubtitlePaid:
       "Pick an available slot. You'll receive a confirmation email.",
     bookingPageSubtitleTrial:
-      "30 minutes, free. You'll receive a confirmation email.",
+      "50 minutes, free. You'll receive a confirmation email.",
     bookingTrialSeoDesc:
-      "Schedule a free 30-minute Lebanese Arabic lesson. 0 lei; your card confirms the spot, email confirmation provided.",
+      "Schedule a free 50-minute Lebanese Arabic lesson. 0 lei; your card confirms the spot, email confirmation provided.",
     // NativeScheduler
     schedulerNameRequired: "Fill in name and email",
     nameRequiredError: "Fill in your name.",

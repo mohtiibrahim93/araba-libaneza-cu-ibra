@@ -31,7 +31,7 @@ const FAQ = [
   },
   {
     q: "How much does 1-on-1 tutoring cost?",
-    a: "150 LEI online / 210 LEI in person per 60-minute lesson (~€30 / €42), with an automatic package discount: 15% off 20 lessons. The first 30-minute trial lesson is free. No subscription, no lock-in.",
+    a: "150 LEI online / 210 LEI in person per 60-minute lesson (~€30 / €42), with an automatic package discount: 15% off 20 lessons. The first 50-minute trial lesson is free. No subscription, no lock-in.",
   },
   {
     q: "What is your cancellation and rescheduling policy?",
@@ -43,7 +43,7 @@ const FAQ = [
   },
   {
     q: "Do you offer a trial lesson?",
-    a: "Yes — a free 30-minute trial. We assess your current level, understand your goal (travel, family, exam, business, kids), and you decide whether the method fits before committing.",
+    a: "Yes — a free 50-minute trial. We assess your current level, understand your goal (travel, family, exam, business, kids), and you decide whether the method fits before committing.",
   },
   {
     q: "How do you track progress?",
@@ -79,7 +79,7 @@ const ArabicTutor = () => (
         with the Arabic script kept optional.
       </p>
       <p>
-        The first 30-minute lesson is free: a card confirms the slot, and
+        The first 50-minute lesson is free: a card confirms the slot, and
         nothing is charged for it.
       </p>
     </DirectAnswer>
@@ -103,7 +103,7 @@ const ArabicTutor = () => (
         },
         {
           icon: ShieldCheck,
-          title: "Free 30-min trial",
+          title: "Free 50-min trial",
           desc: "Card confirmation secures the spot; the trial remains 0 LEI.",
         },
       ].map(({ icon: Icon, title, desc }) => (
@@ -176,12 +176,12 @@ const ArabicTutor = () => (
         (15% off)
       </li>
       <li>
-        <strong>Trial lesson:</strong> free, 30 min
+        <strong>Trial lesson:</strong> free, 50 min
       </li>
     </ul>
 
     <p>
-      <Link to="/trial">Book the free trial</Link> — 30 minutes, 0 LEI, no
+      <Link to="/trial">Book the free trial</Link> — 50 minutes, 0 LEI, no
       obligation. If it clicks, we schedule your first paid lesson before you
       leave the call.
     </p>

@@ -557,7 +557,7 @@ const WeekLessons = () => {
                     const s = parts(new Date(b.start_at));
                     const e = parts(new Date(b.end_at));
                     const top = (s.hour - startHour + s.minute / 60) * HOUR_PX;
-                    // At least 50 minutes tall, so a 30-minute trial is still readable.
+                    // At least 50 minutes tall, so a short lesson is still readable.
                     const mins = Math.max(
                       50,
                       (e.hour - s.hour) * 60 + (e.minute - s.minute),

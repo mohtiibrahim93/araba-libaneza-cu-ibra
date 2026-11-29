@@ -6,6 +6,7 @@ import {
   overlaps,
   utcToZonedParts,
   candidateSlotsForDays,
+  slotStepFor,
   passesTimingRules,
   cohortBusyForDays,
   ACTIVE_COHORT_SELECT,
@@ -94,6 +95,7 @@ Deno.serve(async (req) => {
         slug === LEVEL_CHECK_SLUG ? LEVEL_CHECK_RULES : undefined,
       ),
       et.duration_min,
+      slotStepFor(et),
     );
     const now = Date.now();
     let filtered = candidates.filter(

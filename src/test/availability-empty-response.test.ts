@@ -3,7 +3,7 @@ import * as rules from "../../supabase/functions/_shared/schedule-rules";
 import { loadEdgeHandler, loadEdgeModule } from "./helpers/edge-handler";
 
 it("returns an empty date map when opening hours produce no candidates", async () => {
-  const eventType = { slug: "trial", duration_min: 30 };
+  const eventType = { slug: "trial", duration_min: 50 };
   const db = {
     from: (table: string) => {
       const query = {

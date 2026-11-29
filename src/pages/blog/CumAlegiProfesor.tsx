@@ -76,8 +76,8 @@ const CumAlegiProfesor = () => {
             en: "How much you speak in a lesson matters more than how much the teacher explains.",
           },
           {
-            ro: "O lecție de probă îți spune în 30 de minute mai mult decât orice descriere.",
-            en: "A trial lesson tells you more in 30 minutes than any course description.",
+            ro: "O lecție de probă îți spune în 50 de minute mai mult decât orice descriere.",
+            en: "A trial lesson tells you more in 50 minutes than any course description.",
           },
         ]}
       />

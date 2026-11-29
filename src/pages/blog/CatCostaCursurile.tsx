@@ -166,8 +166,8 @@ const CatCostaCursurile = () => {
           : "Nu trebuie să plătești nimic ca să începi. Prima lecție este o "}
         <Link to="/trial">{en ? "free trial" : "probă gratuită"}</Link>
         {en
-          ? " of 30 minutes, with no obligation — you book it online, pick a slot and talk to the teacher. Only after you see how it is do you decide whether to enrol."
-          : " de 30 de minute, fără nicio obligație — o rezervi online, îți alegi un interval și vorbești cu profesorul. Abia după ce vezi cum e, decizi dacă te înscrii."}
+          ? " of 50 minutes, with no obligation — you book it online, pick a slot and talk to the teacher. Only after you see how it is do you decide whether to enrol."
+          : " de 50 de minute, fără nicio obligație — o rezervi online, îți alegi un interval și vorbești cu profesorul. Abia după ce vezi cum e, decizi dacă te înscrii."}
       </p>
 
       <InlineCta

@@ -67,7 +67,7 @@ const Email = ({
         </Text>
         <Hr style={hr} />
         <Text style={text}>
-          Următorul pas natural: 30 de minute de conversație cu un profesor
+          Următorul pas natural: 50 de minute de conversație cu un profesor
           nativ, gratuit și fără nicio obligație — online sau fizic în
           București.
         </Text>

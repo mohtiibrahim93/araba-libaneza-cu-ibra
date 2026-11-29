@@ -66,7 +66,7 @@ export const FAQ_CONTENT: Record<"ro" | "en", { groups: FAQGroup[] }> = {
           },
           {
             q: "Cât costă, ce politică de anulare aveți și există o lecție de probă?",
-            a: "Prețurile sunt transparente, fără costuri ascunse — plată lunară sau integrală (cu 15% reducere). Anularea cu cel puțin 7 zile înainte de start îți aduce banii înapoi, minus comisionul Stripe; după prima lecție plătești doar lecțiile ținute; după a doua lecție, luna în curs devine credit (6 luni) sau lecții private, iar lunile viitoare neîncepute se returnează. Prima lecție este o probă gratuită de 30 de minute.",
+            a: "Prețurile sunt transparente, fără costuri ascunse — plată lunară sau integrală (cu 15% reducere). Anularea cu cel puțin 7 zile înainte de start îți aduce banii înapoi, minus comisionul Stripe; după prima lecție plătești doar lecțiile ținute; după a doua lecție, luna în curs devine credit (6 luni) sau lecții private, iar lunile viitoare neîncepute se returnează. Prima lecție este o probă gratuită de 50 de minute.",
           },
           {
             q: "Aveți recenzii de la cursanți și cât de repede se văd rezultatele?",
@@ -205,7 +205,7 @@ export const FAQ_CONTENT: Record<"ro" | "en", { groups: FAQGroup[] }> = {
           {
             q: "Există lecție de probă?",
             featured: true,
-            a: `Da — o lecție de probă gratuită de 30 de minute, ca să cunoști instructorul, să testezi metoda și să vezi dacă formatul ți se potrivește înainte de înscriere. Proba costă 0 lei, dar locul se confirmă cu cardul prin Stripe (nu se încasează nimic atunci). Poți anula sau reprograma gratuit cu cel puțin 24 de ore înainte; la neprezentare sau anulare mai târzie se reține ${PRICE.noShowFee} lei, cât o lecție privată.`,
+            a: `Da — o lecție de probă gratuită de 50 de minute, ca să cunoști instructorul, să testezi metoda și să vezi dacă formatul ți se potrivește înainte de înscriere. Proba costă 0 lei, dar locul se confirmă cu cardul prin Stripe (nu se încasează nimic atunci). Poți anula sau reprograma gratuit cu cel puțin 24 de ore înainte; la neprezentare sau anulare mai târzie se reține ${PRICE.noShowFee} lei, cât o lecție privată.`,
           },
           {
             q: "Ce nivel CEFR voi atinge după curs?",
@@ -303,7 +303,7 @@ export const FAQ_CONTENT: Record<"ro" | "en", { groups: FAQGroup[] }> = {
           },
           {
             q: "How much does it cost, what's the cancellation policy, and is there a trial lesson?",
-            a: "Prices are transparent with no hidden fees — monthly or pay-in-full (with a 15% discount). Cancel at least 7 days before the start and you get your money back, minus the Stripe fee; after the first lesson you pay only for the lessons held; after the second lesson, the current month becomes credit (6 months) or private lessons, and future months not yet started are refunded. The first lesson is a free 30-minute trial.",
+            a: "Prices are transparent with no hidden fees — monthly or pay-in-full (with a 15% discount). Cancel at least 7 days before the start and you get your money back, minus the Stripe fee; after the first lesson you pay only for the lessons held; after the second lesson, the current month becomes credit (6 months) or private lessons, and future months not yet started are refunded. The first lesson is a free 50-minute trial.",
           },
           {
             q: "Do you have student reviews, and how quickly will I see results?",
@@ -442,7 +442,7 @@ export const FAQ_CONTENT: Record<"ro" | "en", { groups: FAQGroup[] }> = {
           {
             q: "Is there a trial lesson?",
             featured: true,
-            a: `Yes — a free 30-minute trial lesson so you can meet the instructor, test the method, and see whether the format suits you before enrolling. The trial costs 0 lei, but the spot is confirmed with your card through Stripe (nothing is charged then). You can cancel or reschedule free of charge at least 24 hours ahead; a no-show or a later cancellation is charged ${PRICE.noShowFee} lei, the price of a private lesson.`,
+            a: `Yes — a free 50-minute trial lesson so you can meet the instructor, test the method, and see whether the format suits you before enrolling. The trial costs 0 lei, but the spot is confirmed with your card through Stripe (nothing is charged then). You can cancel or reschedule free of charge at least 24 hours ahead; a no-show or a later cancellation is charged ${PRICE.noShowFee} lei, the price of a private lesson.`,
           },
           {
             q: "What CEFR level will I reach after the course?",

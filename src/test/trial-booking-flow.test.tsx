@@ -102,7 +102,7 @@ describe("free-trial booking through email verification", () => {
             event_type: {
               name_ro: "Probă",
               name_en: "Trial",
-              duration_min: 30,
+              duration_min: 50,
             },
             slots: [slot],
             slots_by_date: { [date]: [slot] },

@@ -282,7 +282,7 @@ const LandingLayout = ({
                 Începe cu o lecție de probă gratuită
               </h2>
               <p className="text-white/85">
-                30 de minute cu profesor nativ — online sau fizic în București.
+                50 de minute cu profesor nativ — online sau fizic în București.
                 Fără nicio obligație.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">

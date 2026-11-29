@@ -4,7 +4,7 @@ import LandingLayout from "@/components/seo/LandingLayout";
 const FAQ = [
   {
     q: "Cât costă o meditație de arabă?",
-    a: "150 lei/lecție online și 210 lei fizic (60 min) pentru meditații 1:1, cu reducere automată la pachetul de 20 de lecții: −15%. Prima lecție de probă (30 min) este gratuită, ca să vezi cum lucrăm înainte să te decizi.",
+    a: "150 lei/lecție online și 210 lei fizic (60 min) pentru meditații 1:1, cu reducere automată la pachetul de 20 de lecții: −15%. Prima lecție de probă (50 min) este gratuită, ca să vezi cum lucrăm înainte să te decizi.",
   },
   {
     q: "Meditațiile sunt fizic sau online?",
@@ -92,9 +92,9 @@ const MeditatiiAraba = () => (
       </table>
     </div>
     <p>
-      Prima lecție de probă (30 min) este gratuită. Rezervi direct din{" "}
+      Prima lecție de probă (50 min) este gratuită. Rezervi direct din{" "}
       <Link to="/cursuri/private">pagina de lecții private</Link> sau începi cu{" "}
-      <Link to="/trial">proba gratuită de 30 min</Link>.
+      <Link to="/trial">proba gratuită de 50 min</Link>.
     </p>
 
     <h2>Cum arată o meditație tipică</h2>

@@ -252,14 +252,14 @@ const STATIC_ROUTES: Route[] = [
     path: "/en/trial",
     title: "Free Lebanese Arabic Trial Lesson | Ibra",
     description:
-      "Book a free Lebanese Arabic trial lesson with a native teacher — online or in person in Bucharest. 30 minutes, no obligation.",
+      "Book a free Lebanese Arabic trial lesson with a native teacher — online or in person in Bucharest. 50 minutes, no obligation.",
     lang: "en",
   },
   {
     path: "/en/booking",
     title: "Book a Lesson — Lebanese Arabic with Ibra",
     description:
-      "Book a free 30-minute trial lesson or enrol on a Lebanese Arabic course with a native teacher — online, or in person in Bucharest. No card needed.",
+      "Book a free 50-minute trial lesson or enrol on a Lebanese Arabic course with a native teacher — online, or in person in Bucharest. No card needed.",
     lang: "en",
   },
   {
@@ -415,7 +415,7 @@ const STATIC_ROUTES: Route[] = [
     path: "/booking",
     title: "Rezervă o lecție — Arabă Libaneză cu Ibra",
     description:
-      "Rezervă o lecție de probă gratuită de 30 de minute sau înscrie-te la un curs de arabă libaneză cu profesor nativ — online sau fizic în București.",
+      "Rezervă o lecție de probă gratuită de 50 de minute sau înscrie-te la un curs de arabă libaneză cu profesor nativ — online sau fizic în București.",
   },
   {
     path: "/quiz",

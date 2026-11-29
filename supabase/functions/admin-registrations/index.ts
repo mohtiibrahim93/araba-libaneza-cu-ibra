@@ -4776,7 +4776,7 @@ Deno.serve(async (req) => {
       const free = b.free === true;
       const force = b.force === true;
       // A free trial booked by hand (owner, 2 Nov 2026): its own trial
-      // registration and the 30-minute trial lesson, never a paid lesson on a
+      // registration and the 50-minute trial lesson, never a paid lesson on a
       // student's package. The one-trial-per-email rule still applies.
       const trial = b.trial === true;
       // A bonus lesson, the owner's gift (2 Nov 2026): on an existing
@@ -4902,7 +4902,7 @@ Deno.serve(async (req) => {
           },
           body: JSON.stringify({
             // "paid" is the private 60-minute lesson in booking_event_types;
-            // "trial" the free 30-minute one.
+            // "trial" the free 50-minute one.
             event_type: trial ? "trial" : "paid",
             ...(bonus ? { bonus: true } : {}),
             ...(Number.isInteger(durationMin) &&

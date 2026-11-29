@@ -252,7 +252,7 @@ export const COURSE_PICKS: Recommendation[] = [
   {
     to: "/trial",
     label: { ro: "Lecție de probă gratuită", en: "Free trial lesson" },
-    note: { ro: "30 de minute, 0 lei", en: "30 minutes, 0 LEI" },
+    note: { ro: "50 de minute, 0 lei", en: "50 minutes, 0 LEI" },
   },
 ];
 

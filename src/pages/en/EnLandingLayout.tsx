@@ -259,7 +259,7 @@ const EnLandingLayout = ({
                 Start with a free trial lesson
               </h2>
               <p className="text-muted-foreground">
-                30 minutes with a native teacher — online worldwide or in person
+                50 minutes with a native teacher — online worldwide or in person
                 in Bucharest. No obligation.
               </p>
               <div className="flex flex-col sm:flex-row gap-3 justify-center">

@@ -228,7 +228,7 @@ const CelMaiBunCursAraba = () => (
     </p>
     <p>
       Cel mai simplu mod de a afla dacă e cursul potrivit pentru tine:{" "}
-      <Link to="/trial">lecția de probă gratuită de 30 de minute</Link>. Sau
+      <Link to="/trial">lecția de probă gratuită de 50 de minute</Link>. Sau
       răspunde la <Link to="/quiz">quizul de 30 de secunde</Link> și îți
       recomandăm formatul.
     </p>

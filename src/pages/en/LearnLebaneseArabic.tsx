@@ -32,7 +32,7 @@ const FAQ = [
   },
   {
     q: "How much do Lebanese Arabic courses cost?",
-    a: "Group courses start at 500 LEI / month (≈ €100) online, with monthly or full-payment options (15% discount for the full level). Private 1-on-1 lessons are 150 LEI / lesson online (≈ €30) and 210 LEI in person. A 30-minute trial lesson is free.",
+    a: "Group courses start at 500 LEI / month (≈ €100) online, with monthly or full-payment options (15% discount for the full level). Private 1-on-1 lessons are 150 LEI / lesson online (≈ €30) and 210 LEI in person. A 50-minute trial lesson is free.",
   },
   {
     q: "Is Levantine Arabic the same as Lebanese Arabic?",
@@ -80,7 +80,7 @@ const LearnLebaneseArabic = () => (
         from {ONLINE_PRICES.groupMonthly.A1} RON a month, and private 1-on-1
         lessons are {ONLINE_PRICES.privateLesson} RON for 60 minutes. In-person
         courses cost {Math.round((PHYSICAL_MULTIPLIER - 1) * 100)}% more than
-        online. The first 30-minute trial lesson is free.
+        online. The first 50-minute trial lesson is free.
       </p>
       <p>
         Reading and writing the Arabic script is optional and comes later:
@@ -346,7 +346,7 @@ const LearnLebaneseArabic = () => (
 
     <h2>Start learning Lebanese Arabic today</h2>
     <p>
-      Book a free 30-minute trial lesson. Your card securely confirms the spot,
+      Book a free 50-minute trial lesson. Your card securely confirms the spot,
       but the trial remains 0 LEI. Join, chat, and see if the method fits you —
       online worldwide or in person in Bucharest.
     </p>
