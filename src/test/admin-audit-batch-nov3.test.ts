@@ -35,15 +35,9 @@ describe("small admin fixes", () => {
     );
   });
 
-  it("the selection bar floats instead of pushing the table (#7) and force delete is local-only (P1-5)", () => {
+  it("the selection bar floats instead of pushing the table (#7)", () => {
     const admin = read("src/pages/Admin.tsx");
     expect(admin).toMatch(/fixed inset-x-4 bottom-4/);
-    const force = admin.slice(
-      admin.indexOf("import.meta.env.DEV &&"),
-      admin.indexOf("Forțează ștergerea (test)"),
-    );
-    expect(force.length).toBeGreaterThan(0);
-    expect(force.length).toBeLessThan(600);
   });
 
   it("the sidebar says the school's full name (#8)", () => {

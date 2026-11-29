@@ -83,6 +83,7 @@ const AnalyticsAdmin = lazy(() => import("@/components/admin/AnalyticsAdmin"));
 import TodayAdmin, { type TodaySummary } from "@/components/admin/TodayAdmin";
 import StudentProgressAdmin from "@/components/admin/StudentProgressAdmin";
 import CreditsAdmin from "@/components/admin/CreditsAdmin";
+import ForceDeleteDialog from "@/components/admin/ForceDeleteDialog";
 import KidsSlotsAdmin from "@/components/admin/KidsSlotsAdmin";
 const AuditLogAdmin = lazy(() => import("@/components/admin/AuditLogAdmin"));
 const CardOverridesAdmin = lazy(
@@ -191,6 +192,9 @@ const Admin = () => {
       try {
         await loadData();
         if (!cancelled) setAuthenticated(true);
+        void invokeAdmin<{ isOwner?: boolean }>({ action: "whoami" })
+          .then(({ data }) => !cancelled && setIsOwner(data?.isOwner === true))
+          .catch(() => undefined);
         // Read Google Calendar once on opening, so a lesson moved, added or
         // deleted there shows here at once rather than at the next 15-minute
         // run. In the background: the panel is usable meanwhile, and the
@@ -424,7 +428,7 @@ const Admin = () => {
     setSelected(allFilteredSelected ? new Set() : new Set(filteredIds));
   };
 
-  const [forceText, setForceText] = useState("");
+  const [isOwner, setIsOwner] = useState(false);
   const handleDelete = async (force = false) => {
     if (selected.size === 0) return;
     setDeleting(true);
@@ -444,7 +448,7 @@ const Admin = () => {
         title: `${deleted} șters${deleted === 1 ? "ă" : "e"}`,
         description:
           blocked > 0
-            ? `${blocked} au plăți și nu pot fi șterse — folosește „Anonimizează" (păstrează banii, șterge datele personale).`
+            ? `${blocked} au primit bani și nu pot fi șterse — folosește „Anonimizează" (păstrează banii, șterge datele personale).`
             : undefined,
         variant: blocked > 0 ? "destructive" : undefined,
       });
@@ -1278,43 +1282,15 @@ const Admin = () => {
                     </AlertDialogFooter>
                   </AlertDialogContent>
                 </AlertDialog>
-                {/* Deletes paid registrations and their bookings: for test
-                    data on a local build only, never in the live admin. */}
-                {import.meta.env.DEV && (
-                  <AlertDialog onOpenChange={(o) => !o && setForceText("")}>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="outline" size="sm" disabled={deleting}>
-                        <Trash2 className="w-4 h-4" />
-                        Forțează ștergerea (test)
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Ștergere forțată</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Șterge {selected.size} înscrier
-                          {selected.size === 1 ? "e" : "i"} chiar dacă au plăți,
-                          inclusiv rezervările legate. Folosește doar pentru
-                          înscrieri de test. Scrie STERGE pentru a confirma.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <input
-                        value={forceText}
-                        onChange={(e) => setForceText(e.target.value)}
-                        placeholder="STERGE"
-                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      />
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Anulează</AlertDialogCancel>
-                        <AlertDialogAction
-                          disabled={forceText.trim().toUpperCase() !== "STERGE"}
-                          onClick={() => handleDelete(true)}
-                        >
-                          Șterge forțat
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                {/* Owner only (whoami.isOwner; the server checks OWNER_EMAIL). */}
+                {isOwner && (
+                  <ForceDeleteDialog
+                    count={selected.size}
+                    ids={Array.from(selected)}
+                    disabled={deleting}
+                    deleting={deleting}
+                    onConfirm={() => handleDelete(true)}
+                  />
                 )}
               </div>
             </div>

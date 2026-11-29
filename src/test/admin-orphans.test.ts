@@ -107,6 +107,18 @@ describe("the two orphaned features now have screens", () => {
     expect(audit).toContain("Ștergere forțată");
   });
 
+  it("force delete is owner-only and counts money by what was received", () => {
+    const fn = read("supabase/functions/admin-registrations/index.ts");
+    expect(fn).toContain('Deno.env.get("OWNER_EMAIL")');
+    expect(fn).toContain("if (force && !isOwner)");
+    expect(fn).toContain("Ștergerea forțată este doar pentru proprietar.");
+    expect(fn).toContain("(lipsește OWNER_EMAIL)");
+    expect(fn).toContain("return jsonResponse({ isAdmin: true, isOwner })");
+    // a bare stripe_subscription_id no longer blocks a plain delete
+    const del = fn.slice(fn.indexOf('action === "delete" &&'));
+    expect(del.slice(0, 6000)).not.toContain("stripe_subscription_id");
+  });
+
   it("gives the last unused action a home, and the hidden editor a door", () => {
     // list_card_overrides was the last admin action with no caller — redundant
     // rather than orphaned, since useCardOverrides.ts reads the table directly.

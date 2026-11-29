@@ -78,7 +78,6 @@ import {
   packageNumbers,
 } from "../_shared/package-lessons.ts";
 import { syncPackageTitles } from "../_shared/package-titles.ts";
-import { creditState } from "../_shared/credit.ts";
 import { moneyReceived } from "../_shared/money-received.ts";
 
 function jsonResponseWith(cors: Record<string, string>) {
