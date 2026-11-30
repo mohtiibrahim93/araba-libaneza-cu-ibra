@@ -7,6 +7,14 @@
  * invoice, session or payment-intent id) is unique, so a redelivered event
  * records nothing twice. months_paid is then the number of months covered,
  * the same count admin-registrations writes for a payment the owner records.
+ *
+ * Billing that follows the course (owner, 29 Nov 2026; group-billing-
+ * timing.ts): the sign-up invoice may pay two months (`months`), and someone
+ * who joined a group already under way pays from the month they joined
+ * (`startsAtMonth`). The months before it are not owed (the lessons missed
+ * are made up for free), so on that first payment they are recorded as
+ * granted, with no money, and the payment covers the month joined; the
+ * following monthly invoices then cover the months after it, in order.
  */
 import { groupMonths, type MonthPaymentRow } from "./group-months.ts";
 import { GROUP_MONTHS } from "./prices.ts";
@@ -15,7 +23,19 @@ export interface OnlinePayment {
   ref: string;
   amountLei: number;
   paidAt: string;
+  /** Months this one payment covers (one_month_each); 1 when not given. */
+  months?: number;
+  /**
+   * The course month the student joined at, for the sign-up payment of a
+   * subscription that follows the course. Used only while nothing is
+   * recorded on the sign-up yet.
+   */
+  startsAtMonth?: number;
 }
+
+/** Note on the months before the one joined: not owed, made up for free. */
+export const JOINED_LATER_NOTE =
+  "Intrat în grupă mai târziu: lunile dinainte nu se plătesc, lecțiile pierdute se recuperează gratuit.";
 
 // deno-lint-ignore no-explicit-any
 export async function recordOnlineGroupMonths(
@@ -56,20 +76,50 @@ export async function recordOnlineGroupMonths(
       ] ??
       GROUP_MONTHS.A1;
 
-    for (const p of payments) {
-      if (!(p.amountLei > 0)) continue;
-      const { data: rows } = await supabase
+    const readRows = async () => {
+      const { data } = await supabase
         .from("registration_payments")
         .select(
           "kind, method, amount_lei, paid_at, month_from, month_to, note, stripe_ref",
         )
         .eq("registration_id", registrationId);
+      return data;
+    };
+    for (const p of payments) {
+      if (!(p.amountLei > 0)) continue;
+      let rows = await readRows();
       if (
         (rows ?? []).some(
           (r: { stripe_ref: string | null }) => r.stripe_ref === p.ref,
         )
       )
         continue;
+      // Joined a group under way: the months before are granted (no money)
+      // on the first payment, so this one covers the month joined. Its own
+      // stripe_ref keeps a redelivered or simultaneous event from adding it
+      // twice.
+      const joinedAt = Math.min(
+        total,
+        Math.max(1, Math.floor(Number(p.startsAtMonth ?? 1)) || 1),
+      );
+      if (covers === "one_month_each" && joinedAt > 1 && !(rows ?? []).length) {
+        const { error: grantErr } = await supabase
+          .from("registration_payments")
+          .insert({
+            registration_id: registrationId,
+            kind: "credit",
+            method: "credit",
+            amount_lei: 0,
+            recorded_by: "stripe",
+            paid_at: p.paidAt,
+            month_from: 1,
+            month_to: joinedAt - 1,
+            note: JOINED_LATER_NOTE,
+            stripe_ref: `${p.ref}:before`,
+          });
+        if (grantErr && grantErr.code !== "23505") throw grantErr;
+        rows = await readRows();
+      }
       const summary = groupMonths({
         total,
         startDate,
@@ -86,6 +136,16 @@ export async function recordOnlineGroupMonths(
       if (covers === "whole_course") {
         to = from;
         while (
+          to + 1 <= summary.total &&
+          summary.months[to]?.state === "unpaid"
+        )
+          to++;
+      } else {
+        // A sign-up invoice that paid two months covers the next one too,
+        // when it is still open.
+        const count = Math.max(1, Math.floor(Number(p.months ?? 1)) || 1);
+        while (
+          to - from + 1 < count &&
           to + 1 <= summary.total &&
           summary.months[to]?.state === "unpaid"
         )

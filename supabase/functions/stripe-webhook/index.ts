@@ -3,6 +3,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { flagOverCapacity } from "../_shared/group-holds.ts";
 import { recordOnlineGroupMonths } from "../_shared/group-online-months.ts";
 import { GROUP_MONTH_PURPOSE } from "../_shared/month-payment.ts";
+import { LIVE_SUBSCRIPTION_STATUSES } from "../_shared/subscription-status.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
@@ -439,7 +440,10 @@ serve(async (req) => {
 
         // Subscription-mode hosted-checkout fallback: persist the subscription
         // id (so invoice.paid can match it), set months_total from metadata,
-        // and cap the sub at cancel_at = start + months_total months. This
+        // and end the sub at cancel_at. A subscription that follows the
+        // course (owner, 29 Nov 2026) carries its exact cancel_at in its
+        // metadata, worked out with the charges (_shared/group-billing-
+        // timing.ts); an older one ends start + months_total months. This
         // mirrors what create-subscription does for the embedded flow.
         const subId =
           typeof session.subscription === "string"
@@ -448,6 +452,7 @@ serve(async (req) => {
         let monthsTotal: number | null = null;
         let monthsPaid: number | null = null;
         let paidInvoiceList: Stripe.Invoice[] = [];
+        let subscriptionStatus = "active";
         if (session.mode === "subscription" && subId) {
           const rawMonths = Number.parseInt(
             String(session.metadata?.months_total ?? ""),
@@ -455,26 +460,40 @@ serve(async (req) => {
           );
           monthsTotal =
             Number.isFinite(rawMonths) && rawMonths > 0 ? rawMonths : null;
-          if (monthsTotal) {
-            try {
-              // Anchor to the subscription's real start and skip if already
-              // set, so webhook redelivery can't drift the end date.
-              const sub = await stripe.subscriptions.retrieve(subId);
-              if (!sub.cancel_at) {
+          try {
+            // Skip if already set, so webhook redelivery can't drift the
+            // end date.
+            const sub = await stripe.subscriptions.retrieve(subId);
+            // "trialing" while the month paid at sign-up runs: a live,
+            // paid subscription like "active".
+            if (LIVE_SUBSCRIPTION_STATUSES.includes(sub.status))
+              subscriptionStatus = sub.status;
+            const planned = Number.parseInt(
+              String(sub.metadata?.cancel_at ?? ""),
+              10,
+            );
+            if (!sub.cancel_at) {
+              let cancelAt: number | null = null;
+              if (Number.isFinite(planned) && planned > 0) cancelAt = planned;
+              else if (monthsTotal) {
                 const start = sub.start_date ?? Math.floor(Date.now() / 1000);
                 const d = new Date(start * 1000);
                 d.setMonth(d.getMonth() + monthsTotal);
-                await stripe.subscriptions.update(subId, {
-                  cancel_at: Math.floor(d.getTime() / 1000),
-                });
+                cancelAt = Math.floor(d.getTime() / 1000);
               }
-            } catch (subErr) {
-              console.warn("Failed to set cancel_at on subscription:", subErr);
+              if (cancelAt)
+                await stripe.subscriptions.update(subId, {
+                  cancel_at: cancelAt,
+                  proration_behavior: "none",
+                });
             }
+          } catch (subErr) {
+            console.warn("Failed to set cancel_at on subscription:", subErr);
           }
           // Set months_paid here too: invoice.paid for the first invoice can
           // arrive before this event, when the row didn't yet carry the
           // subscription id, so its months_paid update matched nothing.
+          // Only invoices that took money count.
           monthsPaid = 1;
           try {
             const paidInvoices = await stripe.invoices.list({
@@ -482,8 +501,10 @@ serve(async (req) => {
               status: "paid",
               limit: 100,
             });
-            monthsPaid = Math.max(1, paidInvoices.data.length);
-            paidInvoiceList = paidInvoices.data;
+            paidInvoiceList = paidInvoices.data.filter(
+              (inv: Stripe.Invoice) => (inv.amount_paid ?? 0) > 0,
+            );
+            monthsPaid = Math.max(1, monthsInInvoices(paidInvoiceList));
           } catch (listErr) {
             console.warn(
               "could not count paid invoices, defaulting months_paid:",
@@ -500,7 +521,10 @@ serve(async (req) => {
             lead_status: "converted",
             stripe_session_id: sessionId,
             ...(subId
-              ? { stripe_subscription_id: subId, subscription_status: "active" }
+              ? {
+                  stripe_subscription_id: subId,
+                  subscription_status: subscriptionStatus,
+                }
               : {}),
             ...(monthsTotal ? { months_total: monthsTotal } : {}),
             ...(monthsPaid ? { months_paid: monthsPaid } : {}),
@@ -724,25 +748,48 @@ serve(async (req) => {
 
       case "invoice.paid": {
         // Each paid monthly invoice for a group subscription: mark the
-        // registration paid and set months_paid to the count of paid invoices
-        // (set, not increment, so redelivery of this event stays idempotent).
+        // registration paid and set months_paid to the months the paid
+        // invoices cover (set, not increment, so redelivery of this event
+        // stays idempotent). Only an invoice that took money counts: a
+        // 0-lei invoice moves nothing and pays no month.
         const invoice = event.data.object as Stripe.Invoice;
-        const subId = invoice.subscription as string | null;
+        const subId = invoiceSubscriptionId(invoice);
         if (!subId) break;
+        if (!((invoice.amount_paid ?? 0) > 0)) {
+          console.log(
+            `Invoice ${invoice.id} paid 0; nothing recorded for ${subId}`,
+          );
+          break;
+        }
 
-        let monthsPaid = 1;
+        let monthsPaid = invoiceMonths(invoice);
+        let paidCount = 1;
         try {
           const paidInvoices = await stripe.invoices.list({
             subscription: subId,
             status: "paid",
             limit: 100,
           });
-          monthsPaid = Math.max(1, paidInvoices.data.length);
+          const withMoney = paidInvoices.data.filter(
+            (inv: Stripe.Invoice) => (inv.amount_paid ?? 0) > 0,
+          );
+          paidCount = Math.max(1, withMoney.length);
+          monthsPaid = Math.max(monthsPaid, monthsInInvoices(withMoney));
         } catch (listErr) {
           console.warn(
             "could not count paid invoices, defaulting months_paid:",
             listErr,
           );
+        }
+        // Stripe's own word: "trialing" while the month paid at sign-up
+        // runs (a live, paid subscription), "active" after.
+        let subscriptionStatus = "active";
+        try {
+          const live = (await stripe.subscriptions.retrieve(subId)).status;
+          if (LIVE_SUBSCRIPTION_STATUSES.includes(live))
+            subscriptionStatus = live;
+        } catch (e) {
+          console.warn(`Subscription ${subId}: status not re-read`, e);
         }
 
         const { data: paidRows, error: updateError } = await supabase
@@ -752,7 +799,7 @@ serve(async (req) => {
             paid_at: new Date().toISOString(),
             lead_status: "converted",
             months_paid: monthsPaid,
-            subscription_status: "active",
+            subscription_status: subscriptionStatus,
           })
           .eq("stripe_subscription_id", subId)
           .select("id, form_type");
@@ -772,9 +819,9 @@ serve(async (req) => {
               [invoiceAsPayment(invoice)],
               "one_month_each",
             );
-        // The first month is when the seat is taken; later months change
+        // The first payment is when the seat is taken; later months change
         // nothing about the group's size.
-        if (monthsPaid === 1)
+        if (paidCount === 1)
           for (const row of (paidRows ?? []) as {
             id: string;
             form_type: string | null;
@@ -786,7 +833,7 @@ serve(async (req) => {
 
       case "invoice.payment_failed": {
         const invoice = event.data.object as Stripe.Invoice;
-        const subId = invoice.subscription as string | null;
+        const subId = invoiceSubscriptionId(invoice);
         if (!subId) break;
         // Ask Stripe for the invoice as it is now: a failed attempt that was
         // later paid (or an event delivered late) must not mark a paying
@@ -972,12 +1019,81 @@ serve(async (req) => {
   }
 });
 
-/** A paid Stripe invoice as one month's online payment. */
+// An invoice's subscription moved across Stripe API versions: before basil
+// it is `invoice.subscription` (an id, or the object when expanded); from
+// 2025-03-31.basil it is `invoice.parent.subscription_details.subscription`.
+// Both are read, so the webhook works whichever version sends the event.
+type InvoiceShape = {
+  subscription?: string | { id?: string } | null;
+  subscription_details?: { metadata?: Record<string, string> | null } | null;
+  parent?: {
+    subscription_details?: {
+      subscription?: string | { id?: string } | null;
+      metadata?: Record<string, string> | null;
+    } | null;
+  } | null;
+};
+
+/** The subscription an invoice belongs to, in either API shape. */
+function invoiceSubscriptionId(inv: Stripe.Invoice): string | null {
+  const shape = inv as unknown as InvoiceShape;
+  const sub =
+    shape.parent?.subscription_details?.subscription ?? shape.subscription;
+  if (!sub) return null;
+  return typeof sub === "string" ? sub : (sub.id ?? null);
+}
+
+/** The subscription's metadata as the invoice carries it, in either shape. */
+function invoiceSubscriptionMetadata(
+  inv: Stripe.Invoice,
+): Record<string, string> {
+  const shape = inv as unknown as InvoiceShape;
+  return (
+    shape.parent?.subscription_details?.metadata ??
+    shape.subscription_details?.metadata ??
+    {}
+  );
+}
+
+/** Whether this is the invoice the subscription was created with (the sign-up). */
+const isSignupInvoice = (inv: Stripe.Invoice) =>
+  inv.billing_reason === "subscription_create";
+
+/**
+ * Months one paid invoice covers: the sign-up invoice of a subscription
+ * that follows the course may pay two (its signup_months), every other
+ * monthly invoice one.
+ */
+function invoiceMonths(inv: Stripe.Invoice): number {
+  if (!isSignupInvoice(inv)) return 1;
+  const n = Number.parseInt(
+    String(invoiceSubscriptionMetadata(inv).signup_months ?? ""),
+    10,
+  );
+  return Number.isFinite(n) && n >= 1 && n <= 2 ? n : 1;
+}
+
+/** Months covered by a list of paid invoices. */
+function monthsInInvoices(list: Stripe.Invoice[]): number {
+  return list.reduce((sum, inv) => sum + invoiceMonths(inv), 0);
+}
+
+/** A paid Stripe invoice as the month(s) of online payment it covers. */
 function invoiceAsPayment(inv: Stripe.Invoice) {
   const paidAt = inv.status_transitions?.paid_at ?? inv.created;
+  const firstMonth = Number.parseInt(
+    String(invoiceSubscriptionMetadata(inv).first_month ?? ""),
+    10,
+  );
   return {
     ref: inv.id ?? `invoice-${paidAt}`,
     amountLei: (inv.amount_paid ?? 0) / 100,
     paidAt: new Date(paidAt * 1000).toISOString(),
+    months: invoiceMonths(inv),
+    // The month joined, for a group already under way: only the sign-up
+    // invoice says it.
+    ...(isSignupInvoice(inv) && Number.isFinite(firstMonth) && firstMonth > 1
+      ? { startsAtMonth: firstMonth }
+      : {}),
   };
 }

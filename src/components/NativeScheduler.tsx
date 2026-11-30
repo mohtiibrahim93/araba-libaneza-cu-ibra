@@ -581,7 +581,7 @@ const NativeScheduler = ({
         throw new Error("payment intent unavailable");
       }
       const stripe = await Promise.race<StripeJs | null>([
-        loadStripe(data.publishableKey).catch(() => null),
+        loadStripe(data.publishableKey, { locale: lang }).catch(() => null),
         new Promise<null>((r) => window.setTimeout(() => r(null), 6000)),
       ]);
       if (!stripe) throw new Error("stripe.js unavailable");
@@ -1455,6 +1455,7 @@ const NativeScheduler = ({
             options={{
               clientSecret: embeddedPay.clientSecret,
               appearance: { theme: "stripe" },
+              locale: lang,
             }}
           >
             <InlinePrivatePay

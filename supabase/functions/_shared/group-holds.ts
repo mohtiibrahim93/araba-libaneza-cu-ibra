@@ -18,6 +18,12 @@
 // a seat again; if the group was full by then, flagOverCapacity tells the
 // owner. Nothing is refunded automatically.
 //
+// A student who has left is skipped by both (owner, 29 Nov 2026): one the
+// owner marked "Retras" (canceled_at), and one who sent a withdrawal or a
+// cancellation from "Contul meu" (cancellation_requests; a move request is
+// not leaving). They get no "your seat is waiting" or "seat released" email;
+// their seat is already free (cohort_seats_taken leaves them out).
+//
 // payment_status: "expired" is "an attempt was opened and abandoned until the
 // payment page closed; no money moved" (src/components/admin/types.ts).
 
@@ -177,6 +183,35 @@ export async function closeStripePayment(stripe: any, r: HoldRow) {
   return true;
 }
 
+/**
+ * The rows whose student has not left: no canceled_at (filtered in the
+ * query) and no withdrawal or cancellation request. When the requests cannot
+ * be read, none is kept this run (the next run, 15 minutes later, tries
+ * again): better no email than one to a student who withdrew.
+ */
+// deno-lint-ignore no-explicit-any
+async function withoutLeavers(db: any, rows: HoldRow[]): Promise<HoldRow[]> {
+  if (rows.length === 0) return rows;
+  const { data, error } = await db
+    .from("cancellation_requests")
+    .select("registration_id")
+    .in(
+      "registration_id",
+      rows.map((r) => r.id),
+    )
+    .in("kind", ["withdrawal", "cancellation"]);
+  if (error) {
+    console.error("[group-holds] requests not read; skipping this run", error);
+    return [];
+  }
+  const gone = new Set(
+    ((data ?? []) as Array<{ registration_id: string }>).map(
+      (q) => q.registration_id,
+    ),
+  );
+  return rows.filter((r) => !gone.has(r.id));
+}
+
 // deno-lint-ignore no-explicit-any
 export async function processGroupHolds(
   db: any,
@@ -190,27 +225,31 @@ export async function processGroupHolds(
   ).toISOString();
   const result = { reminded: 0, released: 0, kept: 0, errors: 0 };
 
-  const { data: due, error: dueErr } = await db
+  const { data: dueRows, error: dueErr } = await db
     .from("registrations")
     .select(HOLD_COLUMNS)
     .eq("form_type", "group")
     .eq("payment_status", "pending")
     .is("hold_reminder_sent_at", null)
     .is("anonymized_at", null)
+    .is("canceled_at", null)
     .not("lead_status", "in", '("qualified","converted")')
     .gt("seat_hold_until", nowIso)
     .lte("seat_hold_until", remindBefore);
   if (dueErr) throw dueErr;
-  const { data: over, error: overErr } = await db
+  const { data: overRows, error: overErr } = await db
     .from("registrations")
     .select(HOLD_COLUMNS)
     .eq("form_type", "group")
     .eq("payment_status", "pending")
     .is("hold_released_at", null)
     .is("anonymized_at", null)
+    .is("canceled_at", null)
     .not("lead_status", "in", '("qualified","converted")')
     .lte("seat_hold_until", nowIso);
   if (overErr) throw overErr;
+  const due = await withoutLeavers(db, (dueRows ?? []) as HoldRow[]);
+  const over = await withoutLeavers(db, (overRows ?? []) as HoldRow[]);
 
   const cohorts = await cohortsById(db, [
     ...((due ?? []) as HoldRow[]).map((r) => r.cohort_id ?? ""),

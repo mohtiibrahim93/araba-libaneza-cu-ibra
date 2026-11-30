@@ -148,14 +148,24 @@ const COPY = {
     sentTransfer: "Cererea de mutare a fost trimisă.",
     ackMissing:
       "Confirmarea pe email nu a plecat încă. Cererea ta este înregistrată cu data și ora de acum.",
+    // The refund sentence only when something was paid (owner, 29 Nov 2026).
     sentRequest: {
-      withdrawal: (when: string) =>
-        `Ai trimis retragerea din contract pe ${when}. Îți returnăm sumele cuvenite în cel mult 14 zile.`,
-      cancellation: (when: string) =>
-        `Ai trimis anularea pe ${when}. În cel mult 14 zile îți scriem ce primești înapoi.`,
+      withdrawal: (when: string, paid: boolean) =>
+        paid
+          ? `Ai trimis retragerea din contract pe ${when}. Îți returnăm sumele cuvenite în cel mult 14 zile.`
+          : `Ai trimis retragerea din contract pe ${when}.`,
+      cancellation: (when: string, paid: boolean) =>
+        paid
+          ? `Ai trimis anularea pe ${when}. În cel mult 14 zile îți scriem ce primești înapoi.`
+          : `Ai trimis anularea pe ${when}.`,
       transfer: (when: string) =>
         `Ai cerut mutarea în altă grupă pe ${when}. Îți scriem ca să confirmăm mutarea.`,
     },
+    withdrawnNothing: "Retras: nimic de plătit, nimic de returnat.",
+    firstDue: "De plătit acum",
+    firstWhat: (months: number, full: boolean) =>
+      full ? "tot cursul" : months > 1 ? "primele două luni" : "prima lună",
+    firstPay: "Finalizează plata",
     pv: {
       unsure: "Suma o calculăm noi după Termeni și ți-o confirmăm pe email.",
       nothingPaid:
@@ -284,13 +294,22 @@ const COPY = {
     ackMissing:
       "The confirmation email has not gone out yet. Your request is recorded with today's date and time.",
     sentRequest: {
-      withdrawal: (when: string) =>
-        `You sent your withdrawal from the contract on ${when}. We refund what is due to you within 14 days.`,
-      cancellation: (when: string) =>
-        `You sent your cancellation on ${when}. Within 14 days we write to tell you what you get back.`,
+      withdrawal: (when: string, paid: boolean) =>
+        paid
+          ? `You sent your withdrawal from the contract on ${when}. We refund what is due to you within 14 days.`
+          : `You sent your withdrawal from the contract on ${when}.`,
+      cancellation: (when: string, paid: boolean) =>
+        paid
+          ? `You sent your cancellation on ${when}. Within 14 days we write to tell you what you get back.`
+          : `You sent your cancellation on ${when}.`,
       transfer: (when: string) =>
         `You asked to move to another group on ${when}. We will write to confirm the move.`,
     },
+    withdrawnNothing: "Withdrawn: nothing to pay, nothing to refund.",
+    firstDue: "To pay now",
+    firstWhat: (months: number, full: boolean) =>
+      full ? "the whole course" : months > 1 ? "the first two months" : "the first month",
+    firstPay: "Complete payment",
     pv: {
       unsure:
         "We work out the amount by the Terms and confirm it to you by email.",
@@ -474,7 +493,9 @@ const MonthPayment = ({
     }
     setSecret(data.clientSecret as string);
     setPaidMonth(Number(data.month) || next.month);
-    setStripe((s) => s ?? loadStripe(data.publishableKey as string));
+    setStripe(
+      (s) => s ?? loadStripe(data.publishableKey as string, { locale: lang }),
+    );
     setPhase("ready");
   };
 
@@ -508,7 +529,11 @@ const MonthPayment = ({
         <Elements
           key={secret}
           stripe={stripe}
-          options={{ clientSecret: secret, appearance: { theme: "stripe" } }}
+          options={{
+            clientSecret: secret,
+            appearance: { theme: "stripe" },
+            locale: lang,
+          }}
         >
           <CardForm
             c={c}
@@ -739,14 +764,24 @@ const CancelSection = ({
   const [name, setName] = useState("");
   const withdrawal = Boolean(e.withdrawalUntil);
 
-  if (e.request)
+  if (e.request) {
+    const when = dateAndTime(e.request.requestedAt, lang);
+    const paid = e.paidLei > 0;
     return (
-      <p className="mt-5 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
-        {c.sentRequest[e.request.kind](
-          dateAndTime(e.request.requestedAt, lang),
+      <div className="mt-5 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
+        <p>
+          {e.request.kind === "transfer"
+            ? c.sentRequest.transfer(when)
+            : c.sentRequest[e.request.kind](when, paid)}
+        </p>
+        {e.withdrawn && !paid && (
+          <p className="font-semibold" data-withdrawn-nothing>
+            {c.withdrawnNothing}
+          </p>
         )}
-      </p>
+      </div>
     );
+  }
   if (!e.withdrawalUntil && !e.canCancel) return null;
 
   const openPanel = async () => {
@@ -950,7 +985,10 @@ const EnrolmentCard = ({
 }) => {
   const schedule = lang === "en" ? e.group?.scheduleEn : e.group?.scheduleRo;
   const totalPaid = e.payments.reduce((sum, p) => sum + p.amountLei, 0);
-  const status = e.left
+  // Left the group, or withdrew / cancelled from this page: nothing is
+  // owed, no month is "due" and nothing is charged by itself any more.
+  const out = e.left || e.withdrawn;
+  const status = out
     ? c.left
     : e.months
       ? e.monthsStatus === "unpaid"
@@ -959,7 +997,11 @@ const EnrolmentCard = ({
           ? c.finished
           : c.upToDate
       : paymentStatusText(e.paymentStatus, lang);
-  const owing = !e.left && e.monthsStatus === "unpaid";
+  const owing = !out && e.monthsStatus === "unpaid";
+  // Withdrawn with nothing paid or granted: no months to show at all.
+  const showMonths =
+    !!e.months &&
+    !(e.withdrawn && !e.months.some((m) => m.state !== "unpaid"));
 
   return (
     <article className={card}>
@@ -987,7 +1029,7 @@ const EnrolmentCard = ({
         </span>
       </div>
 
-      {e.months && (
+      {showMonths && e.months && (
         <div className="mt-4">
           <p className="text-sm font-semibold text-foreground">
             {c.monthsTitle}
@@ -996,7 +1038,7 @@ const EnrolmentCard = ({
             {e.months.map((m) => {
               const tone =
                 m.state === "unpaid"
-                  ? m.due && !e.left
+                  ? m.due && !out
                     ? "due"
                     : "later"
                   : m.state;
@@ -1005,7 +1047,7 @@ const EnrolmentCard = ({
                   ? c.monthPaid
                   : m.state === "granted"
                     ? c.monthGranted
-                    : m.due && !e.left
+                    : m.due && !out
                       ? c.monthDue
                       : c.monthLater;
               return (
@@ -1033,6 +1075,28 @@ const EnrolmentCard = ({
 
       {e.nextPayment ? (
         <MonthPayment c={c} lang={lang} enrolment={e} onPaid={onPaid} />
+      ) : e.firstPayment ? (
+        <div className="mt-4 rounded-xl bg-brand-green/5 p-4" data-first-payment>
+          <p className="text-sm text-foreground">
+            <strong>
+              {c.firstDue}: {formatLei(e.firstPayment.amountLei, lang)}
+            </strong>{" "}
+            <span className="text-muted-foreground">
+              (
+              {c.firstWhat(
+                e.firstPayment.months,
+                e.firstPayment.plan === "full",
+              )}
+              )
+            </span>
+          </p>
+          <Button asChild className="mt-3">
+            <a href={e.firstPayment.url}>
+              <CreditCard />
+              {c.firstPay}
+            </a>
+          </Button>
+        </div>
       ) : e.subscription ? (
         <p className="mt-4 text-sm text-muted-foreground">{c.subscription}</p>
       ) : e.noPaymentReason === "all_paid" ? (

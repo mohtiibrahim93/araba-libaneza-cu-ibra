@@ -17,7 +17,14 @@ import {
   monthPaymentCheck,
   type MonthPaymentRefusal,
 } from "../../supabase/functions/_shared/month-payment";
-import { groupMonthsFor } from "../../supabase/functions/_shared/prices";
+import {
+  groupFullCourseUnitAmount,
+  groupMonthlyUnitAmount,
+  groupMonthsFor,
+} from "../../supabase/functions/_shared/prices";
+import { planOf } from "../../supabase/functions/_shared/registration-plan";
+import { groupBillingTiming } from "../../supabase/functions/_shared/group-billing-timing";
+import { isLiveSubscription } from "../../supabase/functions/_shared/subscription-status";
 import {
   creditState,
   type CreditRow,
@@ -49,6 +56,8 @@ export interface AccountRegistrationRow {
   cohort_id: string | null;
   /** When the student asked for lessons to start inside the 14 days. */
   early_start_requested_at?: string | null;
+  /** "monthly" or "full" (group and kids courses). */
+  plan?: string | null;
   registration_payments: AccountPaymentRow[] | null;
 }
 
@@ -137,7 +146,14 @@ export interface AccountEnrolment {
   } | null;
   /** The student left the group ("Retras"). */
   left: boolean;
-  /** A card subscription charges the months by itself. */
+  /**
+   * The student sent a withdrawal or a cancellation from this page (open or
+   * handled; a move request is not one): nothing more is asked of them.
+   */
+  withdrawn: boolean;
+  /** Money actually received on the sign-up, in lei (granted months are not money). */
+  paidLei: number;
+  /** A live card subscription charges the months by itself. */
   subscription: boolean;
   /** Group courses only: every month of the course. */
   months: AccountMonth[] | null;
@@ -153,6 +169,17 @@ export interface AccountEnrolment {
   } | null;
   /** Why there is no card payment to make; null when there is one. */
   noPaymentReason: MonthPaymentRefusal | null;
+  /**
+   * Nothing paid yet on a group sign-up still in the group: what the first
+   * payment is and the /checkout link that takes it ("Finalizează plata").
+   */
+  firstPayment: {
+    amountLei: number;
+    /** Months paid now: 1 (2 when the next starts within 48 hours); all for "full". */
+    months: number;
+    plan: "monthly" | "full";
+    url: string;
+  } | null;
   /**
    * The group starts inside the 14-day withdrawal period and the student has
    * not asked for the lessons to start in that time yet (needsEarlyStartRequest).
@@ -173,17 +200,23 @@ export interface AccountEnrolment {
   refundedLei: number;
 }
 
-/** A request sent from the account (cancellation_requests), still open. */
+/**
+ * A request sent from the account (cancellation_requests): one still open,
+ * or a withdrawal or cancellation the owner has handled (handled: true).
+ */
 export interface AccountRequest {
   kind: "withdrawal" | "cancellation" | "transfer";
   requestedAt: string;
+  handled?: boolean;
 }
 
-/** The open request rows, as the server reads them. */
+/** The request rows, as the server reads them. */
 export interface AccountRequestRow {
   registration_id: string;
   kind: string;
   requested_at: string;
+  /** Null while the owner has not handled it. */
+  handled_at?: string | null;
 }
 
 const lei = (v: number | string | null | undefined) => {
@@ -200,13 +233,25 @@ export function buildEnrolment(
   const rows = (reg.registration_payments ?? []) as AccountPaymentRow[];
   const isGroup = reg.form_type === "group";
   const left = Boolean(reg.canceled_at);
+  // Withdrawn or cancelled from this page (not a move): owes nothing more.
+  const withdrawn = Boolean(request && request.kind !== "transfer");
+  // Only a subscription Stripe still charges is one (active, trialing,
+  // past_due, unpaid); an abandoned first payment (incomplete,
+  // incomplete_expired) or a cancelled one is not. Once the student has
+  // left or withdrawn, nothing is charged by itself any more.
   const subscription =
-    Boolean(reg.subscription_status) && reg.subscription_status !== "canceled";
+    isLiveSubscription(reg.subscription_status) && !left && !withdrawn;
+  const paidLei = lei(
+    rows
+      .filter((r) => r.method !== "credit" && r.kind !== "credit")
+      .reduce((sum, r) => sum + Math.max(0, Number(r.amount_lei) || 0), 0),
+  );
 
   let months: AccountMonth[] | null = null;
   let monthsStatus: AccountEnrolment["monthsStatus"] = null;
   let nextPayment: AccountEnrolment["nextPayment"] = null;
   let noPaymentReason: MonthPaymentRefusal | null = null;
+  let firstPayment: AccountEnrolment["firstPayment"] = null;
 
   if (isGroup) {
     const level = cohort?.level ?? reg.level;
@@ -227,8 +272,8 @@ export function buildEnrolment(
       due: m.due,
       dueFrom: m.dueFrom,
     }));
-    // A student who left owes nothing more: no "unpaid" verdict for them.
-    monthsStatus = left ? null : summary.status;
+    // A student who left or withdrew owes nothing more: no "unpaid" verdict.
+    monthsStatus = left || withdrawn ? null : summary.status;
     const check = monthPaymentCheck({
       registration: reg,
       cohort,
@@ -244,6 +289,50 @@ export function buildEnrolment(
         dueFrom: check.dueFrom,
       };
     else noPaymentReason = check.reason;
+
+    // Nothing paid yet, still in the group: the first payment is the
+    // normal checkout, with the link the "finish your payment" email uses
+    // (group-holds.ts, finishPaymentUrl). Monthly: what is paid now (one
+    // month, two when the next starts within 48 hours: group-billing-
+    // timing.ts); in full: the whole course.
+    if (
+      check.ok === false &&
+      check.reason === "not_started" &&
+      !left &&
+      !withdrawn &&
+      cohort &&
+      cohort.status !== "completed"
+    ) {
+      const plan = planOf(reg.plan);
+      const level = reg.level ?? cohort.level;
+      const format = reg.format ?? cohort.format;
+      const quantity = Math.max(1, Math.min(100, Number(reg.quantity) || 1));
+      const timing = groupBillingTiming({
+        startDate: cohort.start_date,
+        monthsTotal: summary.total,
+        ...(today ? { now: new Date(`${today}T12:00:00Z`) } : {}),
+      });
+      const months =
+        plan === "full" ? summary.total : timing.ok ? timing.timing.monthsAtSignup : 1;
+      const courseOver = !timing.ok && timing.reason === "course_over";
+      if (!courseOver) {
+        const bani =
+          plan === "full"
+            ? groupFullCourseUnitAmount(level, format, cohort.price_lei)
+            : groupMonthlyUnitAmount(level, format, cohort.price_lei) *
+              quantity *
+              months;
+        const params = new URLSearchParams({ courseType: "group" });
+        params.set("registrationId", reg.id);
+        params.set("plan", plan);
+        firstPayment = {
+          amountLei: bani / 100,
+          months,
+          plan,
+          url: `/checkout?${params.toString()}`,
+        };
+      }
+    }
   }
 
   const now = today ? new Date(`${today}T12:00:00Z`) : new Date();
@@ -273,11 +362,14 @@ export function buildEnrolment(
           }
         : null,
     left,
+    withdrawn,
+    paidLei,
     subscription,
     months,
     monthsStatus,
     nextPayment,
     noPaymentReason,
+    firstPayment,
     earlyStartNeeded:
       isGroup && !request
         ? needsEarlyStartRequest(reg, cohort?.start_date ?? null, now)
@@ -309,24 +401,41 @@ export function buildAccount(
   requests: AccountRequestRow[] = [],
 ): AccountEnrolment[] {
   const byId = new Map(cohorts.map((c) => [c.id, c]));
+  // Per sign-up: the open request, of any kind; else the latest withdrawal
+  // or cancellation the owner has handled (the student stays withdrawn).
+  // A handled move is over: the card shows the group as it is now.
   const open = new Map<string, AccountRequest>();
-  for (const q of requests)
+  const handled = new Map<string, AccountRequest>();
+  for (const q of requests) {
     if (
-      q.kind === "withdrawal" ||
-      q.kind === "cancellation" ||
-      q.kind === "transfer"
+      q.kind !== "withdrawal" &&
+      q.kind !== "cancellation" &&
+      q.kind !== "transfer"
     )
+      continue;
+    if (!q.handled_at) {
       open.set(q.registration_id, {
         kind: q.kind,
         requestedAt: q.requested_at,
       });
+      continue;
+    }
+    if (q.kind === "transfer") continue;
+    const prior = handled.get(q.registration_id);
+    if (!prior || Date.parse(q.requested_at) > Date.parse(prior.requestedAt))
+      handled.set(q.registration_id, {
+        kind: q.kind,
+        requestedAt: q.requested_at,
+        handled: true,
+      });
+  }
   return regs
     .map((r) =>
       buildEnrolment(
         r,
         r.cohort_id ? (byId.get(r.cohort_id) ?? null) : null,
         today,
-        open.get(r.id) ?? null,
+        open.get(r.id) ?? handled.get(r.id) ?? null,
       ),
     )
     .sort(

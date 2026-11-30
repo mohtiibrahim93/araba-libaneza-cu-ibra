@@ -180,7 +180,7 @@ export const translations = {
     groupPlanMonthly: "Abonament lunar",
     groupPlanFull: "Plată integrală",
     groupMonthsHelp:
-      "Abonamentul se facturează lunar pe durata cursului și se oprește automat. La plata integrală în avans primești 15% reducere.",
+      "Prima lună o plătești la înscriere; următoarele se plătesc automat în fiecare lună, în ziua de început a cursului, iar abonamentul se oprește singur după ultima lună. La plata integrală în avans primești 15% reducere.",
 
     // Testimonials
     testimonialsTitle: "Ce spun cursanții noștri",
@@ -664,6 +664,8 @@ export const translations = {
     manageRescheduleBack: "Înapoi, păstrez ora",
     manageCancelledNotice: "Această programare a fost anulată.",
     manageConfirmCancel: "Sigur anulezi programarea?",
+    manageCancelKeep: "Înapoi, păstrez programarea",
+    manageCancelYes: "Da, anulez",
     manageCancelledToast: "Programare anulată",
     manageRescheduledToast: "Programare reprogramată",
     manageSlotTaken: "Slotul tocmai a fost rezervat.",
@@ -1161,7 +1163,7 @@ export const translations = {
     groupPlanMonthly: "Monthly plan",
     groupPlanFull: "Pay in full",
     groupMonthsHelp:
-      "The subscription is billed monthly for the length of the course and stops automatically. Pay the whole course upfront and get 15% off.",
+      "You pay the first month when you sign up; the following months are charged automatically on the course's start day each month, and the subscription stops by itself after the last month. Pay the whole course upfront and get 15% off.",
 
     testimonialsBadge: "Preply Reviews · 5.0★ from 21 reviews",
     testimonialsTitle: "What Our Students Say",
@@ -1615,6 +1617,8 @@ export const translations = {
     manageRescheduleBack: "Back, keep my time",
     manageCancelledNotice: "This booking was cancelled.",
     manageConfirmCancel: "Cancel this booking?",
+    manageCancelKeep: "Back, keep my booking",
+    manageCancelYes: "Yes, cancel it",
     manageCancelledToast: "Booking cancelled",
     manageRescheduledToast: "Booking rescheduled",
     manageSlotTaken: "Slot just got taken.",

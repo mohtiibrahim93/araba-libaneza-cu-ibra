@@ -21,6 +21,11 @@ interface Props {
   lang?: "ro" | "en";
   /** The lesson was removed by the teacher (deleted in his Google Calendar). */
   byTeacher?: boolean;
+  /**
+   * A free trial cancelled for free (owner, 29 Nov 2026): nothing was
+   * charged, and the saved card was removed when nothing else needed it.
+   */
+  charge?: "nothing_card_removed" | "nothing";
 }
 
 const T = {
@@ -30,6 +35,9 @@ const T = {
     body: "Confirmăm că programarea ta a fost anulată.",
     when: "Programarea anulată",
     rebook: "Poți face oricând o nouă programare de pe site-ul nostru.",
+    nothingCardRemoved:
+      "Nu s-a perceput nimic, iar cardul salvat a fost șters.",
+    nothing: "Nu s-a perceput nimic.",
     teacherBody: "Lecția ta a fost anulată de profesor.",
     teacherNext:
       "Te contactăm ca să stabilim o nouă oră. Dacă ai întrebări, scrie-ne pe WhatsApp la +40 763 124 514.",
@@ -41,6 +49,9 @@ const T = {
     body: "We confirm your booking has been cancelled.",
     when: "Cancelled slot",
     rebook: "You can book again anytime from our website.",
+    nothingCardRemoved:
+      "Nothing was charged and your saved card has been removed.",
+    nothing: "Nothing was charged.",
     teacherBody: "Your lesson was cancelled by the teacher.",
     teacherNext:
       "We will contact you to agree on a new time. If you have any questions, message us on WhatsApp at +40 763 124 514.",
@@ -48,7 +59,13 @@ const T = {
   },
 } as const;
 
-const Email = ({ name, whenLabel, lang = "ro", byTeacher = false }: Props) => {
+const Email = ({
+  name,
+  whenLabel,
+  lang = "ro",
+  byTeacher = false,
+  charge,
+}: Props) => {
   const t = T[lang];
   return (
     <Html lang={lang} dir="ltr">
@@ -70,6 +87,13 @@ const Email = ({ name, whenLabel, lang = "ro", byTeacher = false }: Props) => {
           </Section>
           <Heading style={h1}>{t.hi(name)}</Heading>
           <Text style={text}>{byTeacher ? t.teacherBody : t.body}</Text>
+          {!byTeacher && charge && (
+            <Text style={text}>
+              {charge === "nothing_card_removed"
+                ? t.nothingCardRemoved
+                : t.nothing}
+            </Text>
+          )}
           {whenLabel && (
             <Section style={detailsBox}>
               <Text style={infoText}>

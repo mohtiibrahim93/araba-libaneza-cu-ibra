@@ -80,9 +80,12 @@ export function loadEdgeHandler(
       // (`group-months.ts`, `group-online-months.ts`), the rule for paying
       // the next month by card (`month-payment.ts`), the credit rules
       // (`credit.ts`) and the rule for joining a group that starts inside the
-      // withdrawal period (`early-start.ts`) load the same way.
+      // withdrawal period (`early-start.ts`) load the same way, and so do
+      // the billing dates (`group-billing-timing.ts`), which subscription
+      // statuses are live (`subscription-status.ts`) and the trial card
+      // rule (`trial-card.ts`, its Stripe calls go through the stubbed SDK).
       if (
-        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months)|month-payment|credit|early-start|money-received)\.ts$/.test(
+        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months|billing-timing)|month-payment|credit|early-start|money-received|subscription-status|trial-card)\.ts$/.test(
           name,
         )
       )

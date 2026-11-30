@@ -19,6 +19,7 @@
  */
 import { groupMonths, type MonthPaymentRow } from "./group-months.ts";
 import { groupMonthlyUnitAmount, groupMonthsFor } from "./prices.ts";
+import { isLiveSubscription } from "./subscription-status.ts";
 
 /** Marks the Stripe payment so the webhook records one month and nothing else. */
 export const GROUP_MONTH_PURPOSE = "group_month";
@@ -93,9 +94,11 @@ export function monthPaymentCheck(input: {
     return no("withdrawn");
   // Given for free by the owner: nothing is owed.
   if (reg.payment_status === "free") return no("all_paid");
-  // Anything but "canceled" is a subscription Stripe still acts on.
-  if (reg.subscription_status && reg.subscription_status !== "canceled")
-    return no("subscription");
+  // Only a live subscription charges the months by itself: active,
+  // trialing (the month paid at sign-up is running), past_due or unpaid. A
+  // first payment opened and never made (incomplete, incomplete_expired)
+  // or a cancelled subscription charges nothing.
+  if (isLiveSubscription(reg.subscription_status)) return no("subscription");
 
   const level = cohort.level ?? reg.level;
   const total = reg.months_total ?? groupMonthsFor(level);

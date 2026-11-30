@@ -89,6 +89,8 @@ function setup(pendingContact = false) {
     "supabase/functions/booking-manage/index.ts",
     {
       "https://esm.sh/@supabase/supabase-js@2": { createClient: () => db },
+      // Only a free trial cancellation talks to Stripe (the saved card).
+      "https://esm.sh/stripe@18.5.0": { default: class {} },
       "../_shared/booking.ts": {
         ...loadEdgeModule("supabase/functions/_shared/booking.ts", {
           "./schedule-rules.ts": scheduleRules,

@@ -16,12 +16,26 @@ import {
   kidsGroupMonthlyUnitAmount,
   KIDS_GROUP_MONTHS,
 } from "../_shared/prices.ts";
+import {
+  billingMetadata,
+  billingSummary,
+  billingSummaryFromMetadata,
+  groupBillingTiming,
+  type BillingSummary,
+} from "../_shared/group-billing-timing.ts";
 
 // Group courses are billed as a fixed-length monthly subscription: one charge
-// per "month" (8 lessons), repeated groupMonthsFor(level) times, then Stripe
-// auto-cancels via cancel_at. Private lessons stay one-time (create-payment-intent).
+// per "month" (8 lessons), then Stripe auto-cancels via cancel_at. Private
+// lessons stay one-time (create-payment-intent).
+//
+// The charges follow the course, not the sign-up (owner, 29 Nov 2026): the
+// month joined is paid now (a one-time item on the first invoice), the
+// following months on the course start's monthly anniversaries (trial_end is
+// the first of them), nothing after the last month (cancel_at). The dates
+// come from _shared/group-billing-timing.ts. A sign-up whose group has no
+// start date is billed as before: now, then monthly from the sign-up.
 
-/** Add whole calendar months to a unix-seconds timestamp. */
+/** Add whole calendar months to a unix-seconds timestamp (no start date known). */
 function addMonthsUnix(fromSeconds: number, months: number): number {
   const d = new Date(fromSeconds * 1000);
   d.setMonth(d.getMonth() + months);
@@ -34,6 +48,7 @@ function addMonthsUnix(fromSeconds: number, months: number): number {
 // fall back to the legacy PaymentIntent so this keeps working either way.
 type InvoiceLike =
   | {
+      amount_due?: number | null;
       confirmation_secret?: { client_secret?: string | null } | null;
       payment_intent?: string | { client_secret?: string | null } | null;
     }
@@ -211,8 +226,35 @@ serve(async (req) => {
         status: 200,
       });
 
+    // When the charges fall: the group's start date decides (owner, 29 Nov
+    // 2026). Read from the group the ROW points at; a failed read stops here
+    // rather than bill from the sign-up date.
+    let startDate: string | null = null;
+    if (regRow.cohort_id) {
+      const { data: cohortRow, error: cohortErr } = await supabaseAdmin
+        .from("group_cohorts")
+        .select("start_date")
+        .eq("id", regRow.cohort_id)
+        .maybeSingle();
+      if (cohortErr) throw new Error("Could not read the group's start date");
+      startDate = cohortRow?.start_date ?? null;
+    }
+    const timing = groupBillingTiming({ startDate, monthsTotal });
+    if (!timing.ok && timing.reason === "course_over") {
+      return new Response(
+        JSON.stringify({ error: COURSE_OVER_ERROR, code: "course_over" }),
+        {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+    const plannedTiming = timing.ok ? timing.timing : null;
+
     // Reuse an in-flight subscription for this registration (double-click / retry)
     // when it still has a confirmable first invoice, instead of stacking duplicates.
+    // One made before billing followed the course (no "course_start" in its
+    // metadata) is closed instead, so it can no longer be paid.
     if (
       regRow.stripe_subscription_id &&
       regRow.stripe_subscription_id.startsWith("sub_")
@@ -224,14 +266,22 @@ serve(async (req) => {
             expand: ["latest_invoice.confirmation_secret"],
           },
         );
-        const clientSecret = firstInvoiceClientSecret(
-          existing.latest_invoice as unknown as InvoiceLike,
+        const latest = existing.latest_invoice as unknown as InvoiceLike;
+        const clientSecret = firstInvoiceClientSecret(latest);
+        const existingBilling = billingSummaryFromMetadata(
+          existing.metadata as Record<string, string> | undefined,
         );
-        if (existing.status === "incomplete" && clientSecret) {
+        const sameKind = plannedTiming
+          ? existingBilling !== null
+          : existingBilling === null;
+        if (existing.status === "incomplete" && clientSecret && sameKind) {
           return jsonOk({
             clientSecret,
             subscriptionId: existing.id,
-            amount: monthlyUnit * quantity,
+            amount:
+              typeof latest?.amount_due === "number" && latest.amount_due > 0
+                ? latest.amount_due
+                : monthlyUnit * quantity,
             monthlyAmount: monthlyUnit,
             monthsTotal,
             quantity,
@@ -240,7 +290,14 @@ serve(async (req) => {
             publishableKey: stripePublishableKey,
             plan,
             planOptions: options,
+            billing: existingBilling,
+            startDate,
           });
+        }
+        if (existing.status === "incomplete" && !sameKind) {
+          await stripe.subscriptions.cancel(existing.id).catch((e: unknown) =>
+            console.warn("could not close the earlier unpaid subscription:", e),
+          );
         }
       } catch (retrieveErr) {
         console.warn(
@@ -271,8 +328,17 @@ serve(async (req) => {
         ).id;
     }
 
-    const startSeconds = Math.floor(Date.now() / 1000);
-    const cancelAt = addMonthsUnix(startSeconds, monthsTotal);
+    // With a start date: the month(s) paid now are a one-time item on the
+    // first invoice (same price and currency as a month), the monthly
+    // charges start at trial_end, and the subscription ends at cancel_at.
+    // Without one: billed now and monthly from the sign-up, as before.
+    const signupMonths = plannedTiming?.monthsAtSignup ?? 1;
+    const cancelAt =
+      plannedTiming?.cancelAt ??
+      addMonthsUnix(Math.floor(Date.now() / 1000), monthsTotal);
+    const billing: BillingSummary | null = plannedTiming
+      ? billingSummary(plannedTiming)
+      : null;
 
     const subscription = await stripe.subscriptions.create(
       {
@@ -288,6 +354,23 @@ serve(async (req) => {
             },
           },
         ],
+        ...(plannedTiming
+          ? {
+              add_invoice_items: [
+                {
+                  quantity: quantity * signupMonths,
+                  price_data: {
+                    currency,
+                    product: groupProductId,
+                    unit_amount: monthlyUnit,
+                  },
+                },
+              ],
+              trial_end: plannedTiming.trialEnd,
+            }
+          : {}),
+        // Nothing is prorated: not the months, not the end.
+        proration_behavior: "none",
         cancel_at: cancelAt,
         // Shows on the invoice + Stripe receipt email so the customer sees the
         // school, not a bare card charge. Account-level branding (business name,
@@ -306,17 +389,19 @@ serve(async (req) => {
           format: regRow.format || "",
           months_total: String(monthsTotal),
           quantity: String(quantity),
+          ...(plannedTiming ? billingMetadata(plannedTiming) : {}),
         },
       },
       // One key per attempt: a subscription that ended unpaid (cancelled when
       // the group seat hold ran out, or expired by Stripe) is followed by a new
-      // one, which the fixed key `sub_<id>` would refuse.
+      // one, which the fixed key `sub_<id>` would refuse. "_course" keeps the
+      // course-start subscriptions apart from keys used before that change.
       {
         idempotencyKey: `sub_${registrationId}${
           regRow.stripe_subscription_id
             ? `_after_${regRow.stripe_subscription_id}`
             : ""
-        }`,
+        }${plannedTiming ? "_course" : ""}`,
       },
     );
 
@@ -338,13 +423,17 @@ serve(async (req) => {
         stripe_subscription_id: subscription.id,
         months_total: monthsTotal,
         payment_status: "pending",
+        // The new subscription's own state, not the last attempt's (an
+        // expired or closed one would otherwise still show).
+        subscription_status: subscription.status,
       })
       .eq("id", registrationId);
 
     return jsonOk({
       clientSecret,
       subscriptionId: subscription.id,
-      amount: monthlyUnit * quantity,
+      // What is paid now: one month, or two when the next starts within 48 h.
+      amount: monthlyUnit * quantity * signupMonths,
       monthlyAmount: monthlyUnit,
       monthsTotal,
       quantity,
@@ -353,6 +442,8 @@ serve(async (req) => {
       publishableKey: stripePublishableKey,
       plan,
       planOptions: options,
+      billing,
+      startDate,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
@@ -365,6 +456,9 @@ serve(async (req) => {
     });
   }
 });
+
+const COURSE_OVER_ERROR =
+  "Cursul acestei grupe s-a încheiat, așa că nu mai e nimic de plătit. Scrie-ne pe WhatsApp și îți găsim o grupă nouă. / This group's course has ended, so there is nothing left to pay. Message us on WhatsApp and we will find you a new group.";
 
 const PUBLIC_PAYMENT_ERROR =
   "Plata nu a putut fi pregătită. Încearcă din nou peste un minut sau scrie-ne pe WhatsApp. / The payment could not be prepared. Please try again in a minute or message us on WhatsApp.";

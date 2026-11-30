@@ -34,6 +34,11 @@ import {
   privateDiscountFor,
   privateLessonUnitAmount,
 } from "../_shared/prices.ts";
+import {
+  billingMetadata,
+  groupBillingTiming,
+} from "../_shared/group-billing-timing.ts";
+import { trialCardPageText } from "../_shared/trial-card.ts";
 
 serve(async (req) => {
   const corsHeaders = buildCorsHeaders(req);
@@ -68,7 +73,7 @@ serve(async (req) => {
     const { data: reg } = await supabaseAdmin
       .from("registrations")
       .select(
-        "id, created_at, form_type, payment_status, email, name, quantity, level, cohort_id, format, stripe_session_id, lead_status, plan",
+        "id, created_at, form_type, payment_status, email, name, quantity, level, cohort_id, format, stripe_session_id, lead_status, plan, language",
       )
       .eq("id", registrationId)
       .maybeSingle();
@@ -183,6 +188,11 @@ serve(async (req) => {
       put("booking_notes", booking.notes);
       if (booking.weekly === true) bookingMeta.booking_weekly = "1";
     }
+
+    // Stripe's pages in the visitor's language (owner, 29 Nov 2026): the
+    // booking's language when one rides along, else the sign-up's.
+    const locale: "ro" | "en" =
+      (bookingMeta.booking_language || reg.language) === "en" ? "en" : "ro";
 
     // Audit P0-7: only a time this site would offer. The booking itself is
     // made by the webhook after payment, so this is the check before the card.
@@ -360,9 +370,18 @@ serve(async (req) => {
         bookingMeta.booking_language === "en"
           ? "/en/trial-confirmed"
           : "/proba-confirmata";
+      // What is being booked, shown on Stripe's card page: the trial, its day
+      // and time, 0 lei, and when the card could be charged (/trial's words).
+      const isTrial = (bookingMeta.booking_event_type || "trial") === "trial";
+      const summary =
+        isTrial && bookingMeta.booking_start_at
+          ? trialCardPageText(bookingMeta.booking_start_at, locale)
+          : null;
       const session = await stripe.checkout.sessions.create(
         {
           mode: "setup",
+          locale,
+          ...(summary ? { custom_text: { submit: { message: summary } } } : {}),
           customer: customerId,
           currency: "ron",
           success_url: `${origin}${confirmedPath}?${confirmed}`,
@@ -409,9 +428,37 @@ serve(async (req) => {
           ? "Grupa de copii Arabă Libaneză — abonament lunar"
           : `Curs de grup Arabă Libaneză${reg.level ? ` — nivel ${reg.level}` : ""} — abonament lunar`;
 
+      // Charges that follow the course (owner, 29 Nov 2026), as
+      // create-subscription does: the month(s) paid now are a one-time line,
+      // the monthly charges start at trial_end (at least 48 hours away, which
+      // Checkout requires), and the webhook ends the subscription at the
+      // cancel_at carried in the metadata. No start date: billed from now.
+      let startDate: string | null = null;
+      if (reg.cohort_id) {
+        const { data: cohortRow, error: cohortErr } = await supabaseAdmin
+          .from("group_cohorts")
+          .select("start_date")
+          .eq("id", reg.cohort_id)
+          .maybeSingle();
+        if (cohortErr) throw new Error("Could not read the group's start date");
+        startDate = cohortRow?.start_date ?? null;
+      }
+      const timing = groupBillingTiming({ startDate, monthsTotal });
+      if (!timing.ok && timing.reason === "course_over") {
+        return new Response(
+          JSON.stringify({ error: COURSE_OVER_ERROR, code: "course_over" }),
+          {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+            status: 409,
+          },
+        );
+      }
+      const planned = timing.ok ? timing.timing : null;
+
       session = await stripe.checkout.sessions.create(
         {
           mode: "subscription",
+          locale,
           ...expiryFields,
           customer: customerId,
           customer_email: customerId ? undefined : reg.email || undefined,
@@ -427,12 +474,30 @@ serve(async (req) => {
                 recurring: { interval: "month" },
               },
             },
+            ...(planned
+              ? [
+                  {
+                    quantity: quantity * planned.monthsAtSignup,
+                    price_data: {
+                      currency,
+                      product_data: {
+                        name:
+                          locale === "en"
+                            ? `${productName} — paid at sign-up (${planned.monthsAtSignup} ${planned.monthsAtSignup > 1 ? "months" : "month"})`
+                            : `${productName} — plata la înscriere (${planned.monthsAtSignup} ${planned.monthsAtSignup > 1 ? "luni" : "lună"})`,
+                      },
+                      unit_amount: unitAmount,
+                    },
+                  },
+                ]
+              : []),
           ],
           subscription_data: {
             description:
               courseType === "kids"
                 ? "Grupa de copii Arabă Libaneză — abonament lunar"
                 : "Curs de grup Arabă Libaneză — abonament lunar",
+            ...(planned ? { trial_end: planned.trialEnd } : {}),
             metadata: {
               registration_id: registrationId,
               course_type: courseType,
@@ -440,6 +505,7 @@ serve(async (req) => {
               format: reg.format || "",
               months_total: String(monthsTotal),
               quantity: String(quantity),
+              ...(planned ? billingMetadata(planned) : {}),
             },
           },
           metadata: {
@@ -450,9 +516,10 @@ serve(async (req) => {
         },
         // Hour-bucketed: a double-click reuses one session, but a retry after
         // the previous session expired (24 h) isn't pinned by Stripe's
-        // idempotency layer to the dead session forever.
+        // idempotency layer to the dead session forever. "_course": the
+        // course-start sessions never share a key with an earlier kind.
         {
-          idempotencyKey: `cos_sub_${registrationId}_${Math.floor(Date.now() / 3_600_000)}${replacedSuffix}${expiryKey}`,
+          idempotencyKey: `cos_sub_${registrationId}_${Math.floor(Date.now() / 3_600_000)}${replacedSuffix}${expiryKey}${planned ? `_course${planned.monthsAtSignup}` : ""}`,
         },
       );
     } else {
@@ -476,6 +543,7 @@ serve(async (req) => {
       session = await stripe.checkout.sessions.create(
         {
           mode: "payment",
+          locale,
           ...expiryFields,
           customer: customerId,
           customer_email: customerId ? undefined : reg.email || undefined,
@@ -561,6 +629,9 @@ serve(async (req) => {
     });
   }
 });
+
+const COURSE_OVER_ERROR =
+  "Cursul acestei grupe s-a încheiat, așa că nu mai e nimic de plătit. Scrie-ne pe WhatsApp și îți găsim o grupă nouă. / This group's course has ended, so there is nothing left to pay. Message us on WhatsApp and we will find you a new group.";
 
 const PUBLIC_PAYMENT_ERROR =
   "Plata nu a putut fi pregătită. Încearcă din nou peste un minut sau scrie-ne pe WhatsApp. / The payment could not be prepared. Please try again in a minute or message us on WhatsApp.";

@@ -376,12 +376,21 @@ describe("sending it", () => {
       action: "student_cancellation_request",
       registration_id: REG,
     });
-    // Nothing touched the sign-up or the money.
+    // Nothing touched the money; on the sign-up only the payment hold is
+    // dropped, so its seat is free (owner, 29 Nov 2026). It is not marked
+    // "Retras": canceled_at stays for the owner.
     expect(
       s.writes.filter(
         (w) => w.table !== "cancellation_requests" && w.table !== "audit_logs",
       ),
-    ).toEqual([]);
+    ).toEqual([
+      {
+        table: "registrations",
+        op: "update",
+        value: { seat_hold_until: null },
+        filters: [`id=${REG}`],
+      },
+    ]);
   });
 
   it("only a press of the confirm button counts, and a second press sends nothing new", async () => {

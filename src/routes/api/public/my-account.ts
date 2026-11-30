@@ -66,7 +66,7 @@ export const Route = createFileRoute("/api/public/my-account")({
         const { data: regs, error: regError } = await supabaseAdmin
           .from("registrations")
           .select(
-            "id,form_type,level,format,created_at,payment_status,months_total,subscription_status,canceled_at,early_start_requested_at,refunded_amount,quantity,cohort_id,registration_payments(kind,method,amount_lei,paid_at,month_from,month_to)",
+            "id,form_type,level,format,created_at,payment_status,months_total,subscription_status,canceled_at,early_start_requested_at,refunded_amount,quantity,cohort_id,plan,registration_payments(kind,method,amount_lei,paid_at,month_from,month_to)",
           )
           .ilike("email", address)
           .is("anonymized_at", null)
@@ -132,9 +132,10 @@ export const Route = createFileRoute("/api/public/my-account")({
         if (creditError)
           console.error("[my-account] credit lookup failed", creditError);
 
-        // A withdrawal, cancellation or move the student sent from here and
-        // the owner has not handled yet: the card says so instead of showing
-        // the buttons again.
+        // A withdrawal, cancellation or move the student sent from here: the
+        // card says so instead of showing the buttons again. A withdrawal or
+        // cancellation the owner has handled still counts (the student has
+        // left: nothing to pay); a handled move is over (myAccount.ts).
         let requests: AccountRequestRow[] = [];
         if (rows.length) {
           const { data, error } = await (
@@ -144,23 +145,17 @@ export const Route = createFileRoute("/api/public/my-account")({
                   in: (
                     column: string,
                     values: string[],
-                  ) => {
-                    is: (
-                      column: string,
-                      value: null,
-                    ) => Promise<{ data: unknown; error: unknown }>;
-                  };
+                  ) => Promise<{ data: unknown; error: unknown }>;
                 };
               };
             }
           )
             .from("cancellation_requests")
-            .select("registration_id,kind,requested_at")
+            .select("registration_id,kind,requested_at,handled_at")
             .in(
               "registration_id",
               rows.map((r) => r.id),
-            )
-            .is("handled_at", null);
+            );
           if (error) console.error("[my-account] request lookup failed", error);
           else requests = (data ?? []) as AccountRequestRow[];
         }

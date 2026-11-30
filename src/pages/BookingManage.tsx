@@ -85,6 +85,9 @@ const BookingManageInner = () => {
   const [busy, setBusy] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [pendingSlot, setPendingSlot] = useState<string | null>(null);
+  // "Are you sure?" before cancelling, in the page itself (a browser
+  // confirm() box can be skipped or answered by the browser).
+  const [cancelAsk, setCancelAsk] = useState(false);
 
   const baseUrl = `${import.meta.env["VITE_SUPABASE_URL"]}/functions/v1/booking-manage/${token}`;
 
@@ -186,7 +189,6 @@ const BookingManageInner = () => {
   };
 
   const handleCancel = async () => {
-    if (!confirm(t.manageConfirmCancel)) return;
     setBusy(true);
     try {
       const res = await fetch(baseUrl, {
@@ -209,6 +211,7 @@ const BookingManageInner = () => {
       toast.error(e instanceof Error ? e.message : t.manageGenericError);
     } finally {
       setBusy(false);
+      setCancelAsk(false);
     }
   };
 
@@ -380,7 +383,7 @@ const BookingManageInner = () => {
                       {t.manageRescheduleButton}
                     </button>
                     <button
-                      onClick={handleCancel}
+                      onClick={() => setCancelAsk(true)}
                       disabled={busy}
                       className="flex-1 inline-flex items-center justify-center gap-2 px-gutter py-2 rounded-md border border-destructive/30 text-destructive text-sm font-medium hover:bg-destructive/5"
                     >
@@ -542,6 +545,39 @@ const BookingManageInner = () => {
               />
             </DialogContent>
           </Dialog>
+        )}
+
+        {booking && (
+          <AlertDialog
+            open={cancelAsk}
+            onOpenChange={(o) => {
+              if (!o && !busy) setCancelAsk(false);
+            }}
+          >
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t.manageConfirmCancel}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {fmt(booking.start_at, lang)}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={busy}>
+                  {t.manageCancelKeep}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={busy}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void handleCancel();
+                  }}
+                >
+                  {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {t.manageCancelYes}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         )}
 
         {booking && (

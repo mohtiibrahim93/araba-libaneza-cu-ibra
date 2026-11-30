@@ -397,6 +397,20 @@ serve(async (req) => {
       throw new Error("Could not save the request");
     }
 
+    // A withdrawal or a cancellation frees the seat (owner, 29 Nov 2026):
+    // the seat count leaves out a sign-up with such a request (migration
+    // 20261129140000), and an unfinished payment's hold is dropped here, so
+    // no "finish your payment" email follows. canceled_at stays for the
+    // owner to set ("Retras"). A move keeps the seat until the owner moves.
+    if (kind !== "transfer") {
+      const { error: holdErr } = await supabase
+        .from("registrations")
+        .update({ seat_hold_until: null })
+        .eq("id", reg.id);
+      if (holdErr)
+        console.error("[student-cancel] seat hold not cleared", holdErr);
+    }
+
     // A card subscription stops charging: the month already paid runs to
     // its end, and nothing more is taken. The owner refunds in the admin.
     let subscriptionStopped: boolean | null = null;

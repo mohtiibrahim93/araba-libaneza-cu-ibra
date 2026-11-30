@@ -20,6 +20,12 @@ import { toast } from "sonner";
 import { trackCheckoutStart } from "@/lib/tracking";
 import { EARLY_START_BOX, longDay } from "@/lib/earlyStart";
 import {
+  asBilling,
+  leiAmount,
+  subscriptionTerms,
+  type Billing,
+} from "@/lib/subscriptionTerms";
+import {
   PAID_IN_FULL_REFUND_NOTE,
   WITHDRAWAL_NOTE,
   newRefundRulesInForce,
@@ -148,10 +154,11 @@ const asPlanOptions = (v: unknown): PlanOptions | null => {
     ? o
     : null;
 };
-const lei = (bani: number) =>
-  new Intl.NumberFormat("ro-RO", { maximumFractionDigits: 0 }).format(
-    bani / 100,
-  );
+/** "1.700" / "1,700": the number of lei, in the page's language. */
+const lei = (bani: number, english = false) =>
+  new Intl.NumberFormat(english ? "en-GB" : "ro-RO", {
+    maximumFractionDigits: 0,
+  }).format(bani / 100);
 
 /** Monthly subscription vs. whole course upfront (−15%): same figures as the form. */
 const PlanChooser = ({
@@ -179,14 +186,14 @@ const PlanChooser = ({
     {
       plan: "monthly",
       title: titles.monthly,
-      big: `${lei(options.monthly.amount)} LEI / ${english ? "month" : "lună"}`,
+      big: `${lei(options.monthly.amount, english)} lei / ${english ? "month" : "lună"}`,
       sub: `× ${options.monthly.monthsTotal} ${english ? "months" : "luni"}`,
     },
     {
       plan: "full",
       title: titles.full,
-      big: `${lei(options.full.amount)} LEI`,
-      sub: `${lei(options.full.fullBase)} LEI`,
+      big: `${lei(options.full.amount, english)} lei`,
+      sub: `${lei(options.full.fullBase, english)} lei`,
       badge: "−15%",
     },
   ];
@@ -237,6 +244,8 @@ const PlanChooser = ({
 
 const PaymentForm = ({
   amount,
+  monthlyAmount,
+  billing,
   currency,
   courseType,
   registrationId,
@@ -244,6 +253,10 @@ const PaymentForm = ({
   sig,
 }: {
   amount: number;
+  /** One month of the monthly plan, in bani (what is charged each month). */
+  monthlyAmount: number;
+  /** When the monthly charges fall; null when the group has no start date. */
+  billing: Billing | null;
   currency: string;
   courseType: CourseType;
   registrationId: string;
@@ -286,30 +299,28 @@ const PaymentForm = ({
     }
   };
 
-  const fmt = (bani: number) =>
-    new Intl.NumberFormat(english ? "en-GB" : "ro-RO", {
-      style: "currency",
-      currency: currency.toUpperCase(),
-      minimumFractionDigits: 0,
-    }).format(bani / 100);
-  const formatted = fmt(amount);
+  // "500 lei", never "RON 500" (the charge is in lei, `currency` is "ron").
+  const formatted = leiAmount(amount, english);
   const isSubscription =
     (courseType === "group" || courseType === "kids") && monthsTotal > 1;
+  const terms = isSubscription
+    ? subscriptionTerms({
+        english,
+        monthlyBani: monthlyAmount || amount,
+        monthsTotal,
+        billing,
+      })
+    : null;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      {isSubscription && (
-        <div className="rounded-lg border border-border bg-muted/40 p-4 text-sm">
-          <p className="font-medium text-foreground">
-            {english
-              ? `Monthly subscription · ${monthsTotal} months`
-              : `Abonament lunar · ${monthsTotal} luni`}
-          </p>
-          <p className="text-muted-foreground mt-1">
-            {english
-              ? `${fmt(amount)} / month, billed monthly for ${monthsTotal} months (total ${fmt(amount * monthsTotal)}). It stops automatically after the last month. You pay the first month now.`
-              : `${fmt(amount)} / lună, facturat lunar timp de ${monthsTotal} luni (total ${fmt(amount * monthsTotal)}). Se oprește automat după ultima lună. Achiți prima lună acum.`}
-          </p>
+      {terms && (
+        <div
+          className="rounded-lg border border-border bg-muted/40 p-4 text-sm"
+          data-subscription-terms
+        >
+          <p className="font-medium text-foreground">{terms.title}</p>
+          <p className="text-muted-foreground mt-1">{terms.text}</p>
         </div>
       )}
       <PaymentElement />
@@ -351,7 +362,7 @@ const PaymentForm = ({
         ) : (
           <>
             {english ? "Pay" : "Plătește"} {formatted}
-            {isSubscription ? (english ? " / month" : " / lună") : ""}
+            {isSubscription && !billing ? (english ? " / month" : " / lună") : ""}
           </>
         )}
       </Button>
@@ -454,6 +465,8 @@ const Checkout = () => {
   const [amount, setAmount] = useState(0);
   const [sig, setSig] = useState("");
   const [monthsTotal, setMonthsTotal] = useState(0);
+  const [monthlyAmount, setMonthlyAmount] = useState(0);
+  const [billing, setBilling] = useState<Billing | null>(null);
   const [currency, setCurrency] = useState("ron");
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<"initializing" | "ready" | "error">(
@@ -621,7 +634,10 @@ const Checkout = () => {
         setClientSecret(data.clientSecret);
         // One Stripe.js load per page: a plan switch only needs a new secret.
         if (!stripePromise) {
-          const promise = loadStripe(data.publishableKey);
+          // Stripe's card form in the page's language (owner, 29 Nov 2026).
+          const promise = loadStripe(data.publishableKey, {
+            locale: english ? "en" : "ro",
+          });
           setStripePromise(promise);
           promise
             .then((s) => {
@@ -634,6 +650,12 @@ const Checkout = () => {
         setMonthsTotal(
           typeof data.monthsTotal === "number" ? data.monthsTotal : 0,
         );
+        setMonthlyAmount(
+          typeof data.monthlyAmount === "number" && data.quantity > 0
+            ? data.monthlyAmount * data.quantity
+            : 0,
+        );
+        setBilling(useSubscription ? asBilling(data.billing) : null);
         setCurrency(data.currency);
         setPhase("ready");
       } catch (err) {
@@ -784,9 +806,13 @@ const Checkout = () => {
   const options = useMemo(
     () =>
       clientSecret
-        ? { clientSecret, appearance: { theme: "stripe" as const } }
+        ? {
+            clientSecret,
+            appearance: { theme: "stripe" as const },
+            locale: english ? ("en" as const) : ("ro" as const),
+          }
         : undefined,
-    [clientSecret],
+    [clientSecret, english],
   );
 
   const canRenderElements =
@@ -967,6 +993,8 @@ const Checkout = () => {
             >
               <PaymentForm
                 amount={amount}
+                monthlyAmount={monthlyAmount}
+                billing={billing}
                 currency={currency}
                 courseType={courseType as CourseType}
                 registrationId={registrationId}

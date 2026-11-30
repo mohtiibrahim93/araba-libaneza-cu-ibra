@@ -29,6 +29,12 @@ import {
   rulesForEventType,
 } from "../_shared/schedule-rules.ts";
 import { syncPackageTitles } from "../_shared/package-titles.ts";
+import Stripe from "https://esm.sh/stripe@18.5.0";
+import {
+  isFreeTrialCancellation,
+  removeTrialCardIfUnneeded,
+  type CardOutcome,
+} from "../_shared/trial-card.ts";
 
 /**
  * Free changes stop 24 hours before the lesson — the rule the trial notice,
@@ -320,6 +326,27 @@ Deno.serve(async (req) => {
       // The package's later lessons move down a number (unless this one still
       // counts, as a late cancellation).
       await syncPackageTitles(supabase, booking.registration_id);
+      // A free trial cancelled for free (24 hours or more before, not
+      // counted as late): its saved card is removed from Stripe when nothing
+      // else of the student's needs it (owner, 29 Nov 2026). A late
+      // cancellation keeps it: the no-show fee needs it. Stripe failing here
+      // never undoes the cancellation (_shared/trial-card.ts).
+      const freeTrial = isFreeTrialCancellation({
+        eventTypeSlug: booking.event_type_slug,
+        startAt: booking.start_at,
+        lateByStudent,
+      });
+      let card: CardOutcome | null = null;
+      if (freeTrial) {
+        const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
+        card = await removeTrialCardIfUnneeded(
+          supabase,
+          key
+            ? new Stripe(key, { apiVersion: "2025-08-27.basil" })
+            : null,
+          booking,
+        );
+      }
       sendBookingEmail(
         "booking-cancelled",
         booking.student_email,
@@ -330,6 +357,13 @@ Deno.serve(async (req) => {
             booking.language ?? "ro",
           ),
           lang: booking.language ?? "ro",
+          // Said only for a trial cancelled for free.
+          ...(card
+            ? {
+                charge:
+                  card === "removed" ? "nothing_card_removed" : "nothing",
+              }
+            : {}),
         },
         `booking-cancel-${booking.id}`,
       );
@@ -353,6 +387,7 @@ Deno.serve(async (req) => {
         ok: true,
         status: "cancelled",
         sync_pending: deletionPending,
+        ...(card ? { card_removed: card === "removed" } : {}),
       });
     }
 

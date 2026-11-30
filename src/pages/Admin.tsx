@@ -388,8 +388,12 @@ const Admin = () => {
     const paid = registrations.filter(
       (r) => r.payment_status === "paid",
     ).length;
+    // "trialing" is a live, paid subscription too: the month paid at
+    // sign-up is running and the monthly charges follow the course start.
     const activeSubs = registrations.filter(
-      (r) => r.subscription_status === "active",
+      (r) =>
+        r.subscription_status === "active" ||
+        r.subscription_status === "trialing",
     ).length;
     const newLeads = registrations.filter(
       (r) => (r.lead_status || "new") === "new",
