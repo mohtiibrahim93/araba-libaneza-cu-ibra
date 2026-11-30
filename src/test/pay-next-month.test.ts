@@ -37,11 +37,14 @@ function fakeDb(
   const writes: Write[] = [];
   const from = (table: string) => {
     const filters: Array<[string, unknown]> = [];
+    const inFilters: Array<[string, unknown[]]> = [];
     let op = "select";
     let value: Row | undefined;
     const rows = () =>
-      (tables[table] ?? []).filter((r) =>
-        filters.every(([k, v]) => r[k] === v),
+      (tables[table] ?? []).filter(
+        (r) =>
+          filters.every(([k, v]) => r[k] === v) &&
+          inFilters.every(([k, vs]) => vs.includes(r[k])),
       );
     const result = async () => {
       const tags = filters.map(([k, v]) => `${k}=${v}`);
@@ -74,6 +77,8 @@ function fakeDb(
         select: async () => ({ data: [{ id: v["id"] }], error: null }),
       }),
       eq: (k: string, v: unknown) => (filters.push([k, v]), q),
+      in: (k: string, vs: unknown[]) => (inFilters.push([k, vs]), q),
+      limit: () => q,
       not: () => q,
       or: () => q,
       maybeSingle: async () => {
@@ -196,6 +201,11 @@ function prepare(
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
       "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
+      // The real withdrawal check: a withdrawn sign-up must not pay a month.
+      "../_shared/group-enrolment.ts": loadEdgeModule(
+        "supabase/functions/_shared/group-enrolment.ts",
+        {},
+      ),
       // The real ownership check, not a stub: it is what keeps a stranger out.
       "../_shared/verified-registration-owner.ts": loadEdgeModule(
         "supabase/functions/_shared/verified-registration-owner.ts",
@@ -393,6 +403,28 @@ describe("preparing the payment for the next month", () => {
           registrationId: REG,
         })
       ).status,
+    ).toBe(200);
+  });
+
+  it("refuses a sign-up the student has withdrawn from, and charges nothing", async () => {
+    for (const kind of ["withdrawal", "cancellation"]) {
+      const tables = baseTables();
+      tables["cancellation_requests"] = [{ registration_id: REG, kind }];
+      const t = prepare(tables, student);
+      const out = await t.call({ registrationId: REG });
+      expect(out.status).toBe(409);
+      expect(out.body["code"]).toBe("withdrawn");
+      expect(String(out.body["error"])).toContain("Ai cerut retragerea");
+      expect(t.created).toHaveLength(0);
+      expect(t.writes).toHaveLength(0);
+    }
+    // A move request is not a withdrawal: the month can still be paid.
+    const tables = baseTables();
+    tables["cancellation_requests"] = [
+      { registration_id: REG, kind: "transfer" },
+    ];
+    expect(
+      (await prepare(tables, student).call({ registrationId: REG })).status,
     ).toBe(200);
   });
 

@@ -16,6 +16,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
 import type { MonthPaymentRow } from "../_shared/group-months.ts";
+import { withdrawnPaymentError } from "../_shared/group-enrolment.ts";
 import {
   GROUP_MONTH_PURPOSE,
   monthPaymentCheck,
@@ -89,6 +90,13 @@ serve(async (req) => {
       !(await verifiedRegistrationOwner(req, reg, supabaseAdmin.auth))
     ) {
       return json({ error: "Registration not found" }, 404);
+    }
+
+    // A withdrawal or cancellation from "Contul meu" ends payments here too;
+    // the page hides the button, this stops a direct call (owner, 30 Nov 2026).
+    const withdrawn = await withdrawnPaymentError(supabaseAdmin, reg.id);
+    if (withdrawn) {
+      return json({ error: withdrawn, code: "withdrawn" }, 409);
     }
 
     // The group and the months already recorded. A read that fails stops the

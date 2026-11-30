@@ -15,6 +15,25 @@ const CHECK_FAILED_ERROR =
   "Nu am putut verifica înscrierea. Încearcă din nou peste un minut. / We could not check your registration. Please try again in a minute.";
 
 /**
+ * The refusal for a sign-up the student has withdrawn from or cancelled
+ * (open or handled), or null. A failed read refuses rather than lets a
+ * payment through. Used by every path that takes money for a sign-up.
+ */
+export async function withdrawnPaymentError(
+  db: any,
+  registrationId: string,
+): Promise<string | null> {
+  const { data: left, error: leftError } = await db
+    .from("cancellation_requests")
+    .select("id")
+    .eq("registration_id", registrationId)
+    .in("kind", ["withdrawal", "cancellation"])
+    .limit(1);
+  if (leftError) return CHECK_FAILED_ERROR;
+  return (left ?? []).length > 0 ? WITHDRAWN_PAYMENT_ERROR : null;
+}
+
+/**
  * Validate the stored group, never a client-supplied replacement; and refuse
  * any sign-up the student has withdrawn from (WITHDRAWN_PAYMENT_ERROR).
  */
@@ -32,14 +51,8 @@ export async function groupEnrolmentError(
   // Withdrawn or cancelled, open or handled by the owner: no payment. Read
   // before any seat hold; a failed read refuses rather than lets it through.
   if (reg.id) {
-    const { data: left, error: leftError } = await db
-      .from("cancellation_requests")
-      .select("id")
-      .eq("registration_id", reg.id)
-      .in("kind", ["withdrawal", "cancellation"])
-      .limit(1);
-    if (leftError) return CHECK_FAILED_ERROR;
-    if ((left ?? []).length > 0) return WITHDRAWN_PAYMENT_ERROR;
+    const withdrawn = await withdrawnPaymentError(db, reg.id);
+    if (withdrawn) return withdrawn;
   }
   if (reg.form_type !== "group") return null;
   if (!reg.cohort_id) return "Select a group before continuing";
