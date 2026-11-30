@@ -162,9 +162,23 @@ describe("the migration", () => {
     expect(sql).toContain(
       "REVOKE INSERT ON public.contact_messages FROM anon, authenticated;",
     );
-    expect(sql.match(/DROP /g)).toHaveLength(1);
+    // Two drops: that policy, and the per-IP trigger (below).
+    expect(sql.match(/DROP /g)).toHaveLength(2);
     expect(sql.match(/REVOKE /g)).toHaveLength(1);
     expect(sql).not.toMatch(/REVOKE[^;]*service_role/i);
+  });
+
+  it("drops the per-IP trigger that would cap the whole site once only the server inserts", () => {
+    // The trigger keyed its limit on x-forwarded-for; with every insert coming
+    // from the site server that is one address, so 5 an hour for everyone.
+    expect(sql).toContain(
+      "DROP TRIGGER IF EXISTS trg_contact_message_rate_limit ON public.contact_messages;",
+    );
+    // The route still limits each visitor before inserting.
+    const route = read("src/routes/api/public/contact.ts");
+    expect(
+      route.match(/check_and_record_rate_limit/g)?.length,
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("nothing but the server route writes to contact_messages", () => {

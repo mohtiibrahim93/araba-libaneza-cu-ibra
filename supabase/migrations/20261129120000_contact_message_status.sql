@@ -64,3 +64,10 @@ END $$;
 
 DROP POLICY IF EXISTS "Anyone can send a contact message" ON public.contact_messages;
 REVOKE INSERT ON public.contact_messages FROM anon, authenticated;
+
+-- The per-IP trigger from 20260923151152 read x-forwarded-for from the request.
+-- Visitors can no longer insert (above); every insert now comes from the site
+-- server's /api/public/contact route, so that header is the server's own
+-- address and the trigger would cap the whole site at 5 messages an hour. The
+-- route already limits each visitor by IP and by email before inserting.
+DROP TRIGGER IF EXISTS trg_contact_message_rate_limit ON public.contact_messages;
