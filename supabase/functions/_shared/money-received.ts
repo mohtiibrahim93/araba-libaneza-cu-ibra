@@ -45,25 +45,41 @@ export function paymentsReceivedLei(payments: MoneyPayment[]): number {
 const PAID_STATUSES = ["paid", "refunded", "past_due"];
 const CHARGING_SUBSCRIPTIONS = ["active", "trialing", "past_due", "unpaid"];
 
+/**
+ * Why a sign-up is blocked, each that applies: "payments" (payment rows with
+ * money), "stripe" (paid, but no row holds the amount), "refund" (a refund is
+ * recorded), "no_show_fee" (a no-show fee was paid), "subscription" (a Stripe
+ * subscription is still charging or about to).
+ */
+export type BlockReason =
+  "payments" | "stripe" | "refund" | "no_show_fee" | "subscription";
+
 export function moneyReceived(
   reg: MoneyRegistration,
   payments: MoneyPayment[],
-): { blocked: boolean; receivedLei: number; stripeWithoutRows: boolean } {
+): {
+  blocked: boolean;
+  receivedLei: number;
+  stripeWithoutRows: boolean;
+  reasons: BlockReason[];
+} {
   const receivedLei = paymentsReceivedLei(payments);
   const paidByStatus =
     PAID_STATUSES.includes(reg.payment_status ?? "") || !!reg.paid_at;
-  const blocked =
-    paidByStatus ||
-    !!reg.refunded_at ||
-    num(reg.refunded_amount) > 0 ||
-    reg.no_show_fee_status === "paid" ||
-    receivedLei > 0 ||
-    CHARGING_SUBSCRIPTIONS.includes(reg.subscription_status ?? "");
+  // Paid by Stripe, but no payment row holds the amount: the total is not
+  // known here, so the preview says so instead of showing 0.
+  const stripeWithoutRows = paidByStatus && receivedLei === 0;
+  const reasons: BlockReason[] = [];
+  if (receivedLei > 0) reasons.push("payments");
+  if (stripeWithoutRows) reasons.push("stripe");
+  if (!!reg.refunded_at || num(reg.refunded_amount) > 0) reasons.push("refund");
+  if (reg.no_show_fee_status === "paid") reasons.push("no_show_fee");
+  if (CHARGING_SUBSCRIPTIONS.includes(reg.subscription_status ?? ""))
+    reasons.push("subscription");
   return {
-    blocked,
+    blocked: reasons.length > 0,
     receivedLei,
-    // Paid by Stripe, but no payment row holds the amount: the total is not
-    // known here, so the preview says so instead of showing 0.
-    stripeWithoutRows: paidByStatus && receivedLei === 0,
+    stripeWithoutRows,
+    reasons,
   };
 }

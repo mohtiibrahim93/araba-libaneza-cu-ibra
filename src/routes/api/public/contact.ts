@@ -146,7 +146,9 @@ export const Route = createFileRoute("/api/public/contact")({
             await sendSiteEmail({
               template: "contact-confirmation",
               to: email,
-              templateData: { name, message, lang: language },
+              // Only the language: nothing the visitor typed goes back out,
+              // so the form cannot mail a stranger's text to any address.
+              templateData: { lang: language },
               idempotencyKey: `contact-confirm-${inserted.id}`,
             }),
           );

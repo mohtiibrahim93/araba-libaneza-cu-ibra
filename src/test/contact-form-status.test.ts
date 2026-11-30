@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { loadEdgeModule } from "./helpers/edge-handler";
 
 /**
@@ -76,9 +76,14 @@ describe("the contact route", () => {
         template: "contact-confirmation",
         to: "visitor@example.test",
         idempotencyKey: "contact-confirm-msg-1",
-        templateData: expect.objectContaining({ lang: "en" }),
       }),
     );
+    // Only the language: the confirmation goes to whatever address was typed,
+    // so nothing else the visitor wrote may ride along.
+    const confirmCall = sendSiteEmail.mock.calls.find(
+      ([input]) => input.template === "contact-confirmation",
+    );
+    expect(confirmCall?.[0].templateData).toEqual({ lang: "en" });
     expect(updates[0]).toEqual({
       notify_status: "pending",
       confirm_status: "pending",
@@ -136,8 +141,49 @@ describe("the migration", () => {
     expect(sql).toContain("char_length(notify_error) <= 500");
     expect(sql).toContain("char_length(confirm_error) <= 500");
     expect(sql).not.toMatch(
-      /CREATE POLICY|DROP |ALTER TABLE public\.(?!contact_messages)/i,
+      /CREATE POLICY|ALTER TABLE public\.(?!contact_messages)/i,
     );
+  });
+
+  it("closes the unused anonymous INSERT path, and only that", () => {
+    // The policy and grant it removes, as the first migration made them.
+    const first = read(
+      "supabase/migrations/20260923151152_052e14ae-0f80-4107-af03-4e97c46e524c.sql",
+    );
+    expect(first).toContain(
+      'CREATE POLICY "Anyone can send a contact message"',
+    );
+    expect(first).toContain(
+      "GRANT INSERT ON public.contact_messages TO anon, authenticated;",
+    );
+    expect(sql).toContain(
+      'DROP POLICY IF EXISTS "Anyone can send a contact message" ON public.contact_messages;',
+    );
+    expect(sql).toContain(
+      "REVOKE INSERT ON public.contact_messages FROM anon, authenticated;",
+    );
+    expect(sql.match(/DROP /g)).toHaveLength(1);
+    expect(sql.match(/REVOKE /g)).toHaveLength(1);
+    expect(sql).not.toMatch(/REVOKE[^;]*service_role/i);
+  });
+
+  it("nothing but the server route writes to contact_messages", () => {
+    const route = read("src/routes/api/public/contact.ts");
+    expect(route).toContain(
+      'await import("@/integrations/supabase/client.server")',
+    );
+    expect(read("src/pages/Contact.tsx")).toContain(
+      'fetch("/api/public/contact"',
+    );
+    const writers = readdirSync(resolve(process.cwd(), "src"), {
+      recursive: true,
+    })
+      .map(String)
+      .filter((f) => /\.(ts|tsx)$/.test(f) && !f.startsWith("test"))
+      .filter((f) =>
+        /from\(\s*["']contact_messages["']\s*\)/.test(read(`src/${f}`)),
+      );
+    expect(writers).toEqual([join("routes", "api", "public", "contact.ts")]);
   });
 });
 
@@ -301,6 +347,139 @@ describe("the admin actions", () => {
       notify_status: "failed",
       notify_error: "down",
     });
+  });
+});
+
+describe("resending a message that never got its email", () => {
+  const { canResendNotify, RESEND_AFTER_MS } = loadEdgeModule(
+    "supabase/functions/_shared/contact-resend.ts",
+    {},
+  ) as {
+    canResendNotify: (
+      s: string | null,
+      createdAt: string | null,
+      now?: Date,
+    ) => boolean;
+    RESEND_AFTER_MS: number;
+  };
+  const now = new Date("2026-11-30T12:00:00Z");
+  const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+
+  it("offers it for failed, and for stuck pending or no status after 5 minutes", () => {
+    expect(RESEND_AFTER_MS).toBe(5 * 60 * 1000);
+    expect(canResendNotify("failed", ago(1000), now)).toBe(true);
+    for (const status of ["pending", null]) {
+      expect(canResendNotify(status, ago(6 * 60 * 1000), now)).toBe(true);
+      expect(canResendNotify(status, ago(60 * 1000), now)).toBe(false);
+    }
+    for (const status of ["sent", "suppressed"]) {
+      expect(canResendNotify(status, ago(86_400_000), now)).toBe(false);
+    }
+  });
+
+  const sendTemplateEmail = vi.fn();
+  const audits: Record<string, unknown>[] = [];
+  const ID = "22222222-2222-4222-8222-222222222222";
+  function run(row: Record<string, unknown>) {
+    const patches: Record<string, unknown>[] = [];
+    const q = {
+      select: () => q,
+      eq: () => q,
+      update: (p: Record<string, unknown>) => {
+        patches.push(p);
+        return q;
+      },
+      maybeSingle: async () => ({
+        data: {
+          id: ID,
+          name: "T",
+          email: "v@example.test",
+          phone: null,
+          message: "Salut tuturor",
+          language: "ro",
+          ...row,
+        },
+        error: null,
+      }),
+      then: (resolve: (v: unknown) => void) => resolve({ error: null }),
+    };
+    const m = loadEdgeModule("supabase/functions/_shared/admin-contact.ts", {
+      "./managed-email.ts": { sendTemplateEmail },
+    }) as {
+      handleAdminContactAction: (
+        a: string,
+        b: Record<string, unknown>,
+        c: unknown,
+      ) => Promise<Response | null>;
+    };
+    return m
+      .handleAdminContactAction(
+        "resend_contact_notify",
+        { id: ID },
+        {
+          supabase: {
+            from: (t: string) =>
+              t === "audit_logs"
+                ? {
+                    insert: async (r: Record<string, unknown>) =>
+                      void audits.push(r),
+                  }
+                : q,
+          },
+          callerEmail: "admin@example.test",
+          json: (b: unknown, status = 200) =>
+            new Response(JSON.stringify(b), { status }),
+        },
+      )
+      .then(async (res) => ({ body: await res!.json(), patches }));
+  }
+
+  beforeEach(() => {
+    sendTemplateEmail.mockReset();
+    sendTemplateEmail.mockResolvedValue({ sent: true });
+    audits.length = 0;
+  });
+
+  it("the server sends it for a stuck pending and a legacy row, and audits each", async () => {
+    const old = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    for (const notify_status of ["pending", null, "failed"]) {
+      const { body, patches } = await run({ notify_status, created_at: old });
+      expect(body.success).toBe(true);
+      expect(patches[0]).toMatchObject({ notify_status: "sent" });
+    }
+    expect(sendTemplateEmail).toHaveBeenCalledTimes(3);
+    expect(audits.map((a) => a["action"])).toEqual([
+      "contact_message_resend",
+      "contact_message_resend",
+      "contact_message_resend",
+    ]);
+  });
+
+  it("the server refuses one sent, suppressed or still in progress, and writes nothing", async () => {
+    const old = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const fresh = new Date().toISOString();
+    for (const row of [
+      { notify_status: "sent", created_at: old },
+      { notify_status: "suppressed", created_at: old },
+      { notify_status: "pending", created_at: fresh },
+      { notify_status: null, created_at: fresh },
+    ]) {
+      const { body, patches } = await run(row);
+      expect(body.error).toBeTruthy();
+      expect(patches).toEqual([]);
+    }
+    expect(sendTemplateEmail).not.toHaveBeenCalled();
+    expect(audits).toEqual([]);
+  });
+
+  it("the Mesaje page offers it by the same rule", () => {
+    const c = read("src/components/admin/ContactMessagesAdmin.tsx");
+    expect(c).toContain("canResendNotify(r.notify_status, r.created_at) && (");
+    expect(c).not.toContain('r.notify_status === "failed" && (');
+    const server = read("supabase/functions/_shared/admin-contact.ts");
+    expect(server).toContain(
+      "canResendNotify(row.notify_status, row.created_at)",
+    );
   });
 });
 

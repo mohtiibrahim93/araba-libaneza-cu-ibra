@@ -3,8 +3,12 @@
 //
 // The TanStack server routes used to send these themselves with a sender that
 // logged nowhere, so a failure could not be told from a success. They now call
-// this function with the service-role key; nobody else may: the key is the
-// only credential accepted, and only three templates can be sent.
+// this function with a shared secret, SITE_EMAIL_SECRET, in the
+// x-site-email-secret header; nobody else may, and only three templates can
+// be sent. The secret is its own because the project's new-style keys
+// (sb_secret_...) are not sent as a Bearer token: the server's Supabase
+// client drops that header. A Bearer token equal to this function's
+// service-role key is still accepted too.
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 
 const ALLOWED_TEMPLATES = new Set([
@@ -34,10 +38,16 @@ function sameSecret(a: string, b: string): boolean {
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
+  const siteSecret = Deno.env.get("SITE_EMAIL_SECRET") ?? "";
+  const sentSecret = req.headers.get("x-site-email-secret") ?? "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   const authHeader = req.headers.get("Authorization") ?? "";
   const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-  if (!serviceKey || !bearer || !sameSecret(bearer, serviceKey)) {
+  const bySecret =
+    !!siteSecret && !!sentSecret && sameSecret(sentSecret, siteSecret);
+  const byServiceKey =
+    !!serviceKey && !!bearer && sameSecret(bearer, serviceKey);
+  if (!bySecret && !byServiceKey) {
     return json({ error: "unauthorized" }, 401);
   }
 

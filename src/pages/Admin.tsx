@@ -130,7 +130,7 @@ import {
   exportPrivateLeadsCsv,
   exportPrivateLeadsPdf,
 } from "@/lib/adminExport";
-import { invokeAdmin } from "@/lib/adminAuth";
+import { adminErrorText, invokeAdmin } from "@/lib/adminAuth";
 import { lovable } from "@/integrations/lovable";
 
 const Admin = () => {
@@ -469,8 +469,16 @@ const Admin = () => {
         variant: blocked > 0 ? "destructive" : undefined,
       });
       setSelected(new Set());
-    } catch {
-      toast({ title: "Eroare la ștergere", variant: "destructive" });
+    } catch (err) {
+      // The server says why (owner only, Google refused, credits left…).
+      const message = await adminErrorText(err);
+      toast({
+        title: "Eroare la ștergere",
+        description: message ?? undefined,
+        variant: "destructive",
+      });
+      // A failure after the delete itself (credits left) changed the list.
+      void loadData().catch(() => undefined);
     } finally {
       setDeleting(false);
     }

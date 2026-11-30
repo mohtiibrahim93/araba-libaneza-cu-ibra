@@ -17,13 +17,15 @@ import type { TemplateEntry } from "./registry.ts";
 /**
  * Sent to the visitor right after they use the contact form (owner, 28-29 Nov
  * 2026): proof that the message arrived and a promise of an answer within 48
- * hours at most. It quotes their message back, and names the school's email
- * and WhatsApp for anything urgent. Replies go to the school's inbox, not to
- * the no-reply sender. Sent by site-email from the /api/public/contact route.
+ * hours at most, and the school's email and WhatsApp for anything urgent.
+ * Replies go to the school's inbox, not to the no-reply sender. Sent by
+ * site-email from the /api/public/contact route.
+ *
+ * It carries no text from the form, neither the message nor the name: anyone
+ * can type any address into the form, so quoting what they wrote would let a
+ * stranger send their own words from the school's domain to that address.
  */
 interface Props {
-  name?: string;
-  message?: string;
   lang?: "ro" | "en";
 }
 
@@ -34,23 +36,21 @@ const WHATSAPP_URL = "https://wa.me/40763124514";
 const T = {
   ro: {
     preview: "Am primit mesajul tău",
-    hi: (n?: string) => (n ? `Bună, ${n}!` : "Bună!"),
+    hi: "Bună!",
     body: "Am primit mesajul tău și îți răspundem în cel mult 48 de ore.",
-    yourMessage: "Mesajul tău",
     urgent: "Pentru ceva urgent, ne găsești și aici:",
     whatsapp: "WhatsApp",
   },
   en: {
     preview: "We received your message",
-    hi: (n?: string) => (n ? `Hi, ${n}!` : "Hi!"),
+    hi: "Hi!",
     body: "We received your message and will reply within 48 hours at most.",
-    yourMessage: "Your message",
     urgent: "If it is urgent, you can also reach us here:",
     whatsapp: "WhatsApp",
   },
 } as const;
 
-const Email = ({ name, message, lang = "ro" }: Props) => {
+const Email = ({ lang = "ro" }: Props) => {
   const t = T[lang] ?? T.ro;
   return (
     <Html lang={lang} dir="ltr">
@@ -70,14 +70,8 @@ const Email = ({ name, message, lang = "ro" }: Props) => {
               {SITE_NAME}
             </Text>
           </Section>
-          <Heading style={h1}>{t.hi(name)}</Heading>
+          <Heading style={h1}>{t.hi}</Heading>
           <Text style={text}>{t.body}</Text>
-          {message && (
-            <Section style={quoteBox}>
-              <Text style={quoteLabel}>{t.yourMessage}</Text>
-              <Text style={quoteText}>{message}</Text>
-            </Section>
-          )}
           <Hr style={hr} />
           <Text style={footerNote}>{t.urgent}</Text>
           <Text style={footer}>
@@ -101,11 +95,7 @@ export const template = {
     d.lang === "en" ? "We received your message" : "Am primit mesajul tău",
   replyTo: CONTACT_EMAIL,
   displayName: "Confirmare — mesaj de contact primit",
-  previewData: {
-    name: "Ana",
-    message: "Bună! Vreau să știu când începe următoarea grupă de nivel A1.",
-    lang: "ro",
-  },
+  previewData: { lang: "ro" },
 } satisfies TemplateEntry;
 
 const main = {
@@ -132,26 +122,6 @@ const text = {
   color: "#4a4a5a",
   lineHeight: "1.6",
   margin: "0 0 16px",
-};
-const quoteBox = {
-  backgroundColor: "#fafafa",
-  borderLeft: "4px solid #e5e5e5",
-  padding: "12px 16px",
-  margin: "0 0 16px",
-};
-const quoteLabel = {
-  fontSize: "12px",
-  textTransform: "uppercase" as const,
-  letterSpacing: "0.04em",
-  color: "#999",
-  margin: "0 0 6px",
-};
-const quoteText = {
-  fontSize: "14px",
-  color: "#4a4a5a",
-  lineHeight: "1.6",
-  margin: "0",
-  whiteSpace: "pre-wrap" as const,
 };
 const link = { color: "#dc2626", textDecoration: "underline" };
 const hr = { borderColor: "#e5e5e5", margin: "28px 0 20px" };

@@ -5261,6 +5261,12 @@ Deno.serve(async (req) => {
           credits: credits.length,
           credits_lei: Math.round(creditsLei * 100) / 100,
           credits_unspent_lei: Math.round(unspentLei * 100) / 100,
+          // Why a normal delete refuses it (payments, stripe, refund,
+          // no_show_fee, subscription), so the preview can say so.
+          block_reasons: money.reasons,
+          // Gathered now so a force delete can remove exactly these rows
+          // after the registrations, whose delete only detaches them.
+          credit_ids: credits.map((c: { id: string }) => c.id),
         };
       });
       return facts;
@@ -5339,20 +5345,33 @@ Deno.serve(async (req) => {
             });
           }
         }
-        // Force: the credits of these sign-ups go first (their uses cascade
-        // via credit_id); the FK alone would only detach them.
-        if (force) {
-          const { error: credDelErr } = await supabase
-            .from("student_credits")
-            .delete()
-            .in("registration_id", deletable);
-          if (credDelErr) throw credDelErr;
-        }
         const { error } = await supabase
           .from("registrations")
           .delete()
           .in("id", deletable);
         if (error) throw error;
+        // Force: then the credits of these sign-ups (their uses cascade via
+        // credit_id). The FK is ON DELETE SET NULL, so the delete above only
+        // detached them; they go by the ids gathered before it. Done in this
+        // order so a refused registration delete leaves the credits intact.
+        const creditIds = force
+          ? facts
+              .filter((f) => deletable.includes(f.id))
+              .flatMap((f) => f.credit_ids)
+          : [];
+        // A failure here must not skip the audit below: the sign-ups are
+        // already gone. The credits stay, detached, in "Credite".
+        let creditsLeft = 0;
+        if (creditIds.length > 0) {
+          const { error: credDelErr } = await supabase
+            .from("student_credits")
+            .delete()
+            .in("id", creditIds);
+          if (credDelErr) {
+            console.error("[delete] credits", credDelErr);
+            creditsLeft = creditIds.length;
+          }
+        }
         await supabase.from("audit_logs").insert(
           deletable.map((rid) => {
             const f = facts.find((x) => x.id === rid);
@@ -5376,6 +5395,15 @@ Deno.serve(async (req) => {
             };
           }),
         );
+        if (creditsLeft > 0) {
+          return jsonResponse(
+            {
+              error: `Înscrierile s-au șters, dar creditul lor nu (${creditsLeft} rând${creditsLeft === 1 ? "" : "uri"}): a rămas în „Credite”, fără înscriere.`,
+              deleted: deletable.length,
+            },
+            500,
+          );
+        }
       }
 
       return jsonResponse({

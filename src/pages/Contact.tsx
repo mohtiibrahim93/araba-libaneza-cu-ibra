@@ -6,9 +6,11 @@
  * from a desktop, or who simply does not want to hand over a phone number,
  * had no way to reach the centre — and nothing was recorded anywhere.
  *
- * The form writes to public.contact_messages (anon INSERT only, admin reads
- * through the service role), so messages land in the backend the same way
- * registrations and course requests do, rate-limited by the same mechanism.
+ * The form posts to /api/public/contact, which writes to
+ * public.contact_messages with the service role (the table has no anon
+ * INSERT any more; the admin reads it through the service role too), so
+ * messages land in the backend the same way registrations and course
+ * requests do, rate-limited by the same mechanism.
  * The existing channels stay visible next to it: this page adds an option,
  * it does not replace WhatsApp.
  */

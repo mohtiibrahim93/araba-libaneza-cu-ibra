@@ -5,6 +5,7 @@
 // passed the ADMIN_EMAILS gate when it hands an action to this module; nothing
 // here checks identity again, and nothing here runs without that gate.
 import { sendTemplateEmail } from "./managed-email.ts";
+import { canResendNotify } from "./contact-resend.ts";
 
 export const CONTACT_ACTIONS = [
   "list_contact_messages",
@@ -81,11 +82,23 @@ export async function handleAdminContactAction(
     }
     const { data: row, error } = await supabase
       .from("contact_messages")
-      .select("id, name, email, phone, message, language, notify_status")
+      .select(
+        "id, created_at, name, email, phone, message, language, notify_status",
+      )
       .eq("id", id)
       .maybeSingle();
     if (error) throw error;
     if (!row) return json({ error: "Mesajul nu a fost găsit" });
+    // Failed, or never known to have gone out (stuck "pending", or no status
+    // on an older message) after five minutes; never one already sent.
+    if (!canResendNotify(row.notify_status, row.created_at)) {
+      return json({
+        error:
+          row.notify_status === "sent" || row.notify_status === "suppressed"
+            ? "Emailul acestui mesaj nu mai poate fi retrimis."
+            : "Emailul e încă în curs de trimitere; încearcă peste câteva minute.",
+      });
+    }
 
     let status: "sent" | "suppressed" | "failed" = "failed";
     let errorText: string | null = null;

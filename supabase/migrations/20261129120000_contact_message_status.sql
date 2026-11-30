@@ -3,9 +3,16 @@
 -- Until now a message was saved and its email was fire-and-forget: nothing
 -- recorded whether the school was notified or the visitor got a confirmation.
 -- Each email now has its own outcome, so the admin can see a failed one and
--- send it again. No other table changes; RLS stays as it is (the form's anon
--- INSERT policy requires handled_at IS NULL and source = 'contact_page', and
--- the new columns default to NULL, so it still passes).
+-- send it again. No other table changes.
+--
+-- The form no longer writes to the table from the browser: it posts to the
+-- site's /api/public/contact route, which inserts with the service role
+-- (rate-limited there) and then fills in these columns. The anonymous INSERT
+-- path from 23 September 2026 (policy "Anyone can send a contact message" and
+-- the INSERT grant to anon and authenticated) is unused, and left open it
+-- would let anyone write rows, status columns included, straight into the
+-- admin's "Mesaje" list without the route's checks. Both go; the service role
+-- keeps its own grant and bypasses RLS.
 
 ALTER TABLE public.contact_messages
   ADD COLUMN IF NOT EXISTS notify_status text,
@@ -54,3 +61,6 @@ BEGIN
       CHECK (confirm_error IS NULL OR char_length(confirm_error) <= 500);
   END IF;
 END $$;
+
+DROP POLICY IF EXISTS "Anyone can send a contact message" ON public.contact_messages;
+REVOKE INSERT ON public.contact_messages FROM anon, authenticated;

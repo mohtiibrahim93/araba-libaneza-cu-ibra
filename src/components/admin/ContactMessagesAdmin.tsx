@@ -3,6 +3,7 @@ import { Loader2, Mail, RefreshCw, Reply, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import { invokeAdmin } from "@/lib/adminAuth";
+import { canResendNotify } from "../../../supabase/functions/_shared/contact-resend";
 
 export interface ContactMessage {
   id: string;
@@ -33,17 +34,25 @@ export const formatBucharest = (iso: string) =>
     hour12: false,
   });
 
-/** What the admin reads for one email's outcome. */
+/**
+ * What the admin reads for one email's outcome. A "pending" that outlived the
+ * resend delay never finished: it did not go out, so it must not read as
+ * harmless.
+ */
 export function emailStatusLabel(
   status: string | null,
   error: string | null,
+  createdAt?: string,
 ): { text: string; tone: "ok" | "bad" | "wait" } {
   if (status === "sent") return { text: "trimis", tone: "ok" };
   if (status === "failed")
     return { text: `eșuat${error ? `: ${error}` : ""}`, tone: "bad" };
   if (status === "suppressed")
     return { text: "adresă dezabonată, netrimis", tone: "bad" };
-  if (status === "pending") return { text: "în curs", tone: "wait" };
+  if (status === "pending")
+    return createdAt && canResendNotify(status, createdAt)
+      ? { text: "neterminat, probabil netrimis", tone: "bad" }
+      : { text: "în curs", tone: "wait" };
   return { text: "necunoscut (mesaj mai vechi)", tone: "wait" };
 }
 
@@ -57,12 +66,14 @@ const StatusLine = ({
   label,
   status,
   error,
+  createdAt,
 }: {
   label: string;
   status: string | null;
   error: string | null;
+  createdAt: string;
 }) => {
-  const s = emailStatusLabel(status, error);
+  const s = emailStatusLabel(status, error, createdAt);
   return (
     <p className="text-xs text-muted-foreground">
       {label}: <span className={toneClass[s.tone]}>{s.text}</span>
@@ -247,11 +258,13 @@ const ContactMessagesAdmin = ({ onUnhandledChange }: Props) => {
                     label="Copia pentru școală"
                     status={r.notify_status}
                     error={r.notify_error}
+                    createdAt={r.created_at}
                   />
                   <StatusLine
                     label="Confirmarea către expeditor"
                     status={r.confirm_status}
                     error={r.confirm_error}
+                    createdAt={r.created_at}
                   />
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -270,7 +283,7 @@ const ContactMessagesAdmin = ({ onUnhandledChange }: Props) => {
                   >
                     {handled ? "Redeschide" : "Rezolvat"}
                   </Button>
-                  {r.notify_status === "failed" && (
+                  {canResendNotify(r.notify_status, r.created_at) && (
                     <Button
                       variant="outline"
                       size="sm"

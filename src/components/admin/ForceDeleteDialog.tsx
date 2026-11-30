@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { invokeAdmin } from "@/lib/adminAuth";
+import type { BlockReason } from "../../../supabase/functions/_shared/money-received";
 
 export interface DeletePreview {
   id: string;
@@ -28,11 +29,21 @@ export interface DeletePreview {
   credits: number;
   credits_lei: number;
   credits_unspent_lei: number;
+  /** Why a normal delete refuses it (absent from an older server). */
+  block_reasons?: BlockReason[];
 }
 
-/** What the owner must type: the name for one record, the count for several. */
+/** The first 8 characters of the id: what identifies a record with no name. */
+export const shortId = (p: DeletePreview | undefined) =>
+  (p?.id ?? "").slice(0, 8);
+
+/**
+ * What the owner must type: the name for one record (its short id when it has
+ * no name, or it could never be confirmed), the count for several.
+ */
 export function forceDeletePhrase(previews: DeletePreview[], count: number) {
-  return count === 1 ? (previews[0]?.name ?? "") : String(count);
+  if (count !== 1) return String(count);
+  return previews[0]?.name?.trim() || shortId(previews[0]);
 }
 
 export function forceDeleteConfirmed(
@@ -42,6 +53,68 @@ export function forceDeleteConfirmed(
 ) {
   const phrase = forceDeletePhrase(previews, count).trim().toLowerCase();
   return phrase !== "" && typed.trim().toLowerCase() === phrase;
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The red warning, one sentence per actual reason: money received, a Stripe
+ * payment with no amount on record, a refund, a paid no-show fee, a live
+ * subscription (deleting does not cancel it in Stripe), unspent credit.
+ */
+export function forceDeleteWarnings(previews: DeletePreview[]): string[] {
+  const one = previews.length <= 1;
+  const some = (r: BlockReason) =>
+    previews.some((p) => p.block_reasons?.includes(r));
+  const received = round2(
+    previews.reduce((s, p) => s + (Number(p.money_received_lei) || 0), 0),
+  );
+  const unspent = round2(
+    previews.reduce((s, p) => s + (Number(p.credits_unspent_lei) || 0), 0),
+  );
+  const out: string[] = [];
+  if (received > 0)
+    out.push(
+      one ? `A plătit ${received} lei.` : `Au plătit în total ${received} lei.`,
+    );
+  if (previews.some((p) => p.paid_by_stripe_without_rows))
+    out.push(
+      one
+        ? "A plătit prin Stripe (suma nu e în evidență)."
+        : "Cel puțin una a plătit prin Stripe (suma nu e în evidență).",
+    );
+  if (some("refund"))
+    out.push(
+      one
+        ? "Are o rambursare înregistrată."
+        : "Cel puțin una are o rambursare înregistrată.",
+    );
+  if (some("no_show_fee"))
+    out.push(
+      one
+        ? "A plătit taxa de neprezentare."
+        : "Cel puțin una a plătit taxa de neprezentare.",
+    );
+  if (some("subscription"))
+    out.push(
+      one
+        ? "Are un abonament Stripe în curs: ștergerea nu îl anulează."
+        : "Cel puțin una are un abonament Stripe în curs: ștergerea nu îl anulează.",
+    );
+  // Blocked for a reason this screen cannot name (an older server).
+  if (out.length === 0 && previews.some((p) => p.blocked))
+    out.push(
+      one
+        ? "Are plăți, o rambursare sau un abonament care oprește ștergerea obișnuită."
+        : "Cel puțin una are plăți, o rambursare sau un abonament care oprește ștergerea obișnuită.",
+    );
+  if (unspent > 0)
+    out.push(
+      one
+        ? `Are credit nefolosit: ${unspent} lei.`
+        : `Au credit nefolosit: ${unspent} lei în total.`,
+    );
+  return out;
 }
 
 interface Props {
@@ -88,14 +161,9 @@ const ForceDeleteDialog = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const totalReceived = (previews ?? []).reduce(
-    (s, p) => s + p.money_received_lei,
-    0,
-  );
-  const anyMoney = (previews ?? []).some(
-    (p) => p.blocked || p.money_received_lei > 0,
-  );
+  const warnings = forceDeleteWarnings(previews ?? []);
   const phrase = forceDeletePhrase(previews ?? [], count);
+  const nameless = count === 1 && !!previews && !previews[0]?.name?.trim();
   const ok = !!previews && forceDeleteConfirmed(typed, previews, count);
 
   return (
@@ -128,7 +196,9 @@ const ForceDeleteDialog = ({
           <ul className="max-h-60 space-y-2 overflow-y-auto text-sm">
             {previews.map((p) => (
               <li key={p.id} className="rounded-md border p-2">
-                <div className="font-medium">{p.name || "(fără nume)"}</div>
+                <div className="font-medium">
+                  {p.name?.trim() || `(fără nume, ID ${shortId(p)})`}
+                </div>
                 <div className="text-muted-foreground">
                   Plăți: {p.payments}
                   {p.money_received_lei > 0
@@ -147,11 +217,9 @@ const ForceDeleteDialog = ({
             ))}
           </ul>
         )}
-        {anyMoney && (
+        {warnings.length > 0 && (
           <p className="rounded-md border border-destructive bg-destructive/10 p-2 text-sm font-medium text-destructive">
-            {totalReceived > 0
-              ? `A plătit ${totalReceived} lei.`
-              : "A plătit prin Stripe."}
+            {warnings.join(" ")}
             {
               " Pentru un cursant real: anonimizează sau rambursează întâi (Termeni, secțiunea 4)."
             }
@@ -159,9 +227,11 @@ const ForceDeleteDialog = ({
         )}
         {previews && (
           <label className="block text-sm">
-            {count === 1
-              ? `Scrie numele cursantului exact așa cum apare: ${phrase}`
-              : `Scrie numărul înscrierilor: ${count}`}
+            {count !== 1
+              ? `Scrie numărul înscrierilor: ${count}`
+              : nameless
+                ? `Înscrierea nu are nume; scrie primele 8 caractere ale ID-ului: ${phrase}`
+                : `Scrie numele cursantului exact așa cum apare: ${phrase}`}
             <input
               value={typed}
               onChange={(e) => setTyped(e.target.value)}

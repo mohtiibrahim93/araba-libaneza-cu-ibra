@@ -8,8 +8,9 @@ project_id = "pzouzxgswccyhxhpgfwb"
   [functions.auth-email-hook]
     verify_jwt = false
   [functions.site-email]
-    # Called only by our own server routes with the service-role key as the
-    # Bearer token; the function compares it itself and answers 401 otherwise.
+    # Called only by our own server routes with the shared SITE_EMAIL_SECRET
+    # in the x-site-email-secret header (or the service-role key as Bearer);
+    # the function compares it itself and answers 401 otherwise.
     verify_jwt = false
   [functions.create-month-payment]
     verify_jwt = false
