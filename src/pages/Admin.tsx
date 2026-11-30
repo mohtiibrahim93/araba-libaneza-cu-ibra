@@ -161,7 +161,7 @@ const Admin = () => {
     name: string;
   } | null>(null);
   const [emailSettings, setEmailSettings] = useState<EmailSettings>({
-    sender_name: "Arabă Libaneză cu Ibra",
+    sender_name: "Centrul de Arabă Libaneză",
     sender_email: "noreply@centruldearabalibaneza.com",
   });
   const [savingEmailSettings, setSavingEmailSettings] = useState(false);

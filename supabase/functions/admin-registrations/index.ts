@@ -7086,7 +7086,7 @@ Deno.serve(async (req) => {
     return jsonResponse({
       data,
       settings: settings || {
-        sender_name: "Arabă Libaneză cu Ibra",
+        sender_name: "Centrul de Arabă Libaneză",
         sender_email: "noreply@centruldearabalibaneza.com",
       },
     });

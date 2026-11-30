@@ -53,7 +53,9 @@ const EMAIL_TEMPLATES: Record<string, React.ComponentType<any>> = {
 };
 
 // Configuration
-const SITE_NAME = "araba-libaneza-cu-ibra";
+// The sender name every email shows (owner, 30 Nov 2026). It was the project
+// slug, "araba-libaneza-cu-ibra", until then.
+const SITE_NAME = "Centrul de Arabă Libaneză";
 const SENDER_DOMAIN = "notify.centruldearabalibaneza.com";
 const ROOT_DOMAIN = "centruldearabalibaneza.com";
 const FROM_DOMAIN = "notify.centruldearabalibaneza.com"; // Domain shown in From address (may be root or sender subdomain)

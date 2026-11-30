@@ -38,6 +38,7 @@ import {
   type PackageLessonRow,
 } from "../_shared/package-lessons.ts";
 import { seriesOf, syncPackageTitles } from "../_shared/package-titles.ts";
+import { TRIAL_NO_SHOW_FEE_BANI } from "../_shared/prices.ts";
 
 interface CreateBody {
   event_type: string;
@@ -635,6 +636,10 @@ Deno.serve(async (req) => {
           meetLink: onlineLink,
           manageUrl: manageUrl(inserted.manage_token),
           lang: language,
+          // The free trial's email restates the 24-hour rule from /trial.
+          ...(et.slug === "trial"
+            ? { noShowFee: TRIAL_NO_SHOW_FEE_BANI / 100 }
+            : {}),
         },
         `booking-confirm-${inserted.id}`,
       );

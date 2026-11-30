@@ -25,6 +25,11 @@ interface Props {
   meetLink?: string;
   manageUrl?: string;
   lang?: "ro" | "en";
+  /**
+   * The free trial's no-show fee in lei. booking-create passes it for a trial
+   * only, and the email then restates the 24-hour rule from /trial.
+   */
+  noShowFee?: number;
 }
 
 const T = {
@@ -36,13 +41,17 @@ const T = {
     duration: "Durată",
     format: "Format",
     online: "Online (Zoom)",
+    onlineWithLink: "Online",
     physical: "Fizic, în București",
     meet: "Link-ul Zoom pentru lecție",
-    manage: "Reprogramează sau anulează",
     manageCta: "Gestionează programarea",
     footer: "Pe curând,",
     min: "minute",
     addedCal: "Ai primit deja invitația în Google Calendar.",
+    // The rule as /trial states it beside the calendar (NativeScheduler).
+    ruleTitle: "Regula de 24 de ore",
+    rule: (fee: number) =>
+      `Poți anula sau reprograma gratuit cu cel puțin 24 de ore înainte. Dacă anulezi cu mai puțin de 24 de ore înainte, sau nu te prezinți, se încasează ${fee} lei, pentru că ora a fost rezervată pentru tine. Dacă a apărut o urgență reală, scrie-ne pe WhatsApp și vedem cazul.`,
   },
   en: {
     preview: "Your booking is confirmed.",
@@ -52,13 +61,16 @@ const T = {
     duration: "Duration",
     format: "Format",
     online: "Online (Zoom)",
+    onlineWithLink: "Online",
     physical: "In-person, Bucharest",
     meet: "Zoom link for your lesson",
-    manage: "Reschedule or cancel",
     manageCta: "Manage booking",
     footer: "See you soon,",
     min: "minutes",
     addedCal: "A Google Calendar invite has been sent.",
+    ruleTitle: "The 24-hour rule",
+    rule: (fee: number) =>
+      `You can cancel or reschedule free of charge at least 24 hours before. If you cancel less than 24 hours before, or you do not show up, ${fee} lei is charged, because the time was kept for you. If a real emergency came up, write to us on WhatsApp and we will look at that case.`,
   },
 } as const;
 
@@ -70,6 +82,7 @@ const Email = ({
   meetLink,
   manageUrl,
   lang = "ro",
+  noShowFee,
 }: Props) => {
   const t = T[lang];
   return (
@@ -106,7 +119,12 @@ const Email = ({
             {format && (
               <Text style={infoText}>
                 <strong>{t.format}:</strong>{" "}
-                {format === "online" ? t.online : t.physical}
+                {/* With the link below, "Zoom" is said there, not twice. */}
+                {format === "online"
+                  ? meetLink
+                    ? t.onlineWithLink
+                    : t.online
+                  : t.physical}
               </Text>
             )}
             {meetLink && (
@@ -119,20 +137,21 @@ const Email = ({
             )}
           </Section>
           <Text style={text}>{t.addedCal}</Text>
+          {typeof noShowFee === "number" && (
+            <Section style={ruleBox}>
+              <Text style={ruleTitle}>{t.ruleTitle}</Text>
+              <Text style={ruleText}>{t.rule(noShowFee)}</Text>
+            </Section>
+          )}
+          {/* Each link once (owner, 30 Nov 2026): the Zoom link in the details
+              above, the booking behind this button. Its address used to be
+              printed again underneath, a second link to the same page. */}
           {manageUrl && (
             <Section style={ctaSection}>
               <Button style={button} href={manageUrl}>
                 {t.manageCta}
               </Button>
             </Section>
-          )}
-          {manageUrl && (
-            <Text style={textSmall}>
-              {t.manage}:{" "}
-              <Link href={manageUrl} style={link}>
-                {manageUrl}
-              </Link>
-            </Text>
           )}
           <Hr style={hr} />
           <Text style={footer}>
@@ -157,6 +176,7 @@ export const template = {
     meetLink: "https://us02web.zoom.us/j/1234567890",
     manageUrl: "https://example.com/booking/manage/xxx",
     lang: "ro",
+    noShowFee: 150,
   },
 } satisfies TemplateEntry;
 
@@ -185,13 +205,6 @@ const text = {
   lineHeight: "1.6",
   margin: "0 0 16px",
 };
-const textSmall = {
-  fontSize: "12px",
-  color: "#888",
-  lineHeight: "1.5",
-  margin: "12px 0",
-  wordBreak: "break-all" as const,
-};
 const detailsBox = {
   backgroundColor: "#fef2f2",
   border: "1px solid #fecaca",
@@ -206,6 +219,25 @@ const infoText = {
   margin: "0 0 8px",
 };
 const link = { color: "#dc2626", textDecoration: "underline" };
+const ruleBox = {
+  backgroundColor: "#fffbeb",
+  border: "1px solid #fde68a",
+  borderRadius: "12px",
+  padding: "14px 18px",
+  margin: "20px 0",
+};
+const ruleTitle = {
+  fontSize: "14px",
+  fontWeight: "700" as const,
+  color: "#92400e",
+  margin: "0 0 6px",
+};
+const ruleText = {
+  fontSize: "14px",
+  color: "#4a4a5a",
+  lineHeight: "1.6",
+  margin: "0",
+};
 const ctaSection = { textAlign: "center" as const, margin: "28px 0" };
 const button = {
   backgroundColor: "#dc2626",

@@ -2,7 +2,8 @@ import * as React from "react";
 import { createFileRoute } from "@tanstack/react-router";
 
 // Configuration
-const SITE_NAME = "Centrul de Araba Libaneza";
+// The sender name every email shows (owner, 30 Nov 2026), with its diacritics.
+const SITE_NAME = "Centrul de Arabă Libaneză";
 const SENDER_DOMAIN = "notify.centruldearabalibaneza.com";
 const ROOT_DOMAIN = "centruldearabalibaneza.com";
 const FROM_DOMAIN = "notify.centruldearabalibaneza.com";

@@ -12,7 +12,13 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
-import { isValidPhone } from "@/components/RegistrationForm/LeadFields";
+import {
+  BOOKING_FIELDS,
+  bookingFieldErrors,
+  bookingMissing,
+  serverFieldError,
+  type BookingFieldErrors,
+} from "@/lib/bookingFields";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { toast } from "sonner";
 import GdprCheckbox from "@/components/GdprCheckbox";
@@ -432,6 +438,14 @@ const NativeScheduler = ({
   const [weekly, setWeekly] = useState(false);
   const [notes, setNotes] = useState("");
   const [gdpr, setGdpr] = useState(false);
+  // What is wrong with each field, shown under it (QA, 28 Nov 2026: a bad
+  // email only ever said "Rezervarea a eșuat").
+  const [fieldErrors, setFieldErrors] = useState<BookingFieldErrors>({});
+  const showFieldErrors = (errors: BookingFieldErrors) => {
+    setFieldErrors(errors);
+    const first = BOOKING_FIELDS.find((f) => errors[f]);
+    if (first) document.getElementById(`scheduler-${first}`)?.focus();
+  };
 
   const dateRange = useMemo(() => {
     const today = new Date();
@@ -704,18 +718,13 @@ const NativeScheduler = ({
       toast.error(t.schedulerBookingFailed);
       return;
     }
-    if (!name.trim() || !email.trim()) {
-      toast.error(t.schedulerNameRequired);
-      return;
-    }
-    // The phone number is not optional here either. A free trial that nobody
-    // turns up to costs a real slot, and the phone is the only channel that
-    // reliably reaches someone before the lesson — the placeholder used to say
-    // "optional" and nothing validated it, so trials arrived with no number.
-    if (!isValidPhone(phone)) {
-      toast.error(t.validPhoneError);
-      return;
-    }
+    // Name, email and phone are checked here, field by field, before anything
+    // is written. The phone number is not optional either: a free trial that
+    // nobody turns up to costs a real slot, and the phone is the only channel
+    // that reliably reaches someone before the lesson.
+    const errors = bookingFieldErrors({ name, email, phone }, lang);
+    showFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
     if (!gdpr) {
       toast.error(t.bookingGdprRequired);
       return;
@@ -824,6 +833,12 @@ const NativeScheduler = ({
               ? "Lecția se poate programa după plată. Rezervă lecțiile din pagina lecțiilor private."
               : "The lesson can be booked once it is paid. Book your lessons from the private lessons page.",
           );
+        }
+        // A refusal about one field goes under that field.
+        const onField = serverFieldError(errPayload?.error, lang);
+        if (onField) {
+          showFieldErrors(onField);
+          return;
         }
         throw new Error(errPayload?.error ?? t.schedulerBookingFailed);
       }
@@ -1492,9 +1507,47 @@ const NativeScheduler = ({
 
   // Confirm form
   if (selectedSlot && mode === "create") {
+    // What still keeps the button disabled, said beside it.
+    const missing = bookingMissing({ name, email, phone, consent: gdpr }, lang);
+    const fieldError = (field: keyof BookingFieldErrors) =>
+      fieldErrors[field] ? (
+        <p
+          id={`scheduler-${field}-error`}
+          role="alert"
+          className="text-xs font-medium text-destructive"
+        >
+          {fieldErrors[field]}
+        </p>
+      ) : null;
+    const fieldProps = (field: keyof BookingFieldErrors) => ({
+      id: `scheduler-${field}`,
+      "aria-invalid": fieldErrors[field] ? true : undefined,
+      "aria-describedby": fieldErrors[field]
+        ? `scheduler-${field}-error`
+        : undefined,
+    });
+    const clearError = (field: keyof BookingFieldErrors) =>
+      setFieldErrors((prev) =>
+        prev[field] ? { ...prev, [field]: undefined } : prev,
+      );
+    const inputClass = (field: keyof BookingFieldErrors) =>
+      cn(
+        "w-full px-3 py-2 rounded-md border text-sm font-normal",
+        fieldErrors[field] ? "border-destructive" : "border-input",
+      );
     return (
-      <div className="rounded-lg border border-border bg-card p-5 space-y-4">
+      // noValidate: the checks are ours, in the page's language. The browser's
+      // bubbles ("Please fill out this field") speak the browser's language.
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleConfirm();
+        }}
+        className="rounded-lg border border-border bg-card p-5 space-y-4"
+      >
         <button
+          type="button"
           onClick={() => setSelectedSlot(null)}
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
         >
@@ -1520,41 +1573,66 @@ const NativeScheduler = ({
         {/* Name, email, phone and format are required for every booking
             (owner's rule, 27 October 2026), and marked so. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <label className="space-y-1 text-xs font-medium text-foreground">
-            <span>{t.labelName} *</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={t.schedulerNamePlaceholder}
-              required
-              aria-required="true"
-              className="w-full px-3 py-2 rounded-md border border-input text-sm font-normal"
-            />
-          </label>
-          <label className="space-y-1 text-xs font-medium text-foreground">
-            <span>{t.labelEmail} *</span>
-            <input
-              value={email}
-              type="email"
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="email@…"
-              required
-              aria-required="true"
-              className="w-full px-3 py-2 rounded-md border border-input text-sm font-normal"
-            />
-          </label>
-          <label className="space-y-1 text-xs font-medium text-foreground">
-            <span>{t.labelPhone} *</span>
-            <PhoneInput
-              value={phone}
-              onChange={setPhone}
-              placeholder={t.schedulerPhonePlaceholder}
-              autoComplete="tel"
-              maxLength={30}
-              required
-              aria-required="true"
-            />
-          </label>
+          <div className="space-y-1">
+            <label className="block space-y-1 text-xs font-medium text-foreground">
+              <span>{t.labelName} *</span>
+              <input
+                {...fieldProps("name")}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  clearError("name");
+                }}
+                placeholder={t.schedulerNamePlaceholder}
+                autoComplete="name"
+                maxLength={200}
+                required
+                aria-required="true"
+                className={inputClass("name")}
+              />
+            </label>
+            {fieldError("name")}
+          </div>
+          <div className="space-y-1">
+            <label className="block space-y-1 text-xs font-medium text-foreground">
+              <span>{t.labelEmail} *</span>
+              <input
+                {...fieldProps("email")}
+                value={email}
+                type="email"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  clearError("email");
+                }}
+                placeholder="email@…"
+                autoComplete="email"
+                maxLength={254}
+                required
+                aria-required="true"
+                className={inputClass("email")}
+              />
+            </label>
+            {fieldError("email")}
+          </div>
+          <div className="space-y-1">
+            <label className="block space-y-1 text-xs font-medium text-foreground">
+              <span>{t.labelPhone} *</span>
+              <PhoneInput
+                {...fieldProps("phone")}
+                value={phone}
+                onChange={(v) => {
+                  setPhone(v);
+                  clearError("phone");
+                }}
+                placeholder={t.schedulerPhonePlaceholder}
+                autoComplete="tel"
+                maxLength={30}
+                required
+                aria-required="true"
+              />
+            </label>
+            {fieldError("phone")}
+          </div>
           <label className="space-y-1 text-xs font-medium text-foreground">
             <span>{t.labelFormat} *</span>
             <select
@@ -1589,14 +1667,26 @@ const NativeScheduler = ({
         {policyNotice}
 
         <button
-          onClick={handleConfirm}
+          type="submit"
           disabled={submitting || !gdpr}
+          aria-describedby={
+            !submitting && !gdpr ? "scheduler-missing" : undefined
+          }
           className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-md bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-60"
         >
           {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
           {t.schedulerConfirmButton}
         </button>
-      </div>
+        {/* A disabled button says nothing on its own (QA, 28 Nov 2026). */}
+        {!submitting && !gdpr && missing.length > 0 && (
+          <p
+            id="scheduler-missing"
+            className="text-center text-xs text-muted-foreground"
+          >
+            {missing.join(" · ")}
+          </p>
+        )}
+      </form>
     );
   }
 

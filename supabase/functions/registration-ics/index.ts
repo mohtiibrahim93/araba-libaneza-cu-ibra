@@ -133,7 +133,7 @@ Deno.serve(async (req) => {
     let start: Date | null = null;
     let end: Date | null = null;
     let title = "Arabă Libaneză cu Ibra";
-    let description = `Lecția ta de arabă libaneză.\n${zoomUrl ? `Zoom: ${zoomUrl}\n` : ""}Gestionează: ${SITE_URL}`;
+    let description = `Lecția ta de arabă libaneză.\n${zoomUrl ? `Zoom: ${zoomUrl}\n` : ""}Gestionează: ${SITE_URL}/contul-meu`;
 
     if (reg.form_type === "group" && reg.cohort_id) {
       const { data: c } = await supabase
@@ -157,7 +157,7 @@ Deno.serve(async (req) => {
         }
         end = new Date(start.getTime() + (durationMin ?? 90) * 60_000);
         title = `Curs grup arabă libaneză${c.level ? ` (${c.level})` : reg.level ? ` (${reg.level})` : ""}`;
-        description = `${c.schedule_label_ro || "marți și joi, 19:00–20:30"}\n${zoomUrl ? `Zoom: ${zoomUrl}\n` : ""}Gestionează: ${SITE_URL}`;
+        description = `${c.schedule_label_ro || "marți și joi, 19:00–20:30"}\n${zoomUrl ? `Zoom: ${zoomUrl}\n` : ""}Gestionează: ${SITE_URL}/contul-meu`;
       }
     } else if (reg.form_type === "kids" && reg.kids_slot_id) {
       const { data: s } = await supabase
@@ -181,7 +181,7 @@ Deno.serve(async (req) => {
         );
         end = new Date(start.getTime() + (s.duration_min ?? 60) * 60_000);
         title = "Curs copii — arabă libaneză";
-        description = `Lecție pentru copii.\nFormat: ${s.format}\n${s.location ? `Loc: ${s.location}\n` : ""}Gestionează: ${SITE_URL}`;
+        description = `Lecție pentru copii.\nFormat: ${s.format}\n${s.location ? `Loc: ${s.location}\n` : ""}Gestionează: ${SITE_URL}/contul-meu`;
       }
     }
 

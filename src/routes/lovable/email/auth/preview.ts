@@ -28,7 +28,7 @@ const emailTemplates = async (): Promise<
 };
 
 // Configuration
-const SITE_NAME = "Centrul de Araba Libaneza";
+const SITE_NAME = "Centrul de Arabă Libaneză";
 const ROOT_DOMAIN = "centruldearabalibaneza.com";
 
 // Sample data for preview mode ONLY (not used in actual email sending).

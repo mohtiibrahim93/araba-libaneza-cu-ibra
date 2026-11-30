@@ -10,11 +10,14 @@ import { EmailAPIError, sendLovableEmail } from "npm:@lovable.dev/email-js";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { TEMPLATES } from "./transactional-email-templates/registry.ts";
 
-const SITE_NAME = "araba-libaneza-cu-ibra";
+// The sender name every email shows (owner, 30 Nov 2026). It was the project
+// slug, "araba-libaneza-cu-ibra", until then. Only the name changed: the
+// address below is the same.
+const SENDER_NAME = "Centrul de Arabă Libaneză";
 // Verified delegated sender subdomain — never the root domain.
 const SENDER_DOMAIN = "notify.centruldearabalibaneza.com";
 const FROM_DOMAIN = "centruldearabalibaneza.com";
-const DEFAULT_FROM = `${SITE_NAME} <noreply@${FROM_DOMAIN}>`;
+const DEFAULT_FROM = `${SENDER_NAME} <noreply@${FROM_DOMAIN}>`;
 
 // Templates whose visible sender is admin-configurable.
 const SENDER_OVERRIDE_TEMPLATES = new Set([

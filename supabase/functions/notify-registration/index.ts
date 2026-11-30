@@ -3,32 +3,45 @@ import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 import { signRegistrationId } from "../_shared/registration-access.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
+import {
+  emailLanguage,
+  type EmailLanguage,
+} from "../_shared/transactional-email-templates/language.ts";
 
 const ADMIN_RECIPIENT = "marhaba@centruldearabalibaneza.com";
 const SITE_URL = "https://centruldearabalibaneza.com";
-const WEEKDAY_RO = [
-  "luni",
-  "marți",
-  "miercuri",
-  "joi",
-  "vineri",
-  "sâmbătă",
-  "duminică",
-];
-const MONTHS_RO = [
-  "ian.",
-  "feb.",
-  "mar.",
-  "apr.",
-  "mai",
-  "iun.",
-  "iul.",
-  "aug.",
-  "sep.",
-  "oct.",
-  "noi.",
-  "dec.",
-];
+// Days and dates in the email's own language (owner, 30 Nov 2026): an English
+// confirmation used to say "Start: 9 ian. 2027" and "sâmbătă, 11:00".
+const WEEKDAYS: Record<EmailLanguage, string[]> = {
+  ro: ["luni", "marți", "miercuri", "joi", "vineri", "sâmbătă", "duminică"],
+  en: [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+  ],
+};
+
+/** "9 ianuarie 2027" / "9 January 2027", for a calendar day in Bucharest. */
+function startDateText(day: string, lang: EmailLanguage): string {
+  return new Intl.DateTimeFormat(lang === "en" ? "en-GB" : "ro-RO", {
+    timeZone: "Europe/Bucharest",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${day}T12:00:00Z`));
+}
+
+/**
+ * "Gestionează înscrierea" opens Contul meu, where the registration is, in
+ * the email's language. It used to open the home page.
+ */
+function myAccountUrl(lang: EmailLanguage): string {
+  return lang === "en" ? `${SITE_URL}/en/my-account` : `${SITE_URL}/contul-meu`;
+}
 const TEMPLATE_BY_FORM_TYPE: Record<string, string> = {
   group: "group-registration-confirmation",
   private: "private-registration-confirmation",
@@ -127,7 +140,8 @@ Deno.serve(async (req) => {
     const formTypeLabel = FORM_TYPE_LABEL[reg.form_type] ?? reg.form_type;
     const zoomLink = Deno.env.get("ZOOM_MEETING_URL") || "";
     const icsUrl = `${supabaseUrl}/functions/v1/registration-ics?id=${reg.id}&sig=${await signRegistrationId(reg.id)}`;
-    const manageBase = `${SITE_URL}`; // general management/info entry point
+    // The same rule the template uses to pick its language.
+    const lang = emailLanguage(reg.language);
 
     // Pull schedule context where available
     let scheduleLabel = "";
@@ -136,14 +150,14 @@ Deno.serve(async (req) => {
     if (reg.form_type === "group" && reg.cohort_id) {
       const { data: c } = await supabase
         .from("group_cohorts")
-        .select("start_date, schedule_label_ro")
+        .select("start_date, schedule_label_ro, schedule_label_en")
         .eq("id", reg.cohort_id)
         .maybeSingle();
       if (c) {
-        scheduleLabel = c.schedule_label_ro || "";
+        scheduleLabel =
+          (lang === "en" ? c.schedule_label_en : c.schedule_label_ro) || "";
         if (c.start_date) {
-          const [y, m, d] = String(c.start_date).split("-").map(Number);
-          startDateLabel = `${d} ${MONTHS_RO[m - 1]} ${y}`;
+          startDateLabel = startDateText(String(c.start_date), lang);
           hasSchedule = true;
         }
       }
@@ -155,7 +169,8 @@ Deno.serve(async (req) => {
         .maybeSingle();
       if (s) {
         const [hh, mm] = String(s.start_time).split(":");
-        const day = WEEKDAY_RO[Math.max(0, Math.min(6, (s.weekday ?? 1) - 1))];
+        const day =
+          WEEKDAYS[lang][Math.max(0, Math.min(6, (s.weekday ?? 1) - 1))];
         scheduleLabel = `${day}, ${hh}:${mm}`;
         hasSchedule = true;
       }
@@ -216,7 +231,7 @@ Deno.serve(async (req) => {
           language: reg.language || "ro",
           name: reg.name,
           format: reg.format || undefined,
-          manageUrl: manageBase,
+          manageUrl: myAccountUrl(lang),
         };
         if (reg.form_type === "group") {
           Object.assign(baseData, {

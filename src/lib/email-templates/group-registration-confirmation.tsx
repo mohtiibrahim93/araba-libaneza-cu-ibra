@@ -203,7 +203,7 @@ export const template = {
     startDateLabel: "12 iun. 2026",
     zoomLink: "https://us02web.zoom.us/j/1234567890",
     icsUrl: "https://example.com/ics?id=abc",
-    manageUrl: "https://example.com/manage/abc",
+    manageUrl: "https://centruldearabalibaneza.com/contul-meu",
   },
 } satisfies TemplateEntry;
 
