@@ -71,6 +71,7 @@ serve(async (req) => {
       level: string | null;
       format: string | null;
       quantity: number | null;
+      language?: string | null;
     } | null = null;
     // The group's own monthly price, when the registration's group has one.
     let ownPrice: number | null = null;
@@ -94,7 +95,7 @@ serve(async (req) => {
       const { data: regRow } = await adminClient
         .from("registrations")
         .select(
-          "id, email, created_at, payment_status, stripe_session_id, deposit_paid_at, deposit_session_id, form_type, level, cohort_id, format, quantity, lead_status",
+          "id, email, created_at, payment_status, stripe_session_id, deposit_paid_at, deposit_session_id, form_type, level, cohort_id, format, quantity, lead_status, language",
         )
         .eq("id", registrationId)
         .maybeSingle();
@@ -265,12 +266,16 @@ serve(async (req) => {
       ];
     }
 
+    // Stripe's page in the visitor's language, like the other Checkout
+    // sessions (create-checkout-session): the sign-up's.
+    const locale: "ro" | "en" = existingReg?.language === "en" ? "en" : "ro";
     const session = await stripe.checkout.sessions.create(
       {
         customer: customerId,
         customer_email: customerId ? undefined : customerEmail || undefined,
         line_items: lineItems,
         mode: "payment",
+        locale,
         success_url: `${resolveReturnOrigin(req)}/thank-you?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${resolveReturnOrigin(req)}/?payment=canceled`,
         metadata: {

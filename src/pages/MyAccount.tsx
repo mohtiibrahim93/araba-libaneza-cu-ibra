@@ -163,8 +163,16 @@ const COPY = {
     },
     withdrawnNothing: "Retras: nimic de plătit, nimic de returnat.",
     firstDue: "De plătit acum",
-    firstWhat: (months: number, full: boolean) =>
-      full ? "tot cursul" : months > 1 ? "primele două luni" : "prima lună",
+    // Two months at sign-up are months 1–2 only for someone who joins in
+    // month 1; a late joiner pays the month under way and the next.
+    firstWhat: (months: number, full: boolean, firstMonth: number) =>
+      full
+        ? "tot cursul"
+        : months > 1
+          ? firstMonth > 1
+            ? "luna aceasta și următoarea"
+            : "primele două luni"
+          : "prima lună",
     firstPay: "Finalizează plata",
     pv: {
       unsure: "Suma o calculăm noi după Termeni și ți-o confirmăm pe email.",
@@ -307,8 +315,14 @@ const COPY = {
     },
     withdrawnNothing: "Withdrawn: nothing to pay, nothing to refund.",
     firstDue: "To pay now",
-    firstWhat: (months: number, full: boolean) =>
-      full ? "the whole course" : months > 1 ? "the first two months" : "the first month",
+    firstWhat: (months: number, full: boolean, firstMonth: number) =>
+      full
+        ? "the whole course"
+        : months > 1
+          ? firstMonth > 1
+            ? "this month and the next"
+            : "the first two months"
+          : "the first month",
     firstPay: "Complete payment",
     pv: {
       unsure:
@@ -692,14 +706,19 @@ const RefundLines = ({
   c,
   lang,
   p,
+  received,
 }: {
   c: Copy;
   lang: Lang;
   p: CancelPreviewData;
+  /** Money was received although no payment row holds it (a private package). */
+  received: boolean;
 }) => {
   const f = (n: number) => formatLei(n, lang);
   const lines: string[] = [];
-  if (!p.certain) lines.push(c.pv.unsure);
+  // Paid by Stripe with no row holding the amount: the amount is not known
+  // here, so the owner works it out instead of "nothing to refund".
+  if (!p.certain || (p.paidLei <= 0 && received)) lines.push(c.pv.unsure);
   else if (p.paidLei <= 0) lines.push(c.pv.nothingPaid);
   else if (p.case === "withdrawal")
     lines.push(
@@ -766,7 +785,9 @@ const CancelSection = ({
 
   if (e.request) {
     const when = dateAndTime(e.request.requestedAt, lang);
-    const paid = e.paidLei > 0;
+    // Money received by any route, not only the month rows: a private
+    // package paid by Stripe has none (myAccount.ts, moneyReceived).
+    const paid = e.moneyReceived;
     return (
       <div className="mt-5 space-y-1 rounded-xl border border-border bg-muted/40 p-4 text-sm text-foreground">
         <p>
@@ -920,7 +941,14 @@ const CancelSection = ({
               </ul>
             </div>
           )}
-          {data.preview && <RefundLines c={c} lang={lang} p={data.preview} />}
+          {data.preview && (
+            <RefundLines
+              c={c}
+              lang={lang}
+              p={data.preview}
+              received={e.moneyReceived}
+            />
+          )}
           <div className="space-y-2 text-sm">
             <p className="font-semibold text-foreground">{c.statementLabel}</p>
             <p className="rounded-lg border-l-4 border-border bg-muted/40 p-3 text-foreground">
@@ -1086,6 +1114,7 @@ const EnrolmentCard = ({
               {c.firstWhat(
                 e.firstPayment.months,
                 e.firstPayment.plan === "full",
+                e.firstPayment.firstMonth,
               )}
               )
             </span>

@@ -330,12 +330,16 @@ Deno.serve(async (req) => {
       // counted as late): its saved card is removed from Stripe when nothing
       // else of the student's needs it (owner, 29 Nov 2026). A late
       // cancellation keeps it: the no-show fee needs it. Stripe failing here
-      // never undoes the cancellation (_shared/trial-card.ts).
-      const freeTrial = isFreeTrialCancellation({
-        eventTypeSlug: booking.event_type_slug,
-        startAt: booking.start_at,
-        lateByStudent,
-      });
+      // never undoes the cancellation (_shared/trial-card.ts). Only the
+      // student's own cancellation: when the owner cancels or moves a trial
+      // from the admin (the service-role call), the card stays.
+      const freeTrial =
+        !internalCall(req) &&
+        isFreeTrialCancellation({
+          eventTypeSlug: booking.event_type_slug,
+          startAt: booking.start_at,
+          lateByStudent,
+        });
       let card: CardOutcome | null = null;
       if (freeTrial) {
         const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";

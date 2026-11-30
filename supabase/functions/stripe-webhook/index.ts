@@ -3,7 +3,6 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { flagOverCapacity } from "../_shared/group-holds.ts";
 import { recordOnlineGroupMonths } from "../_shared/group-online-months.ts";
 import { GROUP_MONTH_PURPOSE } from "../_shared/month-payment.ts";
-import { LIVE_SUBSCRIPTION_STATUSES } from "../_shared/subscription-status.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
@@ -452,7 +451,7 @@ serve(async (req) => {
         let monthsTotal: number | null = null;
         let monthsPaid: number | null = null;
         let paidInvoiceList: Stripe.Invoice[] = [];
-        let subscriptionStatus = "active";
+        let subscriptionStatus: string | null = null;
         if (session.mode === "subscription" && subId) {
           const rawMonths = Number.parseInt(
             String(session.metadata?.months_total ?? ""),
@@ -464,15 +463,19 @@ serve(async (req) => {
             // Skip if already set, so webhook redelivery can't drift the
             // end date.
             const sub = await stripe.subscriptions.retrieve(subId);
-            // "trialing" while the month paid at sign-up runs: a live,
-            // paid subscription like "active".
-            if (LIVE_SUBSCRIPTION_STATUSES.includes(sub.status))
-              subscriptionStatus = sub.status;
+            // Stripe's own word ("trialing" while the month paid at sign-up
+            // runs, a live, paid subscription like "active"; "canceled" if
+            // it has already ended), never a guess.
+            subscriptionStatus = sub.status;
             const planned = Number.parseInt(
               String(sub.metadata?.cancel_at ?? ""),
               10,
             );
-            if (!sub.cancel_at) {
+            // An ended subscription charges nothing more: no end to set.
+            if (
+              !sub.cancel_at &&
+              !["canceled", "incomplete_expired"].includes(sub.status)
+            ) {
               let cancelAt: number | null = null;
               if (Number.isFinite(planned) && planned > 0) cancelAt = planned;
               else if (monthsTotal) {
@@ -488,7 +491,13 @@ serve(async (req) => {
                 });
             }
           } catch (subErr) {
-            console.warn("Failed to set cancel_at on subscription:", subErr);
+            // Without its end date the subscription would charge forever:
+            // fail the event, so its idempotency claim is released (the
+            // catch at the end of this handler) and Stripe sends it again;
+            // the !sub.cancel_at check keeps a retry from moving an end
+            // date already set.
+            console.error("Failed to set cancel_at on subscription:", subErr);
+            throw subErr;
           }
           // Set months_paid here too: invoice.paid for the first invoice can
           // arrive before this event, when the row didn't yet carry the
@@ -501,8 +510,13 @@ serve(async (req) => {
               status: "paid",
               limit: 100,
             });
-            paidInvoiceList = paidInvoices.data.filter(
-              (inv: Stripe.Invoice) => (inv.amount_paid ?? 0) > 0,
+            // Oldest first, so the sign-up invoice (a late joiner's month,
+            // with the months before it granted) is recorded before the
+            // monthly ones; Stripe lists the newest first.
+            paidInvoiceList = oldestFirst(
+              paidInvoices.data.filter(
+                (inv: Stripe.Invoice) => (inv.amount_paid ?? 0) > 0,
+              ),
             );
             monthsPaid = Math.max(1, monthsInInvoices(paidInvoiceList));
           } catch (listErr) {
@@ -523,7 +537,9 @@ serve(async (req) => {
             ...(subId
               ? {
                   stripe_subscription_id: subId,
-                  subscription_status: subscriptionStatus,
+                  ...(subscriptionStatus
+                    ? { subscription_status: subscriptionStatus }
+                    : {}),
                 }
               : {}),
             ...(monthsTotal ? { months_total: monthsTotal } : {}),
@@ -764,6 +780,11 @@ serve(async (req) => {
 
         let monthsPaid = invoiceMonths(invoice);
         let paidCount = 1;
+        // Every paid invoice of the subscription, oldest first: one that was
+        // missed or arrives late (the sign-up's, say) is recorded in its
+        // place, before the months after it. Already recorded ones are
+        // skipped by their stripe_ref (recordOnlineGroupMonths).
+        let toRecord: Stripe.Invoice[] = [invoice];
         try {
           const paidInvoices = await stripe.invoices.list({
             subscription: subId,
@@ -775,6 +796,11 @@ serve(async (req) => {
           );
           paidCount = Math.max(1, withMoney.length);
           monthsPaid = Math.max(monthsPaid, monthsInInvoices(withMoney));
+          toRecord = oldestFirst(
+            withMoney.some((inv: Stripe.Invoice) => inv.id === invoice.id)
+              ? withMoney
+              : [...withMoney, invoice],
+          );
         } catch (listErr) {
           console.warn(
             "could not count paid invoices, defaulting months_paid:",
@@ -782,12 +808,13 @@ serve(async (req) => {
           );
         }
         // Stripe's own word: "trialing" while the month paid at sign-up
-        // runs (a live, paid subscription), "active" after.
+        // runs (a live, paid subscription), "active" after, "canceled" once
+        // it has ended. "active" only when Stripe cannot be read: an invoice
+        // was just paid.
         let subscriptionStatus = "active";
         try {
-          const live = (await stripe.subscriptions.retrieve(subId)).status;
-          if (LIVE_SUBSCRIPTION_STATUSES.includes(live))
-            subscriptionStatus = live;
+          subscriptionStatus = (await stripe.subscriptions.retrieve(subId))
+            .status;
         } catch (e) {
           console.warn(`Subscription ${subId}: status not re-read`, e);
         }
@@ -816,7 +843,7 @@ serve(async (req) => {
             await recordOnlineGroupMonths(
               supabase,
               row.id,
-              [invoiceAsPayment(invoice)],
+              toRecord.map(invoiceAsPayment),
               "one_month_each",
             );
         // The first payment is when the seat is taken; later months change
@@ -1071,6 +1098,14 @@ function invoiceMonths(inv: Stripe.Invoice): number {
     10,
   );
   return Number.isFinite(n) && n >= 1 && n <= 2 ? n : 1;
+}
+
+/**
+ * Invoices in the order Stripe made them (it lists the newest first): the
+ * sign-up's first, then the months in order.
+ */
+function oldestFirst(list: Stripe.Invoice[]): Stripe.Invoice[] {
+  return [...list].sort((a, b) => (a.created ?? 0) - (b.created ?? 0));
 }
 
 /** Months covered by a list of paid invoices. */

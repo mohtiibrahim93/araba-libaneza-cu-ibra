@@ -21,12 +21,40 @@ const registration = {
 // The seat decision is the database's (hold_group_seat locks the group); here
 // it answers true for a free seat and false when taken >= max_seats.
 const holds: Array<{ name: string; args: unknown }> = [];
-const db = (row: unknown = cohort, taken = 0, countError: unknown = null) => ({
-  from: () => ({
-    select: () => ({
-      eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }),
-    }),
-  }),
+type RequestRow = { registration_id: string; kind: string };
+const db = (
+  row: unknown = cohort,
+  taken = 0,
+  countError: unknown = null,
+  requests: RequestRow[] = [],
+  requestError: unknown = null,
+) => ({
+  from: (table: string) =>
+    table === "cancellation_requests"
+      ? {
+          select: () => ({
+            eq: (_col: string, id: string) => ({
+              in: (_k: string, kinds: string[]) => ({
+                limit: async () => ({
+                  data: requestError
+                    ? null
+                    : requests.filter(
+                        (q) =>
+                          q.registration_id === id && kinds.includes(q.kind),
+                      ),
+                  error: requestError,
+                }),
+              }),
+            }),
+          }),
+        }
+      : {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({ data: row, error: null }),
+            }),
+          }),
+        },
   rpc: async (name: string, args: unknown) => {
     holds.push({ name, args });
     return { data: countError ? null : taken < 6, error: countError };
@@ -103,5 +131,94 @@ describe("group capacity before payment", () => {
         registration,
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("no payment after a withdrawal (owner, 30 Nov 2026)", () => {
+  const WITHDRAWN =
+    "Ai cerut retragerea din acest curs. Dacă vrei să revii, scrie-ne. / You asked to withdraw from this course. If you'd like to come back, write to us.";
+
+  it("refuses a sign-up with a withdrawal or a cancellation, before any seat hold", async () => {
+    const { groupEnrolmentError, WITHDRAWN_PAYMENT_ERROR } = helper() as any;
+    expect(WITHDRAWN_PAYMENT_ERROR).toBe(WITHDRAWN);
+    for (const kind of ["withdrawal", "cancellation"]) {
+      holds.length = 0;
+      expect(
+        await groupEnrolmentError(
+          db(cohort, 0, null, [{ registration_id: "reg", kind }]),
+          registration,
+        ),
+      ).toBe(WITHDRAWN);
+      expect(holds).toEqual([]);
+    }
+  });
+
+  it("also for a student already holding a seat, and for private lessons", async () => {
+    const { groupEnrolmentError } = helper() as any;
+    const asked = [{ registration_id: "reg", kind: "withdrawal" }];
+    expect(
+      await groupEnrolmentError(db(cohort, 0, null, asked), {
+        ...registration,
+        lead_status: "converted",
+      }),
+    ).toBe(WITHDRAWN);
+    expect(
+      await groupEnrolmentError(db(cohort, 0, null, asked), {
+        id: "reg",
+        form_type: "private",
+      }),
+    ).toBe(WITHDRAWN);
+  });
+
+  it("a move request, or another sign-up's withdrawal, does not stop the payment", async () => {
+    const { groupEnrolmentError } = helper() as any;
+    expect(
+      await groupEnrolmentError(
+        db(cohort, 0, null, [
+          { registration_id: "reg", kind: "transfer" },
+          { registration_id: "other", kind: "withdrawal" },
+        ]),
+        registration,
+      ),
+    ).toBeNull();
+  });
+
+  it("fails closed when the requests cannot be read", async () => {
+    const { groupEnrolmentError } = helper() as any;
+    holds.length = 0;
+    const out = await groupEnrolmentError(
+      db(cohort, 0, null, [], { message: "boom" }),
+      registration,
+    );
+    expect(out).toBeTruthy();
+    expect(out).not.toBe(WITHDRAWN);
+    expect(holds).toEqual([]);
+  });
+
+  it("every payment function returns it to /checkout as the error, which the page shows", async () => {
+    const { readFileSync } = await import("node:fs");
+    const read = (p: string) => readFileSync(p, "utf8");
+    for (const fn of [
+      "create-subscription",
+      "create-checkout-session",
+      "create-payment-intent",
+      "create-checkout",
+    ]) {
+      const src = read(`supabase/functions/${fn}/index.ts`);
+      expect(src).toMatch(/const groupError = await groupEnrolmentError\(/);
+      expect(src).toMatch(
+        /if \(groupError\)\s*return new Response\(JSON\.stringify\(\{ error: groupError \}\)/,
+      );
+    }
+    // The embedded form shows the server's error as it is; the hosted
+    // fallback shows it in its message.
+    const page = read("src/pages/Checkout.tsx");
+    expect(page).toContain(
+      '(typeof body?.error === "string" && body.error) ||',
+    );
+    expect(page).toContain("setError(msg);");
+    expect(page).toContain(
+      "const serverMsg = await readInvokeError(invokeError);",
+    );
   });
 });

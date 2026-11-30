@@ -189,3 +189,78 @@ describe("bank beside the method (owner, 4 Nov 2026)", () => {
     ]);
   });
 });
+
+describe("a live card subscription's month is due from the day after its charge (review, 30 Nov 2026)", () => {
+  // Course from 29 Oct: month 2 starts, and is charged at 07:00 UTC, on 29 Nov.
+  const start = "2026-10-29";
+  const paid1 = [row(1, "card_online")];
+  const on = (today: string, subscriptionStatus?: string | null) =>
+    groupMonths({
+      total: 4,
+      startDate: start,
+      rows: paid1,
+      today,
+      ...(subscriptionStatus !== undefined ? { subscriptionStatus } : {}),
+    });
+
+  it("on the day itself a live subscription is still up to date", () => {
+    for (const status of ["active", "trialing", "past_due", "unpaid"]) {
+      const s = on("2026-11-29", status);
+      expect(s.months[1]).toMatchObject({ dueFrom: "2026-11-29", due: false });
+      expect(s.status).toBe("up_to_date");
+    }
+  });
+
+  it("from the next day the month is due, charged or not", () => {
+    const s = on("2026-11-30", "trialing");
+    expect(s.months[1]!.due).toBe(true);
+    expect(s.status).toBe("unpaid");
+  });
+
+  it("without a live subscription the month is due on its day, as before", () => {
+    for (const status of [
+      undefined,
+      null,
+      "canceled",
+      "incomplete",
+      "incomplete_expired",
+    ]) {
+      const s = on("2026-11-29", status);
+      expect(s.months[1]!.due).toBe(true);
+      expect(s.status).toBe("unpaid");
+    }
+    // Month 1 is due from the sign-up either way.
+    expect(
+      groupMonths({
+        total: 4,
+        startDate: "2027-01-09",
+        rows: [],
+        today: "2026-11-29",
+        subscriptionStatus: "trialing",
+      }).months[0]!.due,
+    ).toBe(true);
+  });
+
+  it("the account page and the admin pass the subscription's status", () => {
+    const account = readFileSync("src/lib/myAccount.ts", "utf8");
+    expect(account).toContain("subscriptionStatus: reg.subscription_status,");
+    const admin = readFileSync(
+      "supabase/functions/admin-registrations/index.ts",
+      "utf8",
+    );
+    // The course cards' count, the student sheet and "De rezolvat".
+    expect(
+      admin.split("subscriptionStatus: r.subscription_status ?? null,").length -
+        1,
+    ).toBe(2);
+    expect(admin).toContain(
+      "subscriptionStatus:\n                (r.subscription_status as string | null) ?? null,",
+    );
+    expect(admin).toContain(
+      "id,cohort_id,form_type,level,months_total,payment_status,refunded_at,lead_status,anonymized_at,canceled_at,subscription_status",
+    );
+    expect(admin).toContain(
+      "payment_status, lead_status, cohort_id, months_total, subscription_status",
+    );
+  });
+});

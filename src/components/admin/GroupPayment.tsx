@@ -54,6 +54,8 @@ export interface GroupPaymentRow {
   credit_months?: number | null;
   payment_plan?: "monthly" | "full" | null;
   payment_months?: GroupMonthsSummary | null;
+  /** Stripe's word for the card subscription, when there is one. */
+  subscription_status?: string | null;
 }
 
 type Level = keyof typeof GROUP_COURSE_MONTHS;
@@ -86,6 +88,7 @@ export function monthsOf(r: GroupPaymentRow): GroupMonthsSummary {
     total: r.months_total ?? months,
     startDate: r.cohort?.start_date ?? null,
     rows: [],
+    subscriptionStatus: r.subscription_status ?? null,
   });
 }
 

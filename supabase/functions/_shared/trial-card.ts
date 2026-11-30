@@ -177,9 +177,8 @@ export async function removeTrialCardIfUnneeded(
   now: Date = new Date(),
 ): Promise<CardOutcome> {
   try {
-    const email = String(booking.student_email ?? "")
-      .trim()
-      .toLowerCase();
+    const stored = String(booking.student_email ?? "").trim();
+    const email = stored.toLowerCase();
     // Without the address the other bookings cannot be checked: keep it.
     if (!email || !stripe) return "kept";
     const address = escapeIlike(email);
@@ -217,8 +216,16 @@ export async function removeTrialCardIfUnneeded(
       if (session?.mode === "setup" && customer) customers.add(customer);
     }
     if (customers.size === 0) {
-      const found = await stripe.customers.list({ email, limit: 10 });
-      for (const c of found?.data ?? []) if (c?.id) customers.add(c.id);
+      // Stripe's email filter is case-sensitive: the address as stored,
+      // and the lowercased one when it differs. Found under neither, the
+      // card is left alone.
+      for (const spelling of new Set([stored, email])) {
+        const found = await stripe.customers.list({
+          email: spelling,
+          limit: 10,
+        });
+        for (const c of found?.data ?? []) if (c?.id) customers.add(c.id);
+      }
     }
     if (customers.size === 0) return "none";
 

@@ -63,11 +63,21 @@ export function subscriptionTerms(input: {
   const last = billing.chargeDates[later - 1]
     ? longDay(billing.chargeDates[later - 1]!, lang)
     : "";
+  // Two months at sign-up are "the first two" only from month 1; someone
+  // joining a group under way pays the month in progress and the next.
+  const twoMonths =
+    billing.firstMonth > 1
+      ? english
+        ? "this month and the next"
+        : "luna aceasta și următoarea"
+      : english
+        ? "the first two months"
+        : "primele două luni";
   const now =
     billing.monthsAtSignup > 1
       ? english
-        ? `You pay the first two months now: ${fmt(monthlyBani * 2)}, because the group's next month starts in less than 48 hours.`
-        : `Acum plătești primele două luni: ${fmt(monthlyBani * 2)}, pentru că următoarea lună a grupei începe în mai puțin de 48 de ore.`
+        ? `You pay ${twoMonths} now: ${fmt(monthlyBani * 2)}, because the group's next month starts in less than 48 hours.`
+        : `Acum plătești ${twoMonths}: ${fmt(monthlyBani * 2)}, pentru că următoarea lună a grupei începe în mai puțin de 48 de ore.`
       : english
         ? `You pay the first month now: ${fmt(monthlyBani)}.`
         : `Prima lună o plătești acum: ${fmt(monthlyBani)}.`;

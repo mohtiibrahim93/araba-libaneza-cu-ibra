@@ -1345,7 +1345,7 @@ Deno.serve(async (req) => {
           ),
           readAll(
             "registrations",
-            "id,cohort_id,form_type,level,months_total,payment_status,refunded_at,lead_status,anonymized_at,canceled_at",
+            "id,cohort_id,form_type,level,months_total,payment_status,refunded_at,lead_status,anonymized_at,canceled_at,subscription_status",
           ),
           readAll("manual_signups", "cohort_id,count"),
           supabase.rpc("get_cohort_signup_counts"),
@@ -1400,6 +1400,7 @@ Deno.serve(async (req) => {
               rows: (paymentRows.data ?? []).filter(
                 (p) => p.registration_id === r.id,
               ) as MonthPaymentRow[],
+              subscriptionStatus: r.subscription_status ?? null,
             });
             months[summary.status] += 1;
           }
@@ -6990,6 +6991,8 @@ Deno.serve(async (req) => {
                 GROUP_MONTHS.A1,
               startDate: (r.cohort?.start_date as string | null) ?? null,
               rows: own,
+              subscriptionStatus:
+                (r.subscription_status as string | null) ?? null,
             });
           }
       }
@@ -7126,7 +7129,7 @@ async function groupStudentsOwing(
   const { data: regs, error } = await supabase
     .from("registrations")
     .select(
-      "id, created_at, name, phone, email, form_type, level, format, payment_status, lead_status, cohort_id, months_total",
+      "id, created_at, name, phone, email, form_type, level, format, payment_status, lead_status, cohort_id, months_total, subscription_status",
     )
     .eq("form_type", "group")
     .is("anonymized_at", null)
@@ -7183,6 +7186,7 @@ async function groupStudentsOwing(
         GROUP_MONTHS.A1,
       startDate: c?.start_date ?? null,
       rows: rows.filter((p) => p.registration_id === r.id),
+      subscriptionStatus: r.subscription_status ?? null,
     });
     r.month_status = summary.status;
     r.payment_months = summary;

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
   CHARGE_HOUR_UTC,
+  MIN_FIRST_CHARGE_LEAD_MS,
   billingMetadata,
   billingSummary,
   billingSummaryFromMetadata,
@@ -90,13 +91,24 @@ describe("when a monthly group subscription charges", () => {
     expect(t.charges).toBe(3);
   });
 
-  it("48 hours or more is far enough; the first charge is never sooner", () => {
-    const exactly = plan("2027-01-09", 4, "2027-02-07T07:00:00Z");
+  it("48 hours and 10 minutes or more is far enough; the first charge is never sooner", () => {
+    // 10 minutes over Checkout's 48 hours: the page may open a few minutes
+    // after the dates are worked out (review, 30 Nov 2026).
+    expect(MIN_FIRST_CHARGE_LEAD_MS).toBe((48 * 60 + 10) * 60 * 1000);
+    const exactly = plan("2027-01-09", 4, "2027-02-07T06:50:00Z");
     expect(exactly.monthsAtSignup).toBe(1);
     expect(exactly.trialEnd).toBe(at("2027-02-09"));
+    // 48 hours to the minute is no longer far enough: two months now.
+    const tight = plan("2027-01-09", 4, "2027-02-07T07:00:00Z");
+    expect(tight.monthsAtSignup).toBe(2);
+    expect(tight.trialEnd).toBe(at("2027-03-09"));
+    expect(plan("2027-01-09", 4, "2027-02-07T06:50:01Z").monthsAtSignup).toBe(
+      2,
+    );
     for (const now of [
       "2026-11-28T21:25:00Z",
       "2027-01-08T23:59:00Z",
+      "2027-02-07T06:50:01Z",
       "2027-02-07T07:00:01Z",
       "2027-02-09T06:59:00Z",
       "2027-02-09T07:00:00Z",
@@ -105,18 +117,18 @@ describe("when a monthly group subscription charges", () => {
     ]) {
       const t = plan("2027-01-09", 4, now);
       expect(t.trialEnd * 1000 - Date.parse(now)).toBeGreaterThanOrEqual(
-        48 * 3600 * 1000,
+        (48 * 60 + 10) * 60 * 1000,
       );
       expect(t.cancelAt).toBeGreaterThanOrEqual(t.trialEnd);
     }
   });
 
-  it("the last month, close to its end: one payment, ends no sooner than 48 hours", () => {
+  it("the last month, close to its end: one payment, ends no sooner than 48 hours and 10 minutes", () => {
     const t = plan("2027-01-09", 4, "2027-05-08T12:00:00Z");
     expect(t.firstMonth).toBe(4);
     expect(t.charges).toBe(1);
-    // Rounded up to the hour, so a retry sends the same values.
-    expect(t.trialEnd).toBe(Date.parse("2027-05-10T12:00:00Z") / 1000);
+    // 10 May 12:10, rounded up to the hour, so a retry sends the same values.
+    expect(t.trialEnd).toBe(Date.parse("2027-05-10T13:00:00Z") / 1000);
     expect(t.cancelAt).toBe(t.trialEnd);
   });
 
@@ -233,5 +245,37 @@ describe("the subscriptions are built from it", () => {
         1,
     ).toBe(2);
     expect(hook).not.toContain("paidInvoices.data.length");
+  });
+});
+
+describe("what /checkout says about two months at sign-up (review, 30 Nov 2026)", () => {
+  const terms = async (startDate: string, now: string, english: boolean) => {
+    const { subscriptionTerms } = await import("@/lib/subscriptionTerms");
+    return subscriptionTerms({
+      english,
+      monthlyBani: 50000,
+      monthsTotal: 4,
+      billing: billingSummary(plan(startDate, 4, now)),
+    }).text;
+  };
+
+  it("in month 1: the first two months", async () => {
+    // 19 hours before month 2.
+    expect(await terms("2027-01-09", "2027-02-08T12:00:00Z", false)).toContain(
+      "Acum plătești primele două luni: 1.000 lei",
+    );
+    expect(await terms("2027-01-09", "2027-02-08T12:00:00Z", true)).toContain(
+      "You pay the first two months now: 1,000 lei",
+    );
+  });
+
+  it("a late joiner: this month and the next", async () => {
+    // Month 2 under way, month 3 within 48 hours.
+    const ro = await terms("2027-01-09", "2027-03-08T12:00:00Z", false);
+    expect(ro).toContain("Acum plătești luna aceasta și următoarea: 1.000 lei");
+    expect(ro).not.toContain("primele două luni");
+    const en = await terms("2027-01-09", "2027-03-08T12:00:00Z", true);
+    expect(en).toContain("You pay this month and the next now: 1,000 lei");
+    expect(en).not.toContain("first two months");
   });
 });

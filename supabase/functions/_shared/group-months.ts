@@ -12,9 +12,16 @@
  * sign-up (it is what holds the seat); month k is due from the course start
  * plus k−1 months. Without a start date only month 1 is due.
  *
+ * A live card subscription is charged at 07:00 UTC on that day (group-
+ * billing-timing.ts), and the charge takes a moment to be recorded: its
+ * month counts as due only from the day after, so it is not "Neplătit" /
+ * "de plătit" from midnight until Stripe has charged it.
+ *
  * Pure, no Deno or browser imports: used by admin-registrations, the Stripe
  * webhook and the admin screens alike, so they cannot disagree.
  */
+
+import { isLiveSubscription } from "./subscription-status.ts";
 
 export const MONTH_METHODS = [
   "card_online",
@@ -94,7 +101,11 @@ export type MonthState = "paid_online" | "paid_offline" | "granted" | "unpaid";
 export interface GroupMonth {
   month: number;
   state: MonthState;
-  /** First day it is due (YYYY-MM-DD); null for month 1 (due from sign-up). */
+  /**
+   * The day the month starts and is to be paid (YYYY-MM-DD); null for month
+   * 1 (due from sign-up). A live subscription's month is due from the day
+   * after, once its charge has had time to clear.
+   */
   dueFrom: string | null;
   due: boolean;
   method?: MonthMethod | undefined;
@@ -157,9 +168,15 @@ export function groupMonths(input: {
   startDate: string | null | undefined;
   rows: MonthPaymentRow[];
   today?: string;
+  /**
+   * The sign-up's Stripe subscription status: a live one charges each month
+   * on its day, so the month is due from the next day.
+   */
+  subscriptionStatus?: string | null;
 }): GroupMonthsSummary {
   const total = Math.max(1, Math.floor(input.total) || 1);
   const today = input.today ?? bucharestToday();
+  const charged = isLiveSubscription(input.subscriptionStatus);
   const byMonth = new Map<number, MonthPaymentRow>();
   for (const r of input.rows)
     for (const m of rowMonths(r)) if (!byMonth.has(m)) byMonth.set(m, r);
@@ -172,7 +189,9 @@ export function groupMonths(input: {
         : input.startDate
           ? addMonths(input.startDate, month - 1)
           : null;
-    const due = month === 1 || (dueFrom !== null && dueFrom <= today);
+    const due =
+      month === 1 ||
+      (dueFrom !== null && (charged ? dueFrom < today : dueFrom <= today));
     const row = byMonth.get(month);
     const method = row?.method as MonthMethod | undefined;
     months.push({

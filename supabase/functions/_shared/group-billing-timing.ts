@@ -29,11 +29,13 @@
  *
  * Edges:
  *   - Stripe Checkout refuses a trial_end less than 48 hours away (the
- *     Subscriptions API documents no minimum). When the next anniversary is
- *     closer than that, the sign-up pays the month under way AND the next
- *     one (which starts within 48 hours anyway), and the monthly charges
- *     start one anniversary later. Same money, same dates after that; both
- *     payment paths use the same rule so they agree.
+ *     Subscriptions API documents no minimum). The threshold here is 48
+ *     hours and 10 minutes, so a Checkout page that opens a few minutes
+ *     after this is worked out is still accepted. When the next anniversary
+ *     is closer than that, the sign-up pays the month under way AND the
+ *     next one (which starts within about 48 hours anyway), and the monthly
+ *     charges start one anniversary later. Same money, same dates after
+ *     that; both payment paths use the same rule so they agree.
  *   - The month that is due after a short month: Stripe bills on the
  *     anchor's day of the month. A course starting on the 29th–31st whose
  *     first monthly charge falls in a shorter month (31 January → 28
@@ -55,14 +57,15 @@ export const CHARGE_HOUR_UTC = 7;
 
 /**
  * The least time between now and the first monthly charge: Stripe
- * Checkout's own minimum for subscription_data.trial_end (48 hours).
+ * Checkout's own minimum for subscription_data.trial_end (48 hours), plus 10
+ * minutes for the time between working it out and Stripe checking it.
  */
-export const MIN_FIRST_CHARGE_LEAD_MS = 48 * 60 * 60 * 1000;
+export const MIN_FIRST_CHARGE_LEAD_MS = (48 * 60 + 10) * 60 * 1000;
 
 export interface GroupBillingTiming {
   /** The course month the sign-up payment starts at (1 = the first month). */
   firstMonth: number;
-  /** Months the sign-up pays: 1, or 2 when the next month starts within 48 hours. */
+  /** Months the sign-up pays: 1, or 2 when the next month starts within 48 hours (and 10 minutes). */
   monthsAtSignup: number;
   /** Unix seconds: Stripe's trial_end, the first monthly charge. */
   trialEnd: number;

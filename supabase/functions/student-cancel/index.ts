@@ -13,9 +13,11 @@
 //   { action: "request", registrationId, kind, confirm: true, name?,
 //     targetCohortId?, lang }
 //     Records the request with the database's own time (the cancellation
-//     date), tells a card subscription to stop its future charges, emails the
-//     student an acknowledgement with the statement and its date and time,
-//     and emails the owner. Moves no money: the owner refunds in the admin.
+//     date), tells a card subscription to stop its future charges, closes a
+//     payment still open (a withdrawal or a cancellation cannot be paid
+//     any more), emails the student an acknowledgement with the statement
+//     and its date and time, and emails the owner. Moves no money: the
+//     owner refunds in the admin.
 //
 // The withdrawal button follows the withdrawal function of Directive (EU)
 // 2023/2673, art. 11a (from 19 June 2026): "Retrage-te din contract aici",
@@ -33,6 +35,8 @@ import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
 import { checkRateLimit } from "../_shared/rate-limit.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
+import { closeStripePayment } from "../_shared/group-holds.ts";
+import { isLiveSubscription } from "../_shared/subscription-status.ts";
 import type { MonthPaymentRow } from "../_shared/group-months.ts";
 import { groupMonthsFor } from "../_shared/prices.ts";
 import {
@@ -153,7 +157,7 @@ serve(async (req) => {
     const { data: reg, error: regErr } = await supabase
       .from("registrations")
       .select(
-        "id, form_type, email, name, phone, level, format, cohort_id, months_total, created_at, canceled_at, early_start_requested_at, stripe_subscription_id, subscription_status, anonymized_at",
+        "id, form_type, email, name, phone, level, format, cohort_id, months_total, created_at, canceled_at, early_start_requested_at, payment_status, stripe_session_id, stripe_subscription_id, subscription_status, anonymized_at",
       )
       .eq("id", registrationId)
       .maybeSingle();
@@ -411,30 +415,78 @@ serve(async (req) => {
         console.error("[student-cancel] seat hold not cleared", holdErr);
     }
 
-    // A card subscription stops charging: the month already paid runs to
-    // its end, and nothing more is taken. The owner refunds in the admin.
+    // A card subscription stops charging: a live one (active, trialing,
+    // past_due, unpaid) at the end of the period already paid, so that month
+    // runs to its end and nothing more is taken; one whose first payment was
+    // never made (incomplete) is cancelled outright, so it can no longer be
+    // paid. Stripe's status as it is now decides. The owner refunds in the
+    // admin.
+    const stripe =
+      kind !== "transfer"
+        ? new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
+            apiVersion: "2025-08-27.basil",
+          })
+        : null;
     let subscriptionStopped: boolean | null = null;
     if (
-      kind !== "transfer" &&
+      stripe &&
       typeof reg.stripe_subscription_id === "string" &&
       reg.stripe_subscription_id.startsWith("sub_") &&
       reg.subscription_status !== "canceled"
     ) {
       try {
-        const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-          apiVersion: "2025-08-27.basil",
-        });
-        await stripe.subscriptions.update(reg.stripe_subscription_id, {
-          cancel_at_period_end: true,
-        });
-        subscriptionStopped = true;
-        await supabase
-          .from("cancellation_requests")
-          .update({ subscription_stopped_at: new Date().toISOString() })
-          .eq("id", saved.id);
+        const live = (
+          await stripe.subscriptions.retrieve(reg.stripe_subscription_id)
+        ).status;
+        if (live === "incomplete") {
+          await stripe.subscriptions.cancel(reg.stripe_subscription_id);
+          subscriptionStopped = true;
+        } else if (isLiveSubscription(live)) {
+          await stripe.subscriptions.update(reg.stripe_subscription_id, {
+            cancel_at_period_end: true,
+          });
+          subscriptionStopped = true;
+        }
+        if (subscriptionStopped)
+          await supabase
+            .from("cancellation_requests")
+            .update({ subscription_stopped_at: new Date().toISOString() })
+            .eq("id", saved.id);
       } catch (e) {
         subscriptionStopped = false;
         console.error("[student-cancel] subscription not stopped", e);
+      }
+    }
+
+    // No payment after a withdrawal (owner, 30 Nov 2026): the open Stripe
+    // payment is closed, so the "finish your payment" link cannot take a
+    // seat that is already free (group-enrolment.ts refuses a new one). If it
+    // closed, an attempt still open becomes "expired": opened and abandoned,
+    // no money moved (AGENTS.md). A payment Stripe has taken or is taking is
+    // left to the webhook.
+    const stripePayment = [
+      reg.stripe_session_id,
+      reg.stripe_subscription_id,
+    ].some((id) => typeof id === "string" && /^(pi|cs|sub)_/.test(id));
+    if (stripe && stripePayment) {
+      try {
+        if (await closeStripePayment(stripe, reg)) {
+          const { error: expireErr } = await supabase
+            .from("registrations")
+            .update({
+              payment_status: "expired",
+              hold_released_at: new Date().toISOString(),
+            })
+            .eq("id", reg.id)
+            .eq("payment_status", "pending");
+          if (expireErr)
+            console.error(
+              "[student-cancel] payment not marked expired",
+              expireErr,
+            );
+        }
+      } catch (e) {
+        console.error("[student-cancel] open payment not closed", e);
       }
     }
 

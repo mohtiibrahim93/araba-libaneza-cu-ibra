@@ -1,7 +1,23 @@
 /** How long a started, unpaid group payment holds its seat (owner, 2 Nov 2026). */
 export const GROUP_HOLD_MINUTES = 120;
 
-/** Validate the stored group, never a client-supplied replacement. */
+/**
+ * A sign-up with a withdrawal or a cancellation sent from "Contul meu"
+ * (cancellation_requests; a move request is not one) cannot be paid any
+ * more (owner, 30 Nov 2026): its seat is already free (cohort_seats_taken
+ * leaves it out), so a payment would take a seat the group may not have.
+ * Shown as it is on /checkout, both languages, like the other refusals.
+ */
+export const WITHDRAWN_PAYMENT_ERROR =
+  "Ai cerut retragerea din acest curs. Dacă vrei să revii, scrie-ne. / You asked to withdraw from this course. If you'd like to come back, write to us.";
+
+const CHECK_FAILED_ERROR =
+  "Nu am putut verifica înscrierea. Încearcă din nou peste un minut. / We could not check your registration. Please try again in a minute.";
+
+/**
+ * Validate the stored group, never a client-supplied replacement; and refuse
+ * any sign-up the student has withdrawn from (WITHDRAWN_PAYMENT_ERROR).
+ */
 export async function groupEnrolmentError(
   db: any,
   reg: {
@@ -13,6 +29,18 @@ export async function groupEnrolmentError(
     lead_status?: string | null;
   },
 ): Promise<string | null> {
+  // Withdrawn or cancelled, open or handled by the owner: no payment. Read
+  // before any seat hold; a failed read refuses rather than lets it through.
+  if (reg.id) {
+    const { data: left, error: leftError } = await db
+      .from("cancellation_requests")
+      .select("id")
+      .eq("registration_id", reg.id)
+      .in("kind", ["withdrawal", "cancellation"])
+      .limit(1);
+    if (leftError) return CHECK_FAILED_ERROR;
+    if ((left ?? []).length > 0) return WITHDRAWN_PAYMENT_ERROR;
+  }
   if (reg.form_type !== "group") return null;
   if (!reg.cohort_id) return "Select a group before continuing";
   const { data: cohort, error } = await db

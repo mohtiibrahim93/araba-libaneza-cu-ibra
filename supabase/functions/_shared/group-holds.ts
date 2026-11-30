@@ -146,12 +146,16 @@ async function cohortsById(db: any, ids: string[]) {
 }
 
 /**
- * Close the open Stripe payment of a hold that ran out. Returns false when
- * Stripe has taken (or is still taking) the money: then nothing is released,
- * the webhook records the payment.
+ * Close the open Stripe payment of a hold that ran out (or of a sign-up the
+ * student withdrew from, student-cancel). Returns false when Stripe has
+ * taken (or is still taking) the money: then nothing is released, the
+ * webhook records the payment.
  */
-// deno-lint-ignore no-explicit-any
-export async function closeStripePayment(stripe: any, r: HoldRow) {
+export async function closeStripePayment(
+  // deno-lint-ignore no-explicit-any
+  stripe: any,
+  r: Pick<HoldRow, "stripe_session_id" | "stripe_subscription_id">,
+) {
   if (!stripe) return true;
   const pi = r.stripe_session_id?.startsWith("pi_")
     ? r.stripe_session_id

@@ -10,6 +10,7 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
+import { isLiveSubscription } from "../_shared/subscription-status.ts";
 import {
   groupMonthlyUnitAmount,
   groupMonthsFor,
@@ -259,13 +260,36 @@ serve(async (req) => {
       regRow.stripe_subscription_id &&
       regRow.stripe_subscription_id.startsWith("sub_")
     ) {
+      let existing: Stripe.Subscription | null = null;
       try {
-        const existing = await stripe.subscriptions.retrieve(
+        existing = await stripe.subscriptions.retrieve(
           regRow.stripe_subscription_id,
           {
             expand: ["latest_invoice.confirmation_secret"],
           },
         );
+      } catch (retrieveErr) {
+        console.warn(
+          "existing subscription retrieve failed, will create new:",
+          retrieveErr,
+        );
+      }
+      // Already paid and live (trialing / active, before the webhook has
+      // marked the row paid) or being charged (past_due, unpaid): never a
+      // second subscription for the same course.
+      if (existing && isLiveSubscription(existing.status)) {
+        return new Response(
+          JSON.stringify({
+            error: SUBSCRIPTION_LIVE_ERROR,
+            code: "subscription_live",
+          }),
+          {
+            status: 409,
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          },
+        );
+      }
+      if (existing) {
         const latest = existing.latest_invoice as unknown as InvoiceLike;
         const clientSecret = firstInvoiceClientSecret(latest);
         const existingBilling = billingSummaryFromMetadata(
@@ -299,11 +323,6 @@ serve(async (req) => {
             console.warn("could not close the earlier unpaid subscription:", e),
           );
         }
-      } catch (retrieveErr) {
-        console.warn(
-          "existing subscription retrieve failed, will create new:",
-          retrieveErr,
-        );
       }
     }
 
@@ -456,6 +475,9 @@ serve(async (req) => {
     });
   }
 });
+
+const SUBSCRIPTION_LIVE_ERROR =
+  "Plata acestui curs este deja făcută sau în curs de confirmare, așa că nu mai e nimic de plătit aici. Vezi cursul în Contul meu sau scrie-ne pe WhatsApp. / This course is already paid, or the payment is being confirmed, so there is nothing more to pay here. See the course in My account or message us on WhatsApp.";
 
 const COURSE_OVER_ERROR =
   "Cursul acestei grupe s-a încheiat, așa că nu mai e nimic de plătit. Scrie-ne pe WhatsApp și îți găsim o grupă nouă. / This group's course has ended, so there is nothing left to pay. Message us on WhatsApp and we will find you a new group.";

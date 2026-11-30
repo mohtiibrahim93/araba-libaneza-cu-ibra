@@ -8,6 +8,7 @@ import {
   trialCardPageText,
   trialWhenLabel,
 } from "../../supabase/functions/_shared/trial-card";
+import { loadEdgeHandler } from "./helpers/edge-handler";
 
 /**
  * The free trial's saved card (owner, 29 Nov 2026): Stripe's card page says
@@ -57,6 +58,15 @@ describe("Stripe's card page for a trial", () => {
       '(bookingMeta.booking_language || reg.language) === "en" ? "en" : "ro"',
     );
     expect(src).toContain("custom_text: { submit: { message: summary } }");
+  });
+
+  it("the kids deposit (create-checkout) too, from the sign-up's language", () => {
+    const src = read("supabase/functions/create-checkout/index.ts");
+    expect(src).toContain(
+      'const locale: "ro" | "en" = existingReg?.language === "en" ? "en" : "ro";',
+    );
+    expect(src).toMatch(/mode: "payment",\s*locale,/);
+    expect(src).toMatch(/\.select\(\s*"[^"]*, language",/);
   });
 });
 
@@ -283,7 +293,9 @@ describe("removing the card after a free cancellation", () => {
 
   it("booking-manage does it only for a free trial cancellation, and says so in the email", () => {
     const src = read("supabase/functions/booking-manage/index.ts");
-    expect(src).toContain("const freeTrial = isFreeTrialCancellation({");
+    expect(src).toMatch(
+      /const freeTrial =\s*!internalCall\(req\) &&\s*isFreeTrialCancellation\(\{/,
+    );
     expect(src).toContain("lateByStudent,");
     expect(src).toMatch(/if \(freeTrial\) \{[\s\S]*removeTrialCardIfUnneeded\(/);
     expect(src).toContain(
@@ -313,5 +325,199 @@ describe("removing the card after a free cancellation", () => {
     const i18n = read("src/lib/i18n.tsx");
     expect(i18n).toContain('manageCancelKeep: "Înapoi, păstrez programarea"');
     expect(i18n).toContain('manageCancelKeep: "Back, keep my booking"');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Review, 30 Nov 2026: only the student's own cancellation removes the card,
+// and the Stripe customer is found whatever the case of the address.
+// ---------------------------------------------------------------------------
+describe("who cancels decides whether the card goes", () => {
+  const SERVICE_KEY = "service-role-key-for-tests";
+  function cancelTrial(asOwner: boolean) {
+    const removals: string[] = [];
+    const booking = {
+      id: "b-trial",
+      registration_id: "t1",
+      event_type_slug: "trial",
+      format: "online",
+      status: "confirmed",
+      // Far ahead: a free cancellation, not a late one.
+      start_at: "2030-01-10T16:00:00Z",
+      end_at: "2030-01-10T16:50:00Z",
+      manage_token: "test-token-with-over-20-characters",
+      google_event_id: null,
+      google_sync_error: null,
+      student_name: "Synthetic Student",
+      student_email: "student@example.test",
+      booking_event_types: { slug: "trial", duration_min: 50 },
+    };
+    const db = {
+      from: () => {
+        let mutation = false;
+        const q: Record<string, unknown> = {
+          select: () => q,
+          is: () => q,
+          eq: () => q,
+          update: () => ((mutation = true), q),
+          maybeSingle: async () => ({ data: booking, error: null }),
+          then: (ok: (v: unknown) => unknown) =>
+            Promise.resolve({
+              data: mutation ? [booking] : [],
+              error: null,
+            }).then(ok),
+        };
+        return q;
+      },
+    };
+    const handler = loadEdgeHandler(
+      "supabase/functions/booking-manage/index.ts",
+      {
+        "https://esm.sh/@supabase/supabase-js@2": { createClient: () => db },
+        "https://esm.sh/stripe@18.5.0": { default: class {} },
+        "../_shared/booking.ts": {
+          json: (body: unknown, status = 200) =>
+            new Response(JSON.stringify(body), { status }),
+          gcalDeleteEvent: async () => true,
+        },
+        "../_shared/schedule-rules.ts": {},
+        "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
+        "../_shared/booking-emails.ts": {
+          fmtBookingLocal: () => "test-time",
+          manageUrl: () => "https://example.test/manage",
+          sendBookingEmail: () => {},
+          sendAdminBookingEmail: () => {},
+        },
+        "../_shared/trial-card.ts": {
+          isFreeTrialCancellation,
+          removeTrialCardIfUnneeded: async (
+            _db: unknown,
+            _stripe: unknown,
+            b: { id: string },
+          ) => {
+            removals.push(b.id);
+            return "removed";
+          },
+        },
+      },
+      {
+        SUPABASE_URL: "https://example.test",
+        SUPABASE_SERVICE_ROLE_KEY: SERVICE_KEY,
+        STRIPE_SECRET_KEY: "sk_test",
+      },
+    );
+    return handler(
+      new Request(
+        `https://example.test/booking-manage/${booking.manage_token}`,
+        {
+          method: "DELETE",
+          headers: asOwner
+            ? {
+                Authorization: `Bearer ${SERVICE_KEY}`,
+                "Content-Type": "application/json",
+              }
+            : {},
+          ...(asOwner ? { body: JSON.stringify({ by: "admin" }) } : {}),
+        },
+      ),
+    ).then(async (res) => ({ status: res.status, body: await res.json(), removals }));
+  }
+
+  it("the student's own free cancellation removes the saved card", async () => {
+    const out = await cancelTrial(false);
+    expect(out.status).toBe(200);
+    expect(out.removals).toEqual(["b-trial"]);
+    expect(out.body).toMatchObject({ ok: true, card_removed: true });
+  });
+
+  it("the owner cancelling or moving the trial from the admin keeps it", async () => {
+    const out = await cancelTrial(true);
+    expect(out.status).toBe(200);
+    expect(out.removals).toEqual([]);
+    expect(out.body).not.toHaveProperty("card_removed");
+  });
+});
+
+describe("the Stripe customer is found whatever the case of the address", () => {
+  function caseStripe(customerEmail: string) {
+    const searched: string[] = [];
+    const detached: string[] = [];
+    return {
+      searched,
+      detached,
+      checkout: { sessions: { retrieve: async () => ({}) } },
+      customers: {
+        // Stripe's email filter matches the address exactly, case included.
+        list: async ({ email }: { email: string }) => {
+          searched.push(email);
+          return {
+            data: email === customerEmail ? [{ id: "cus_found" }] : [],
+          };
+        },
+        listPaymentMethods: async () => ({ data: [{ id: "pm_card" }] }),
+      },
+      subscriptions: { list: async () => ({ data: [] }) },
+      paymentMethods: {
+        detach: async (id: string) => {
+          detached.push(id);
+        },
+      },
+    };
+  }
+  // No setup session on the sign-up: the customer is looked up by address.
+  const noSession = () => ({
+    bookings: tables().bookings,
+    registrations: [{ id: "t1", payment_status: "card_saved" }],
+  });
+
+  it("searches the address as stored, and also the lowercased one", async () => {
+    const stripe = caseStripe("Student.Name@Example.test");
+    const out = await removeTrialCardIfUnneeded(
+      fakeDb(noSession()),
+      stripe,
+      { ...booking, student_email: " Student.Name@Example.test " },
+      NOW,
+    );
+    expect(out).toBe("removed");
+    expect(stripe.searched).toEqual([
+      "Student.Name@Example.test",
+      "student.name@example.test",
+    ]);
+    expect(stripe.detached).toEqual(["pm_card"]);
+  });
+
+  it("an address already in lowercase is searched once", async () => {
+    const stripe = caseStripe("student@example.test");
+    expect(
+      await removeTrialCardIfUnneeded(fakeDb(noSession()), stripe, booking, NOW),
+    ).toBe("removed");
+    expect(stripe.searched).toEqual(["student@example.test"]);
+  });
+
+  it("a customer saved under the lowercased address is found too", async () => {
+    const stripe = caseStripe("student.name@example.test");
+    const out = await removeTrialCardIfUnneeded(
+      fakeDb(noSession()),
+      stripe,
+      { ...booking, student_email: "Student.Name@Example.test" },
+      NOW,
+    );
+    expect(out).toBe("removed");
+    expect(stripe.searched).toEqual([
+      "Student.Name@Example.test",
+      "student.name@example.test",
+    ]);
+  });
+
+  it("found under neither: nothing removed, the card is left alone", async () => {
+    const stripe = caseStripe("someone-else@example.test");
+    const out = await removeTrialCardIfUnneeded(
+      fakeDb(noSession()),
+      stripe,
+      { ...booking, student_email: "Student.Name@Example.test" },
+      NOW,
+    );
+    expect(out).toBe("none");
+    expect(stripe.detached).toEqual([]);
   });
 });

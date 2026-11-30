@@ -36,6 +36,7 @@ import {
   withinWithdrawal,
 } from "../../supabase/functions/_shared/refund";
 import { cancelOptions } from "../../supabase/functions/_shared/cancel-request";
+import { moneyReceived } from "../../supabase/functions/_shared/money-received";
 import { bucharestDay, startsInsideWithdrawal } from "./earlyStart";
 
 export type Lang = "ro" | "en";
@@ -58,6 +59,10 @@ export interface AccountRegistrationRow {
   early_start_requested_at?: string | null;
   /** "monthly" or "full" (group and kids courses). */
   plan?: string | null;
+  /** When Stripe took the payment (a private package has no payment rows). */
+  paid_at?: string | null;
+  refunded_at?: string | null;
+  no_show_fee_status?: string | null;
   registration_payments: AccountPaymentRow[] | null;
 }
 
@@ -153,6 +158,14 @@ export interface AccountEnrolment {
   withdrawn: boolean;
   /** Money actually received on the sign-up, in lei (granted months are not money). */
   paidLei: number;
+  /**
+   * Money was received on the sign-up, by the rule a normal delete uses
+   * (_shared/money-received.ts): payment rows with money, or paid by Stripe
+   * with no row holding the amount (a private package; a group payment from
+   * before the month rows), a refund, a subscription still charging. True
+   * even when paidLei is 0.
+   */
+  moneyReceived: boolean;
   /** A live card subscription charges the months by itself. */
   subscription: boolean;
   /** Group courses only: every month of the course. */
@@ -177,6 +190,8 @@ export interface AccountEnrolment {
     amountLei: number;
     /** Months paid now: 1 (2 when the next starts within 48 hours); all for "full". */
     months: number;
+    /** The course month the payment starts at: above 1 for a late joiner. */
+    firstMonth: number;
     plan: "monthly" | "full";
     url: string;
   } | null;
@@ -219,6 +234,13 @@ export interface AccountRequestRow {
   handled_at?: string | null;
 }
 
+/**
+ * The payment states in which "Finalizează plata" is offered: nothing has
+ * been received yet (unpaid: never tried; pending: an attempt is open;
+ * expired / failed: an attempt was abandoned or declined).
+ */
+const FIRST_PAYMENT_STATUSES = ["unpaid", "pending", "expired", "failed"];
+
 const lei = (v: number | string | null | undefined) => {
   const n = Number(v ?? 0);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
@@ -246,6 +268,10 @@ export function buildEnrolment(
       .filter((r) => r.method !== "credit" && r.kind !== "credit")
       .reduce((sum, r) => sum + Math.max(0, Number(r.amount_lei) || 0), 0),
   );
+  // paidLei counts payment rows only, which the webhook writes for group
+  // payments: a private package paid by Stripe has none. Whether money was
+  // received at all follows the delete rule (_shared/money-received.ts).
+  const received = moneyReceived(reg, rows).blocked;
 
   let months: AccountMonth[] | null = null;
   let monthsStatus: AccountEnrolment["monthsStatus"] = null;
@@ -259,6 +285,9 @@ export function buildEnrolment(
       total: reg.months_total ?? groupMonthsFor(level),
       startDate: cohort?.start_date ?? null,
       rows: rows as MonthPaymentRow[],
+      // A live card subscription's month is due from the day after its
+      // charge (group-months.ts).
+      subscriptionStatus: reg.subscription_status,
       ...(today ? { today } : {}),
     });
     months = summary.months.map((m) => ({
@@ -294,10 +323,13 @@ export function buildEnrolment(
     // normal checkout, with the link the "finish your payment" email uses
     // (group-holds.ts, finishPaymentUrl). Monthly: what is paid now (one
     // month, two when the next starts within 48 hours: group-billing-
-    // timing.ts); in full: the whole course.
+    // timing.ts); in full: the whole course. Only while the money is still
+    // to come: unpaid, pending, expired or failed (AGENTS.md), never paid,
+    // past_due, free or refunded.
     if (
       check.ok === false &&
       check.reason === "not_started" &&
+      FIRST_PAYMENT_STATUSES.includes(reg.payment_status) &&
       !left &&
       !withdrawn &&
       cohort &&
@@ -328,6 +360,7 @@ export function buildEnrolment(
         firstPayment = {
           amountLei: bani / 100,
           months,
+          firstMonth: timing.ok ? timing.timing.firstMonth : 1,
           plan,
           url: `/checkout?${params.toString()}`,
         };
@@ -364,6 +397,7 @@ export function buildEnrolment(
     left,
     withdrawn,
     paidLei,
+    moneyReceived: received,
     subscription,
     months,
     monthsStatus,

@@ -200,6 +200,7 @@ describe("first month not paid yet, still in the group", () => {
     expect(e.firstPayment).toEqual({
       amountLei: 500,
       months: 1,
+      firstMonth: 1,
       plan: "monthly",
       url: "/checkout?courseType=group&registrationId=r1&plan=monthly",
     });
@@ -264,5 +265,153 @@ describe("first month not paid yet, still in the group", () => {
     expect(page).toContain('firstPay: "Finalizează plata"');
     expect(page).toContain('firstPay: "Complete payment"');
     expect(page).toContain("<a href={e.firstPayment.url}>");
+  });
+});
+
+describe("money received by any route counts (review, 30 Nov 2026)", () => {
+  // A private package paid by card: Stripe marks the sign-up paid, and no
+  // registration_payments row is written for it.
+  const privatePaid = (over: Partial<AccountRegistrationRow> = {}) =>
+    reg({
+      form_type: "private",
+      level: null,
+      cohort_id: null,
+      months_total: null,
+      plan: null,
+      quantity: 10,
+      payment_status: "paid",
+      paid_at: "2026-11-28T21:30:00Z",
+      subscription_status: null,
+      registration_payments: [],
+      ...over,
+    });
+
+  it("a paid private package that withdraws: money received, so the refund sentence", () => {
+    const e = buildEnrolment(privatePaid(), null, TODAY, withdrawal);
+    expect(e.withdrawn).toBe(true);
+    expect(e.paidLei).toBe(0);
+    expect(e.moneyReceived).toBe(true);
+    expect(e.lessons).toBe(10);
+  });
+
+  it("by the delete rule: paid_at, paid / past_due / refunded, a refund, a charging subscription", () => {
+    for (const over of [
+      { payment_status: "pending" },
+      { payment_status: "past_due", paid_at: null },
+      { payment_status: "refunded", paid_at: null },
+      { payment_status: "unpaid", paid_at: null, refunded_at: "2026-11-29T10:00:00Z" },
+    ])
+      expect(buildEnrolment(privatePaid(over), null, TODAY, withdrawal).moneyReceived).toBe(true);
+    // A group payment from before the month rows: paid, no row.
+    expect(
+      buildEnrolment(
+        reg({ payment_status: "paid", paid_at: "2026-11-01T10:00:00Z", subscription_status: null }),
+        cohort(),
+        TODAY,
+        withdrawal,
+      ).moneyReceived,
+    ).toBe(true);
+  });
+
+  it("nothing received: an unpaid, expired or free sign-up, a granted month", () => {
+    for (const payment_status of ["unpaid", "pending", "expired", "failed", "free"])
+      expect(
+        buildEnrolment(
+          reg({ payment_status, subscription_status: "incomplete_expired" }),
+          cohort(),
+          TODAY,
+          withdrawal,
+        ).moneyReceived,
+      ).toBe(false);
+    expect(
+      buildEnrolment(
+        reg({
+          payment_status: "free",
+          registration_payments: [
+            {
+              kind: "credit",
+              method: "credit",
+              amount_lei: 0,
+              paid_at: "2026-11-28T21:30:00Z",
+              month_from: 1,
+              month_to: 1,
+            },
+          ],
+        }),
+        cohort(),
+        TODAY,
+        withdrawal,
+      ).moneyReceived,
+    ).toBe(false);
+  });
+
+  it("the page: the refund promise and 'nothing to pay' follow moneyReceived, not paidLei", () => {
+    const page = read("src/pages/MyAccount.tsx");
+    expect(page).toContain("const paid = e.moneyReceived;");
+    expect(page).not.toContain("const paid = e.paidLei > 0;");
+    // Before sending: no "nothing to refund" when money came in without a row.
+    expect(page).toContain(
+      "if (!p.certain || (p.paidLei <= 0 && received)) lines.push(c.pv.unsure);",
+    );
+    expect(page).toContain("received={e.moneyReceived}");
+    // The server reads what the rule needs.
+    const route = read("src/routes/api/public/my-account.ts");
+    for (const col of ["paid_at", "refunded_at", "no_show_fee_status", "subscription_status", "payment_status"])
+      expect(route).toMatch(new RegExp(`[",]${col}[,"]`));
+  });
+});
+
+describe("'Finalizează plata' only while the money is still to come (review, 30 Nov 2026)", () => {
+  it("unpaid, pending, expired or failed: offered", () => {
+    for (const payment_status of ["unpaid", "pending", "expired", "failed"])
+      expect(
+        buildEnrolment(
+          reg({ payment_status, subscription_status: null }),
+          cohort(),
+          TODAY,
+        ).firstPayment,
+      ).not.toBeNull();
+  });
+
+  it("past_due, paid, free or refunded with no month recorded: not offered", () => {
+    for (const payment_status of ["past_due", "paid", "free", "refunded"])
+      expect(
+        buildEnrolment(
+          reg({ payment_status, subscription_status: null }),
+          cohort(),
+          TODAY,
+        ).firstPayment,
+      ).toBeNull();
+  });
+});
+
+describe("two months at sign-up: 'the first two' only from month 1 (review, 30 Nov 2026)", () => {
+  it("a late joiner pays this month and the next", () => {
+    // Course from 29 Sep; on 28 Nov month 2 is under way and month 3 starts
+    // on 29 Nov, within 48 hours.
+    const late = buildEnrolment(
+      reg({ payment_status: "unpaid", subscription_status: null }),
+      cohort({ status: "in_progress", start_date: "2026-09-29" }),
+      TODAY,
+    );
+    expect(late.firstPayment).toMatchObject({ months: 2, firstMonth: 2 });
+    // In month 1, the same two months are the first two.
+    const first = buildEnrolment(
+      reg({ payment_status: "unpaid", subscription_status: null }),
+      cohort({ status: "in_progress", start_date: "2026-10-29" }),
+      TODAY,
+    );
+    expect(first.firstPayment).toMatchObject({ months: 2, firstMonth: 1 });
+  });
+
+  it("the page says so in both languages", () => {
+    const page = read("src/pages/MyAccount.tsx");
+    expect(page).toMatch(
+      /firstMonth > 1\s*\?\s*"luna aceasta și următoarea"\s*:\s*"primele două luni"/,
+    );
+    expect(page).toMatch(
+      /firstMonth > 1\s*\?\s*"this month and the next"\s*:\s*"the first two months"/,
+    );
+    expect(page).toContain("e.firstPayment.firstMonth,");
   });
 });

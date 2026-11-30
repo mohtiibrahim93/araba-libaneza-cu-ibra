@@ -9,13 +9,26 @@ import { loadEdgeHandler } from "./helpers/edge-handler";
  * The real handler, with Stripe and the database stubbed.
  */
 type Write = { table: string; patch: Record<string, unknown>; filters: string[] };
+type Recorded = { registrationId: string; refs: string[]; covers: string };
 
-function run(event: Record<string, unknown>, stripeApi: Record<string, unknown>) {
+function run(
+  event: Record<string, unknown>,
+  stripeApi: Record<string, unknown>,
+  opts: {
+    /** The registration rows the update returns (else none). */
+    updated?: Array<{ id: string; form_type: string }>;
+  } = {},
+) {
   const writes: Write[] = [];
+  const deletes: string[] = [];
+  const recorded: Recorded[] = [];
   const db = {
     from: (table: string) => {
       const filters: string[] = [];
       let patch: Record<string, unknown> | null = null;
+      let deleting = false;
+      const returned = () =>
+        table === "registrations" && patch ? (opts.updated ?? null) : null;
       const q: Record<string, unknown> = {
         upsert: () => ({
           select: async () => ({ data: [{ id: event["id"] }], error: null }),
@@ -25,11 +38,15 @@ function run(event: Record<string, unknown>, stripeApi: Record<string, unknown>)
         eq: (k: string, v: unknown) => (filters.push(`${k}=${v}`), q),
         neq: () => q,
         not: () => q,
-        delete: () => q,
-        maybeSingle: async () => ({ data: null, error: null }),
+        delete: () => ((deleting = true), q),
+        maybeSingle: async () => {
+          if (patch) writes.push({ table, patch, filters });
+          return { data: returned()?.[0] ?? null, error: null };
+        },
         then: (resolve: (v: unknown) => void) => {
           if (patch) writes.push({ table, patch, filters });
-          resolve({ data: null, error: null });
+          if (deleting) deletes.push(`${table}:${filters.join(",")}`);
+          resolve({ data: returned(), error: null });
         },
       };
       return q;
@@ -60,6 +77,20 @@ function run(event: Record<string, unknown>, stripeApi: Record<string, unknown>)
       },
       "../_shared/private-series.ts": { privateLessonStarts: () => [] },
       "../_shared/group-holds.ts": { flagOverCapacity: async () => false },
+      "../_shared/group-online-months.ts": {
+        recordOnlineGroupMonths: async (
+          _db: unknown,
+          registrationId: string,
+          payments: Array<{ ref: string }>,
+          covers: string,
+        ) => {
+          recorded.push({
+            registrationId,
+            refs: payments.map((p) => p.ref),
+            covers,
+          });
+        },
+      },
     },
     { STRIPE_SECRET_KEY: "sk_test", STRIPE_WEBHOOK_SECRET: "whsec" },
   );
@@ -69,7 +100,7 @@ function run(event: Record<string, unknown>, stripeApi: Record<string, unknown>)
       headers: { "stripe-signature": "sig" },
       body: "{}",
     }),
-  ).then((res) => ({ status: res.status, writes }));
+  ).then((res) => ({ status: res.status, writes, deletes, recorded }));
 }
 
 const signupInvoice = (over: Record<string, unknown> = {}) => ({
@@ -150,13 +181,210 @@ describe("invoice.paid, billing that follows the course", () => {
     expect(paidPatch(out.writes)).toMatchObject({ months_paid: 2 });
   });
 
-  it("a paid invoice whose subscription Stripe has not moved on yet is recorded as active, as before", async () => {
-    // customer.subscription.updated then writes Stripe's own word.
+  it("writes Stripe's own status, even an ended one; 'active' only when Stripe cannot be read", async () => {
     const inv = signupInvoice();
-    const out = await run(
+    const ended = await run(
       { id: "evt5", type: "invoice.paid", data: { object: inv } },
-      stripe("incomplete", [inv]),
+      stripe("canceled", [inv]),
     );
-    expect(paidPatch(out.writes)).toMatchObject({ subscription_status: "active" });
+    expect(paidPatch(ended.writes)).toMatchObject({
+      subscription_status: "canceled",
+    });
+    const unread = await run(
+      { id: "evt6", type: "invoice.paid", data: { object: inv } },
+      {
+        subscriptions: {
+          retrieve: async () => {
+            throw new Error("Stripe is down");
+          },
+        },
+        invoices: { list: async () => ({ data: [inv] }) },
+      },
+    );
+    expect(paidPatch(unread.writes)).toMatchObject({
+      subscription_status: "active",
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Review, 30 Nov 2026
+// ---------------------------------------------------------------------------
+const monthInvoice = (id: string, created: number) => ({
+  id,
+  amount_paid: 50000,
+  billing_reason: "subscription_cycle",
+  created,
+  status_transitions: { paid_at: created },
+  parent: {
+    subscription_details: {
+      subscription: "sub_1",
+      metadata: { billing: "course_start", first_month: "3", signup_months: "1" },
+    },
+  },
+});
+// A late joiner (month 3), then month 4: Stripe lists the newest first.
+const lateSignup = signupInvoice({
+  id: "in_signup",
+  created: 1795815000,
+  parent: {
+    subscription_details: {
+      subscription: "sub_1",
+      metadata: { billing: "course_start", first_month: "3", signup_months: "1" },
+    },
+  },
+});
+const month4 = monthInvoice("in_month4", 1798493400);
+
+describe("every paid invoice is recorded, oldest first", () => {
+  it("invoice.paid records the sign-up invoice it missed, before its own month", async () => {
+    const out = await run(
+      { id: "evt7", type: "invoice.paid", data: { object: month4 } },
+      stripe("active", [month4, lateSignup]),
+      { updated: [{ id: "r1", form_type: "group" }] },
+    );
+    expect(out.status).toBe(200);
+    expect(out.recorded).toEqual([
+      {
+        registrationId: "r1",
+        refs: ["in_signup", "in_month4"],
+        covers: "one_month_each",
+      },
+    ]);
+  });
+
+  it("its own invoice is recorded even when Stripe's list does not have it yet", async () => {
+    const out = await run(
+      { id: "evt8", type: "invoice.paid", data: { object: month4 } },
+      stripe("active", [lateSignup]),
+      { updated: [{ id: "r1", form_type: "group" }] },
+    );
+    expect(out.recorded[0]?.refs).toEqual(["in_signup", "in_month4"]);
+  });
+
+  it("the hosted Checkout fallback records them oldest first too", async () => {
+    const out = await run(
+      {
+        id: "evt9",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            id: "cs_1",
+            mode: "subscription",
+            payment_status: "paid",
+            subscription: "sub_1",
+            metadata: { registration_id: "r1", months_total: "4" },
+          },
+        },
+      },
+      {
+        subscriptions: {
+          retrieve: async () => ({
+            id: "sub_1",
+            status: "trialing",
+            cancel_at: 1800000000,
+            metadata: {},
+          }),
+        },
+        invoices: { list: async () => ({ data: [month4, lateSignup] }) },
+      },
+      { updated: [{ id: "r1", form_type: "group" }] },
+    );
+    expect(out.status).toBe(200);
+    expect(out.recorded[0]?.refs).toEqual(["in_signup", "in_month4"]);
+  });
+});
+
+describe("hosted Checkout: the subscription's end date", () => {
+  const completed = (id: string) => ({
+    id,
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: "cs_1",
+        mode: "subscription",
+        payment_status: "paid",
+        subscription: "sub_1",
+        metadata: { registration_id: "r1", months_total: "4" },
+      },
+    },
+  });
+  const sub = (over: Record<string, unknown> = {}) => ({
+    id: "sub_1",
+    status: "trialing",
+    cancel_at: null,
+    start_date: 1795815000,
+    metadata: { cancel_at: "1802070000" },
+    ...over,
+  });
+
+  it("is set from the planned cancel_at, and Stripe's own status is written", async () => {
+    const updates: unknown[][] = [];
+    const out = await run(completed("evt10"), {
+      subscriptions: {
+        retrieve: async () => sub(),
+        update: async (...a: unknown[]) => (updates.push(a), {}),
+      },
+      invoices: { list: async () => ({ data: [] }) },
+    });
+    expect(out.status).toBe(200);
+    expect(updates).toEqual([
+      ["sub_1", { cancel_at: 1802070000, proration_behavior: "none" }],
+    ]);
+    expect(paidPatch(out.writes)).toMatchObject({
+      payment_status: "paid",
+      stripe_subscription_id: "sub_1",
+      subscription_status: "trialing",
+    });
+    expect(out.deletes).toEqual([]);
+  });
+
+  it("a failure to read the subscription or to set its end fails the event, so Stripe sends it again", async () => {
+    for (const subscriptions of [
+      {
+        retrieve: async () => {
+          throw new Error("Stripe is down");
+        },
+      },
+      {
+        retrieve: async () => sub(),
+        update: async () => {
+          throw new Error("Stripe is down");
+        },
+      },
+    ]) {
+      const out = await run(completed("evt11"), {
+        subscriptions,
+        invoices: { list: async () => ({ data: [] }) },
+      });
+      expect(out.status).toBe(500);
+      // The claim is released: the retry is processed, not skipped.
+      expect(out.deletes).toEqual(["stripe_events:id=evt11"]);
+      // Nothing half-recorded: the retry does it all.
+      expect(out.writes.filter((w) => w.table === "registrations")).toEqual(
+        [],
+      );
+    }
+  });
+
+  it("an end already set is left alone on a retry; an ended subscription gets none", async () => {
+    for (const s of [
+      sub({ cancel_at: 1802070000 }),
+      sub({ status: "canceled" }),
+    ]) {
+      const updates: unknown[][] = [];
+      const out = await run(completed("evt12"), {
+        subscriptions: {
+          retrieve: async () => s,
+          update: async (...a: unknown[]) => (updates.push(a), {}),
+        },
+        invoices: { list: async () => ({ data: [] }) },
+      });
+      expect(out.status).toBe(200);
+      expect(updates).toEqual([]);
+      expect(paidPatch(out.writes)).toMatchObject({
+        subscription_status: s.status,
+      });
+    }
   });
 });
