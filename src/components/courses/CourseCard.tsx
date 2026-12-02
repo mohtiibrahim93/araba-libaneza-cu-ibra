@@ -8,6 +8,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { formatLei } from "@/lib/pricing";
 import {
   type Course,
   courseStatusBadge,
@@ -123,7 +124,7 @@ const CourseCard = ({ course }: { course: Course }) => {
 
       <div className="mt-auto flex items-center justify-between gap-3 border-t border-border pt-3">
         <span className="text-sm font-semibold text-foreground">
-          {price != null ? `${price} LEI` : ""}
+          {price != null ? `${formatLei(price, lang)} lei` : ""}
         </span>
         {href ? (
           <Link

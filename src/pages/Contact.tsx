@@ -15,6 +15,7 @@
  * it does not replace WhatsApp.
  */
 import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { Link } from "@tanstack/react-router";
 import {
   Mail,
@@ -134,6 +135,36 @@ const COPY = {
   },
 } as const;
 
+type ContactField = "name" | "email" | "phone" | "message";
+/** The fields in the order they appear, so the first wrong one gets the focus. */
+const CONTACT_FIELDS: ContactField[] = ["name", "email", "phone", "message"];
+const FIELD_IDS: Record<ContactField, string> = {
+  name: "ct-name",
+  email: "ct-email",
+  phone: "ct-phone",
+  message: "ct-message",
+};
+
+/**
+ * What is wrong with each field, in the page's language. The form checks
+ * itself (noValidate): the browser's own "Please fill out this field" bubble
+ * came in the browser's language, not the page's (QA, 28 Nov 2026).
+ */
+export function contactFieldErrors(
+  v: { name: string; email: string; phone: string; message: string },
+  lang: "ro" | "en",
+): Partial<Record<ContactField, string>> {
+  const c = COPY[lang];
+  const errors: Partial<Record<ContactField, string>> = {};
+  if (v.name.trim().length < 2) errors.name = c.errName;
+  // isValidEmail lets an empty address through (it is optional elsewhere);
+  // here it is required.
+  if (!v.email.trim() || !isValidEmail(v.email)) errors.email = c.errEmail;
+  if (v.phone.trim() && !isValidPhone(v.phone)) errors.phone = c.errPhone;
+  if (v.message.trim().length < 5) errors.message = c.errMessage;
+  return errors;
+}
+
 const Contact = ({ lang }: { lang: "ro" | "en" }) => {
   const c = COPY[lang];
   const [name, setName] = useState("");
@@ -142,32 +173,48 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
   const [message, setMessage] = useState("");
   const [gdpr, setGdpr] = useState(false);
   const [gdprError, setGdprError] = useState<string | undefined>(undefined);
+  const [fieldErrors, setFieldErrors] = useState<
+    Partial<Record<ContactField, string>>
+  >({});
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
+  /** Under the field: its message, and the field marked and described by it. */
+  const fieldError = (field: ContactField) =>
+    fieldErrors[field] ? (
+      <p id={`${FIELD_IDS[field]}-error`} className="text-xs text-destructive">
+        {fieldErrors[field]}
+      </p>
+    ) : null;
+  const fieldProps = (field: ContactField) => ({
+    "aria-invalid": fieldErrors[field] ? true : undefined,
+    "aria-describedby": fieldErrors[field]
+      ? `${FIELD_IDS[field]}-error`
+      : undefined,
+    className: cn(
+      fieldErrors[field] && "border-destructive focus-visible:ring-destructive",
+    ),
+  });
+  /** Typing in a field clears its message. */
+  const clearError = (field: ContactField) =>
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (name.trim().length < 2) {
-      toast.error(c.errName);
+    const errors = contactFieldErrors({ name, email, phone, message }, lang);
+    setFieldErrors(errors);
+    setGdprError(gdpr ? undefined : c.errGdpr);
+    const first = CONTACT_FIELDS.find((f) => errors[f]);
+    if (first) {
+      document.getElementById(FIELD_IDS[first])?.focus();
       return;
     }
-    if (!isValidEmail(email)) {
-      toast.error(c.errEmail);
-      return;
-    }
-    if (phone.trim() && !isValidPhone(phone)) {
-      toast.error(c.errPhone);
-      return;
-    }
-    if (message.trim().length < 5) {
-      toast.error(c.errMessage);
-      return;
-    }
-    if (!gdpr) {
-      setGdprError(c.errGdpr);
-      return;
-    }
-    setGdprError(undefined);
+    if (!gdpr) return;
     setSubmitting(true);
     try {
       // reCAPTCHA v3, the same soft check the registration form uses: block
@@ -270,6 +317,7 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
             ) : (
               <form
                 onSubmit={submit}
+                noValidate
                 className="rounded-3xl border border-[#E7E1D6] bg-card p-5 sm:p-8 space-y-4 dark:border-border"
               >
                 <div>
@@ -284,11 +332,16 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
                     <Input
                       id="ct-name"
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => {
+                        setName(e.target.value);
+                        clearError("name");
+                      }}
                       required
                       maxLength={100}
                       autoComplete="name"
+                      {...fieldProps("name")}
                     />
+                    {fieldError("name")}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="ct-email">{c.email} *</Label>
@@ -296,21 +349,34 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
                       id="ct-email"
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        clearError("email");
+                      }}
                       required
                       maxLength={255}
                       autoComplete="email"
+                      {...fieldProps("email")}
                     />
+                    {fieldError("email")}
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label htmlFor="ct-phone">{c.phone}</Label>
                     <PhoneInput
                       id="ct-phone"
                       value={phone}
-                      onChange={setPhone}
+                      onChange={(v) => {
+                        setPhone(v);
+                        clearError("phone");
+                      }}
                       maxLength={30}
                       autoComplete="tel"
+                      aria-invalid={fieldErrors.phone ? true : undefined}
+                      aria-describedby={
+                        fieldErrors.phone ? "ct-phone-error" : undefined
+                      }
                     />
+                    {fieldError("phone")}
                   </div>
                 </div>
                 <div className="space-y-1.5">
@@ -318,12 +384,17 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
                   <Textarea
                     id="ct-message"
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      clearError("message");
+                    }}
                     required
                     rows={6}
                     maxLength={2000}
                     placeholder={c.messagePlaceholder}
+                    {...fieldProps("message")}
                   />
+                  {fieldError("message")}
                 </div>
                 <GdprCheckbox
                   checked={gdpr}

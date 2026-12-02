@@ -205,6 +205,17 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => t.classList.remove("show"), 3000);
   }
+  /* A signed-in student's progress also follows the account
+    (src/lib/studentSync.ts), and the site page says so next to the frame. The
+    page sets YALLA_ACCOUNT on this frame; the line below, about starting
+    afresh on another device, is then not true and is left out (QA, 28 Nov
+    2026: both messages showed at once). */
+  const accountNoteHidden = () => window.YALLA_ACCOUNT === true && !saveFailed;
+  window.addEventListener("yalla-account", () => {
+    document.querySelectorAll(".save-note").forEach((note) => {
+      note.hidden = accountNoteHidden();
+    });
+  });
   function shell(content) {
     const xpLevel = Math.floor(state.xp / 200) + 1;
     $("#app").innerHTML = `<aside class="sidebar">
@@ -229,7 +240,7 @@
    </nav>
    <div class="sidebar-bottom"><div class="level-mini">${icon("spark")}<div><strong>${T("Rang", "Rank")} ${xpLevel}</strong><span>${state.xp} ${T("XP adunate", "XP collected")}</span></div></div>${progressBar(state.xp % 200, 200)}<p>${T("Încă", "Another")} ${200 - (state.xp % 200)} ${T("XP până la rangul", "XP to rank")} ${xpLevel + 1}.</p><button class="teacher-link" data-nav="teacher">${icon("pen")} ${T("Pentru profesor", "For the teacher")}</button><span class="school-name">Centrul de Arabă Libaneză<br>${T("cu Ibra", "with Ibra")}</span></div>
   </aside>
-  <div class="app-body"><header class="topbar"><div class="breadcrumb"><span>Centrul de Arabă Libaneză</span><span class="crumb-divider">/</span><strong>${session ? T("Misiune în desfășurare", "Mission in progress") : { journey: T("Traseul meu", "My route"), teacher: T("Atelierul profesorului", "Teacher's workshop"), exports: T("Export Anki", "Anki export"), speaking: T("Spune cu voce tare", "Say it out loud"), missions: T("Joacă și învață", "Play and learn"), adventure: T("O zi în Liban", "A day in Lebanon"), placement: T("Punctul de pornire", "Starting point"), practice: T("Antrenament", "Training"), collection: T("Cuvinte & expresii", "Words & phrases"), progress: T("Pașaportul meu", "My passport"), about: T("Pentru profesor", "For the teacher") }[view]}</strong></div><div class="top-stats"><span class="xp-pill">${icon("bolt")} ${state.xp} XP</span><span class="profile-avatar" title="${T("Progres pe acest dispozitiv", "Progress on this device")}">${xpLevel}</span></div></header><main id="main" tabindex="-1">${content}</main><footer>${T("Progres salvat", "Progress saved")} ${saveFailed ? T("doar pentru această sesiune", "for this session only") : T("în acest browser", "in this browser")}. ${saveFailed ? T("Stocarea locală nu este disponibilă.", "Local storage is not available.") : T("Pe alt dispozitiv începi cu un pașaport nou.", "On another device you start with a new passport.")} <button class="footer-link" data-nav="teacher">${T("Pentru profesor", "For the teacher")}</button></footer></div>`;
+  <div class="app-body"><header class="topbar"><div class="breadcrumb"><span>Centrul de Arabă Libaneză</span><span class="crumb-divider">/</span><strong>${session ? T("Misiune în desfășurare", "Mission in progress") : { journey: T("Traseul meu", "My route"), teacher: T("Atelierul profesorului", "Teacher's workshop"), exports: T("Export Anki", "Anki export"), speaking: T("Spune cu voce tare", "Say it out loud"), missions: T("Joacă și învață", "Play and learn"), adventure: T("O zi în Liban", "A day in Lebanon"), placement: T("Punctul de pornire", "Starting point"), practice: T("Antrenament", "Training"), collection: T("Cuvinte & expresii", "Words & phrases"), progress: T("Pașaportul meu", "My passport"), about: T("Pentru profesor", "For the teacher") }[view]}</strong></div><div class="top-stats"><span class="xp-pill">${icon("bolt")} ${state.xp} XP</span><span class="profile-avatar" title="${T("Progres pe acest dispozitiv", "Progress on this device")}">${xpLevel}</span></div></header><main id="main" tabindex="-1">${content}</main><footer><span class="save-note"${accountNoteHidden() ? " hidden" : ""}>${T("Progres salvat", "Progress saved")} ${saveFailed ? T("doar pentru această sesiune", "for this session only") : T("în acest browser", "in this browser")}. ${saveFailed ? T("Stocarea locală nu este disponibilă.", "Local storage is not available.") : T("Pe alt dispozitiv începi cu un pașaport nou.", "On another device you start with a new passport.")}</span> <button class="footer-link" data-nav="teacher">${T("Pentru profesor", "For the teacher")}</button></footer></div>`;
   }
   function missionCard(u, index) {
     const count = unitItems(u.id).length,

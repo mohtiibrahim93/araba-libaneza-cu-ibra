@@ -57,8 +57,8 @@ const CursCopii = () => {
       intro={t.courseCopiiIntro}
       priceLine={
         en
-          ? `Coming soon · in person in Bucharest · group ${formatLei(grpFizic)} lei/month`
-          : `În curând · fizic, în București · grupă ${formatLei(grpFizic)} lei/lună`
+          ? `Coming soon · in person in Bucharest · group ${formatLei(grpFizic, lang)} lei/month`
+          : `În curând · fizic, în București · grupă ${formatLei(grpFizic, lang)} lei/lună`
       }
       features={[
         t.courseCopiiFeat1,
@@ -87,17 +87,17 @@ const CursCopii = () => {
               Icon: Users,
               title: t.copiiFormatGroupTitle,
               desc: t.copiiFormatGroupDesc,
-              price: `${formatLei(grpFizic)} lei / ${en ? "month" : "lună"}`,
+              price: `${formatLei(grpFizic, lang)} lei / ${en ? "month" : "lună"}`,
               note: en
-                ? `When a group opens, a refundable ${formatLei(deposit)} lei deposit (25%) keeps the place.`
-                : `Când se deschide o grupă, un avans rambursabil de ${formatLei(deposit)} lei (25%) păstrează locul.`,
+                ? `When a group opens, a refundable ${formatLei(deposit, lang)} lei deposit (25%) keeps the place.`
+                : `Când se deschide o grupă, un avans rambursabil de ${formatLei(deposit, lang)} lei (25%) păstrează locul.`,
             },
             {
               id: "private" as const,
               Icon: User,
               title: t.copiiFormatPrivateTitle,
               desc: t.copiiFormatPrivateDesc,
-              price: `${formatLei(privFizic)} lei / ${en ? "lesson" : "lecție"}`,
+              price: `${formatLei(privFizic, lang)} lei / ${en ? "lesson" : "lecție"}`,
               note: en
                 ? "60-minute lessons, in person."
                 : "Lecții de 60 de minute, fizic.",

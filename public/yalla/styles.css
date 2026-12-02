@@ -95,3 +95,13 @@
 /* Level test, "test only" (?focus=1, set in i18n.js): no menu, no XP, no teacher link. */
 html.focus .sidebar,html.focus .top-stats,html.focus .footer-link,html.focus .skip-link{display:none}
 html.focus .app-body{margin-left:0;min-height:0}
+/* The file picker in the game's language (i18n.js, fileField): the browser's
+   own "Choose File / No file chosen" is hidden but stays the real control, so
+   a click anywhere on the label, the keyboard and screen readers still reach
+   it. Its focus ring moves to the button that shows instead. */
+.file-action{position:relative;display:flex;flex-direction:column;gap:.5rem;cursor:pointer}
+.file-action-row{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.file-action .file-pick{min-height:40px;padding:8px 14px}
+.file-action .file-name{font-weight:400;font-size:.85rem;color:var(--muted);overflow-wrap:anywhere}
+.file-action input[type=file],.academy-toolbar .file-action input[type=file]{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.file-action:focus-within .file-pick{outline:2px solid var(--teal);outline-offset:2px}

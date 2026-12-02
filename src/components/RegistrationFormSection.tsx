@@ -94,6 +94,8 @@ type InvalidField =
   | "early_start"
   | "phone"
   | "email"
+  | "child_name"
+  | "child_age"
   | null;
 
 const RegistrationFormSection = ({
@@ -382,9 +384,13 @@ const RegistrationFormSection = ({
     if (field === "format") setFormatError(true);
     if (field === "center") setCenterError(true);
     toast.error(message);
-    // The early-start box is not one of the tracked fields: analytics events
-    // and their values stay as they are (owner's rule).
-    if (field !== "early_start")
+    // The early-start box and the child's two fields are not tracked fields:
+    // analytics events and their values stay as they are (owner's rule).
+    if (
+      field !== "early_start" &&
+      field !== "child_name" &&
+      field !== "child_age"
+    )
       trackRegistrationValidationFailed(
         field,
         (courseType || "unknown") as CourseType | "unknown",
@@ -441,6 +447,28 @@ const RegistrationFormSection = ({
     }
     if (format === "fizic" && !center) {
       fail("center", t.mainLeadErrorLocation, "center");
+      return;
+    }
+    // The child's name and age were checked only by the browser ("required"),
+    // in the browser's language; the form is noValidate now, so here.
+    if (courseType === "kids" && !childName.trim()) {
+      fail(
+        "child_name",
+        lang === "en"
+          ? "Fill in the child's name."
+          : "Completează numele copilului.",
+        "childName",
+      );
+      return;
+    }
+    if (courseType === "kids" && !childAge.trim()) {
+      fail(
+        "child_age",
+        lang === "en"
+          ? "Fill in the child's age."
+          : "Completează vârsta copilului.",
+        "childAge",
+      );
       return;
     }
     if (!gdpr) {
@@ -788,8 +816,14 @@ const RegistrationFormSection = ({
           </button>
         )}
 
+        {/* noValidate: every check is the form's own, said in the page's
+            language under the field. With the browser's validation on, an
+            empty field got the browser's "Please fill out this field" bubble,
+            in the browser's language, before any of them ran (QA, 28 Nov
+            2026). */}
         <form
           onSubmit={handleSubmit}
+          noValidate
           className={
             embedded
               ? "space-y-5"
@@ -1025,6 +1059,7 @@ const RegistrationFormSection = ({
                     onChildNameChange={setChildName}
                     onChildAgeChange={setChildAge}
                     onPayDepositChange={setPayDeposit}
+                    showErrors={submitAttempted}
                   />
                   {lessonType === "private" && (
                     <PrivateFields

@@ -21,12 +21,55 @@
     /* no URL access: stay Romanian */
   }
 
+  function t(ro, en) {
+    return lang === "en" && en ? en : ro;
+  }
+
+  /* A file picker in the game's language. The browser draws its own
+     "Choose File / No file chosen" in the browser's language, whatever the
+     game's (QA, 28 Nov 2026), and it cannot be translated. The real input is
+     kept, for the click, the keyboard and screen readers, but hidden from
+     sight (styles.css, .file-action); a button and the file's name, both
+     ours, show instead. `attrs` is the input's own id and accept. */
+  function fileField(label, attrs) {
+    return (
+      '<label class="file-action"><span class="file-action-title">' +
+      label +
+      '</span><span class="file-action-row"><span class="btn secondary file-pick" aria-hidden="true">' +
+      t("Alege fișierul", "Choose a file") +
+      '</span><span class="file-name" aria-hidden="true">' +
+      t("Niciun fișier ales", "No file chosen") +
+      '</span></span><input type="file" ' +
+      attrs +
+      "></label>"
+    );
+  }
+  try {
+    document.addEventListener(
+      "change",
+      function (ev) {
+        var input = ev.target;
+        if (!input || input.type !== "file" || !input.closest) return;
+        var name = input.closest(".file-action")
+          ? input.closest(".file-action").querySelector(".file-name")
+          : null;
+        if (!name) return;
+        var file = input.files && input.files[0];
+        name.textContent = file
+          ? file.name
+          : t("Niciun fișier ales", "No file chosen");
+      },
+      true,
+    );
+  } catch (e) {
+    /* not in a document */
+  }
+
   root.YallaI18n = {
     lang: lang,
     /** t('Pașaportul meu', 'My passport') */
-    t: function (ro, en) {
-      return lang === "en" && en ? en : ro;
-    },
+    t: t,
+    fileField: fileField,
   };
 
   try {

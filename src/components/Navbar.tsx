@@ -523,11 +523,15 @@ const Navbar = () => {
         </div>
       </div>
 
-      {/* Mobile menu */}
+      {/* Mobile menu. dvh, not vh: on a phone 100vh is the screen without
+          the browser's toolbar, so the menu's last links sat under it. The
+          bottom padding is the room the homepage's "Înscrie-te rapid" bar
+          takes (styles.css, body[data-mobile-cta]): without it "Contact"
+          scrolled no higher than under that bar (QA, 28 Nov 2026). */}
       {open && (
         <div
           id="mobile-navigation"
-          className="xl:hidden max-h-[calc(100vh-8rem)] overflow-y-auto border-b border-border bg-background/95 backdrop-blur-md animate-in slide-in-from-top-2 duration-200"
+          className="xl:hidden max-h-[calc(100dvh-8rem)] overflow-y-auto overscroll-contain border-b border-border bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md animate-in slide-in-from-top-2 duration-200"
         >
           <div className="flex flex-col px-6 py-2 gap-1">
             <div className="flex flex-wrap gap-2 py-3">

@@ -415,10 +415,27 @@
    page ends above it so nothing is covered. */
 @media (max-width: 767px) {
   body[data-mobile-cta] .ask-assistant-fab {
-    bottom: 6rem;
+    bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
   }
   body[data-mobile-cta] main {
     padding-bottom: 5rem;
+  }
+  /* The open phone menu scrolls its last link ("Contact") above the bar,
+     not under it (QA, 28 Nov 2026). */
+  body[data-mobile-cta] #mobile-navigation {
+    padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* From md up the WhatsApp and phone buttons (WhatsAppButton) hold the
+   bottom-right corner on the pages that have them, with the scroll-to-top
+   arrow (ScrollToTop) above them. The assistant moved to the right too
+   (owner, 30 Nov 2026), so its button goes on top of that column rather than
+   over either of them. */
+@media (min-width: 768px) {
+  body[data-whatsapp-fab] .ask-assistant-fab {
+    bottom: 8.5rem;
+    right: 1.25rem;
   }
 }
 

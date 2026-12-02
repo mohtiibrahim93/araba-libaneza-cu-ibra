@@ -2,6 +2,11 @@
 (function (root) {
   "use strict";
   const T = (ro, en) => (root.YallaI18n ? root.YallaI18n.t(ro, en) : ro);
+  // The picker in the game's language, not the browser's (i18n.js).
+  const fileField = (label, attrs) =>
+    root.YallaI18n?.fileField
+      ? root.YallaI18n.fileField(label, attrs)
+      : `<label class="file-action">${label}<input type="file" ${attrs}></label>`;
   let api;
   const key = "yalla-liban-progress-v1",
     ids = new Set([...root.YALLA.cards, ...root.YALLA.drills].map((c) => c.id));
@@ -92,7 +97,7 @@
     };
   }
   function controls() {
-    return `<details class="teacher-panel"><summary>${T("Mută progresul pe alt dispozitiv sau website", "Move your progress to another device or website")}</summary><p>${T("Descarcă progresul aici, apoi încarcă fișierul în noul joc. Se păstrează răspunsul cel mai recent pentru fiecare element. Corecturile profesorului și temele se transferă separat din atelier.", "Download your progress here, then upload the file in the new game. The most recent answer for each item is kept. Teacher corrections and assignments transfer separately, from the workshop.")}</p><button class="btn secondary" data-progress-export>${T("Descarcă progresul", "Download your progress")}</button> <label class="file-action">${T("Încarcă progresul", "Upload your progress")}<input id="progress-import" type="file" accept=".json,application/json"></label></details>`;
+    return `<details class="teacher-panel"><summary>${T("Mută progresul pe alt dispozitiv sau website", "Move your progress to another device or website")}</summary><p>${T("Descarcă progresul aici, apoi încarcă fișierul în noul joc. Se păstrează răspunsul cel mai recent pentru fiecare element. Corecturile profesorului și temele se transferă separat din atelier.", "Download your progress here, then upload the file in the new game. The most recent answer for each item is kept. Teacher corrections and assignments transfer separately, from the workshop.")}</p><button class="btn secondary" data-progress-export>${T("Descarcă progresul", "Download your progress")}</button> ${fileField(T("Încarcă progresul", "Upload your progress"), 'id="progress-import" accept=".json,application/json"')}</details>`;
   }
   document.addEventListener("click", (ev) => {
     if (!ev.target.closest?.("[data-progress-export]")) return;

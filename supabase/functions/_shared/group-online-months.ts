@@ -11,8 +11,9 @@
  * Billing that follows the course (owner, 29 Nov 2026; group-billing-
  * timing.ts): the sign-up invoice may pay two months (`months`), and someone
  * who joined a group already under way pays from the month they joined
- * (`startsAtMonth`). The months before it are not owed (the lessons missed
- * are made up for free), so on that first payment they are recorded as
+ * (`startsAtMonth`). The months before it are not charged by the
+ * subscription (missed lessons fall under the catch-up fee in the Terms,
+ * settled separately), so on that first payment they are recorded as
  * granted, with no money, and the payment covers the month joined; the
  * following monthly invoices then cover the months after it, in order.
  */
@@ -33,9 +34,9 @@ export interface OnlinePayment {
   startsAtMonth?: number;
 }
 
-/** Note on the months before the one joined: not owed, made up for free. */
+/** Note on the months before the one joined: not charged by the subscription. */
 export const JOINED_LATER_NOTE =
-  "Intrat în grupă mai târziu: lunile dinainte nu se plătesc, lecțiile pierdute se recuperează gratuit.";
+  "Intrat în grupă mai târziu: lunile dinainte nu se plătesc prin abonament; recuperarea lecțiilor pierdute, conform Termenilor (secțiunea 3).";
 
 // deno-lint-ignore no-explicit-any
 export async function recordOnlineGroupMonths(

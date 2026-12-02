@@ -68,8 +68,8 @@ const BookingLanding = () => {
       Icon: Users,
       title: en ? "Group course (A1–C2)" : "Curs de grup (A1–C2)",
       meta: en
-        ? `from ${formatLei(ONLINE_PRICES.groupMonthly.A1)} lei/month`
-        : `de la ${formatLei(ONLINE_PRICES.groupMonthly.A1)} lei/lună`,
+        ? `from ${formatLei(ONLINE_PRICES.groupMonthly.A1, lang)} lei/month`
+        : `de la ${formatLei(ONLINE_PRICES.groupMonthly.A1, lang)} lei/lună`,
       text: en
         ? "Up to 6 students online or 8 in person, two 90-minute sessions a week."
         : "Maximum 6 cursanți online, 8 fizic, două ședințe de 90 de minute pe săptămână.",
@@ -79,8 +79,8 @@ const BookingLanding = () => {
       Icon: UserRound,
       title: en ? "Private lessons 1:1" : "Lecții private 1:1",
       meta: en
-        ? `${formatLei(ONLINE_PRICES.privateLesson)} lei / 60 min`
-        : `${formatLei(ONLINE_PRICES.privateLesson)} lei / 60 min`,
+        ? `${formatLei(ONLINE_PRICES.privateLesson, lang)} lei / 60 min`
+        : `${formatLei(ONLINE_PRICES.privateLesson, lang)} lei / 60 min`,
       text: en
         ? "At your pace and on your goal. −15% on a package of 20 lessons."
         : "În ritmul tău, pe obiectivul tău. −15% la pachetul de 20 de lecții.",
@@ -393,8 +393,8 @@ const BookingLanding = () => {
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {en
-                    ? `${formatLei(ONLINE_PRICES.privateLesson)} lei online, ${formatLei(physicalPrice(ONLINE_PRICES.privateLesson))} lei in person, per 60-minute lesson.`
-                    : `${formatLei(ONLINE_PRICES.privateLesson)} lei online, ${formatLei(physicalPrice(ONLINE_PRICES.privateLesson))} lei fizic, lecția de 60 de minute.`}
+                    ? `${formatLei(ONLINE_PRICES.privateLesson, lang)} lei online, ${formatLei(physicalPrice(ONLINE_PRICES.privateLesson), lang)} lei in person, per 60-minute lesson.`
+                    : `${formatLei(ONLINE_PRICES.privateLesson, lang)} lei online, ${formatLei(physicalPrice(ONLINE_PRICES.privateLesson), lang)} lei fizic, lecția de 60 de minute.`}
                 </p>
               </div>
             )}
@@ -496,16 +496,25 @@ const BookingLanding = () => {
                   t.bookingLandingPricesP
                     .replace(
                       "{groupOnline}",
-                      formatLei(ONLINE_PRICES.groupMonthly.A1),
+                      formatLei(ONLINE_PRICES.groupMonthly.A1, lang),
                     )
                     .replace(
                       "{groupFizic}",
-                      formatLei(physicalPrice(ONLINE_PRICES.groupMonthly.A1)),
+                      formatLei(
+                        physicalPrice(ONLINE_PRICES.groupMonthly.A1),
+                        lang,
+                      ),
                     )
-                    .replace("{priv}", formatLei(ONLINE_PRICES.privateLesson))
+                    .replace(
+                      "{priv}",
+                      formatLei(ONLINE_PRICES.privateLesson, lang),
+                    )
                     .replace(
                       "{privFizic}",
-                      formatLei(physicalPrice(ONLINE_PRICES.privateLesson)),
+                      formatLei(
+                        physicalPrice(ONLINE_PRICES.privateLesson),
+                        lang,
+                      ),
                     ),
                 ],
                 [t.bookingLandingWhereH2, t.bookingLandingWhereP],

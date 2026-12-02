@@ -81,11 +81,11 @@ const PrivateFields = ({
               <span className="text-muted-foreground line-through font-normal mr-1.5">
                 {formatLei(Math.round(subtotal), lang)}
               </span>
-              {formatLei(Math.round(total), lang)} LEI
+              {formatLei(Math.round(total), lang)} lei
             </p>
           ) : (
             <p className="text-sm font-semibold text-foreground">
-              {formatLei(Math.round(total), lang)} LEI
+              {formatLei(Math.round(total), lang)} lei
             </p>
           )}
           {discount > 0 ? (

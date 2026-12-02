@@ -170,14 +170,14 @@ const GroupFields = ({
             {
               plan: "monthly",
               title: t.groupPlanMonthly,
-              big: `${formatLei(monthly, lang)} LEI / ${lang === "en" ? "month" : "lună"}`,
+              big: `${formatLei(monthly, lang)} lei / ${lang === "en" ? "month" : "lună"}`,
               sub: `× ${months} ${lang === "en" ? "months" : "luni"}`,
             },
             {
               plan: "full",
               title: t.groupPlanFull,
-              big: `${formatLei(fullDiscounted, lang)} LEI`,
-              sub: `${formatLei(fullBase, lang)} LEI`,
+              big: `${formatLei(fullDiscounted, lang)} lei`,
+              sub: `${formatLei(fullBase, lang)} lei`,
               badge: discountLabel(GROUP_FULL_COURSE_DISCOUNT),
             },
           ];

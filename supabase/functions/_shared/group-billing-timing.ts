@@ -7,7 +7,8 @@
  * starting on 9 January 2027 with 4 months: at sign-up, then 9 February,
  * 9 March and 9 April. Someone who joins a group that has already started
  * pays the month they join in full (no proration) and then follows the
- * group; the lessons they missed are made up for free.
+ * group. Lessons missed before joining fall under the catch-up fee in the
+ * Terms (§3; owner, 2 Dec 2026), settled outside this subscription.
  *
  * Stripe is given:
  *   - the month(s) paid at sign-up as a one-time invoice item, on the first

@@ -34,7 +34,7 @@ const COPY = {
     eyebrow: "Gratuit · aproximativ 15 minute",
     h1: "Ce nivel ai la araba libaneză?",
     intro:
-      "24 de întrebări în trei secțiuni, fără cronometru. Citești situații scurte și scrii răspunsul în arabizi. La final primești o recomandare de nivel și cursul care ți se potrivește.",
+      "24 de întrebări în trei secțiuni, fără cronometru. Citești situații scurte; la cele mai multe alegi răspunsul dintre variante, iar la câteva scrii o expresie scurtă în arabizi. La final primești o recomandare de nivel și cursul care ți se potrivește.",
     knowsH2: "Știi deja ce nivel ai?",
     knowsP:
       "Atunci nu ai nevoie de test. Alege cursul potrivit în 30 de secunde.",
@@ -69,7 +69,7 @@ const COPY = {
     eyebrow: "Free · about 15 minutes",
     h1: "What is your level in Lebanese Arabic?",
     intro:
-      "24 questions in three sections, with no timer. You read short situations and write your answer in Arabizi. At the end you get a level recommendation and the course that matches it.",
+      "24 questions in three sections, with no timer. You read short situations; most questions are multiple choice, and a few ask you to write a short phrase in Arabizi. At the end you get a level recommendation and the course that matches it.",
     knowsH2: "Already know your level?",
     knowsP:
       "Then you do not need the test. Pick the right course in 30 seconds.",
@@ -156,7 +156,13 @@ const TestDeNivel = () => {
             opens straight on it rather than on the practice game. */}
         <div className="mx-auto w-full max-w-content px-gutter pb-section-sm">
           {started ? (
-            <YallaGame lang={lang} mode="placement" focus version={version} />
+            <YallaGame
+              lang={lang}
+              mode="placement"
+              focus
+              version={version}
+              accountSync={!!user}
+            />
           ) : (
             <div className="mx-auto max-w-md text-center">
               <button

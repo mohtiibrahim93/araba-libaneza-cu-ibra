@@ -205,14 +205,14 @@ const CursGrup = () => {
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <span className="font-semibold text-foreground">
-                        {formatLei(online)}
+                        {formatLei(online, lang)} lei
                       </span>{" "}
                       <span className="text-muted-foreground">
                         {t.priceOnlineShort}
                       </span>
                       {" · "}
                       <span className="font-semibold text-foreground">
-                        {formatLei(fizic)}
+                        {formatLei(fizic, lang)} lei
                       </span>{" "}
                       <span className="text-muted-foreground">
                         {t.priceFizicShort}
@@ -220,14 +220,14 @@ const CursGrup = () => {
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <span className="font-semibold text-foreground">
-                        {formatLei(fullOnline)}
+                        {formatLei(fullOnline, lang)} lei
                       </span>{" "}
                       <span className="text-muted-foreground">
                         {t.priceOnlineShort}
                       </span>
                       {" · "}
                       <span className="font-semibold text-foreground">
-                        {formatLei(fullFizic)}
+                        {formatLei(fullFizic, lang)} lei
                       </span>{" "}
                       <span className="text-muted-foreground">
                         {t.priceFizicShort}
@@ -314,11 +314,11 @@ const CursGrup = () => {
                 )}
                 <div className="text-xs text-muted-foreground mb-3">
                   <span className="font-semibold text-foreground">
-                    {formatLei(online)}
+                    {formatLei(online, lang)}
                   </span>{" "}
                   {t.priceOnlineShort} ·{" "}
                   <span className="font-semibold text-foreground">
-                    {formatLei(fizic)}
+                    {formatLei(fizic, lang)}
                   </span>{" "}
                   {t.priceFizicShort} {t.priceLeiPerMonth}
                 </div>

@@ -232,11 +232,11 @@ const ProgramsSection = () => {
                           </span>
                           <div className="flex flex-wrap gap-x-10 gap-y-3">
                             <Stat
-                              value={formatLei(a1Online)}
+                              value={formatLei(a1Online, lang)}
                               label={`${t.priceLeiPerMonth} · ${t.priceOnlineShort.toLowerCase()}`}
                             />
                             <Stat
-                              value={formatLei(a1Fizic)}
+                              value={formatLei(a1Fizic, lang)}
                               label={`${t.priceLeiPerMonth} · ${t.priceFizicShort.toLowerCase()}`}
                             />
                           </div>
@@ -329,11 +329,11 @@ const ProgramsSection = () => {
                               <span>·</span>
                               <span>
                                 <strong className="text-foreground">
-                                  {formatLei(activeOnline)}
+                                  {formatLei(activeOnline, lang)}
                                 </strong>{" "}
                                 {t.priceOnlineShort} ·{" "}
                                 <strong className="text-foreground">
-                                  {formatLei(activeFizic)}
+                                  {formatLei(activeFizic, lang)}
                                 </strong>{" "}
                                 {t.priceFizicShort} {t.priceLeiPerMonth}
                               </span>
@@ -431,7 +431,7 @@ const ProgramsSection = () => {
                         {/* Price and the two volume discounts, as big numbers */}
                         <div className="mb-5 mt-2 grid grid-cols-3 gap-4 sm:flex sm:flex-wrap sm:gap-x-10 sm:gap-y-3">
                           <Stat
-                            value={formatLei(ONLINE_PRICES.privateLesson)}
+                            value={formatLei(ONLINE_PRICES.privateLesson, lang)}
                             label={t.privatePricePerLesson}
                           />
                           {[...PRIVATE_DISCOUNT_TIERS].reverse().map((tier) => (
@@ -654,6 +654,7 @@ const ProgramsSection = () => {
                             <span className="text-4xl font-bold leading-none tracking-tight text-foreground">
                               {formatLei(
                                 physicalPrice(ONLINE_PRICES.kidsPrivateLesson),
+                                lang,
                               )}
                             </span>
                             <span className="text-sm text-muted-foreground">
@@ -668,14 +669,18 @@ const ProgramsSection = () => {
                             </span>
                             <span>
                               <span className="line-through text-muted-foreground">
-                                {formatLei(physicalPrice(privatePackageFull()))}{" "}
-                                LEI
+                                {formatLei(
+                                  physicalPrice(privatePackageFull()),
+                                  lang,
+                                )}{" "}
+                                lei
                               </span>
                               <span className="ml-2 font-bold text-primary">
                                 {formatLei(
                                   physicalPrice(privatePackageDiscounted()),
+                                  lang,
                                 )}{" "}
-                                LEI
+                                lei
                               </span>
                             </span>
                           </div>

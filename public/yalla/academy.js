@@ -6,6 +6,11 @@
     fragments, MIME types, data- attributes and the export filenames are left
     as they are — only text a person reads goes through T. */
   const T = (ro, en) => (window.YallaI18n ? window.YallaI18n.t(ro, en) : ro);
+  // The picker in the game's language, not the browser's (i18n.js).
+  const fileField = (label, attrs) =>
+    window.YallaI18n?.fileField
+      ? window.YallaI18n.fileField(label, attrs)
+      : `<label class="file-action">${label}<input type="file" ${attrs}></label>`;
   const gl = (g) => (g === "Vocabular" ? T("Vocabular", "Vocabulary") : g);
   const D = root.YALLA,
     E = root.YallaEngine,
@@ -170,7 +175,7 @@
    .map((g) => `<option ${track === g ? "selected" : ""}>${h(gl(g))}</option>`)
    .join(
      "",
-   )}</select></label>${assigned ? btn(T("Încheie tema și revino la traseu", "Finish the assignment and go back to your route"), "data-clear-assignment") : ""}<label class="file-action">${T("Încarcă o temă", "Load an assignment")}<input type="file" id="assignment-import" accept=".json,application/json"></label></div>
+   )}</select></label>${assigned ? btn(T("Încheie tema și revino la traseu", "Finish the assignment and go back to your route"), "data-clear-assignment") : ""}${fileField(T("Încarcă o temă", "Load an assignment"), 'id="assignment-import" accept=".json,application/json"')}</div>
  ${api.state.placementResult ? `<p class="pilot-note">${T("Ultima orientare:", "Latest placement:")} ${h(api.state.placementResult.title)}. ${btn(T("Vezi orientarea", "See the placement"), 'data-nav="placement"')}</p>` : ""}
  <div class="learning-list">${us
    .map((u, i) => {
@@ -192,7 +197,7 @@
       o = originals.get(selected);
     api.shell(`<div class="page-heading"><div><div class="eyebrow">ATELIERUL PROFESORULUI</div><h1>${T("Corecturi și teme", "Corrections and assignments")}</h1><p>${T("Corecturile se aplică vocabularului din joc și exportului Anki.", "Corrections apply to the game vocabulary and to the Anki export.")}</p></div>${btn(T("Surse și observații", "Sources and notes"), 'data-nav="about"')}</div>
  <p class="pilot-note">${T("Atelier local de lucru: schimbările sunt salvate în acest browser. Pentru alte dispozitive, exportă și importă corecturile. Exercițiile de gramatică și banca de orientare se revizuiesc separat în cod.", "A local workshop: changes are saved in this browser. For other devices, export and import the corrections. The grammar drills and the placement bank are revised separately, in code.")}</p>
- <div class="academy-toolbar">${btn(`${T("Exportă", "Export")} ${Object.keys(edits).length} ${T("corecturi", "corrections")}`, "data-export-edits")}<label class="file-action">${T("Importă corecturi", "Import corrections")}<input type="file" id="edits-import" accept=".json,application/json"></label>${btn(T("Creează o temă", "Create an assignment"), "data-assignment-form")}${btn(T("Export Anki", "Anki export"), 'data-nav="exports"')}</div>
+ <div class="academy-toolbar">${btn(`${T("Exportă", "Export")} ${Object.keys(edits).length} ${T("corecturi", "corrections")}`, "data-export-edits")}${fileField(T("Importă corecturi", "Import corrections"), 'id="edits-import" accept=".json,application/json"')}${btn(T("Creează o temă", "Create an assignment"), "data-assignment-form")}${btn(T("Export Anki", "Anki export"), 'data-nav="exports"')}</div>
  <div class="teacher-workbench"><section><form id="teacher-search" class="academy-toolbar"><label>${T("Caută expresie sau sens", "Search for a phrase or a meaning")}<input name="query" value="${h(query)}" maxlength="150"></label><label>${T("Lecție", "Lesson")}<select name="unit"><option value="all">${T("Toate lecțiile", "All lessons")}</option>${D.units.map((u) => `<option value="${u.id}" ${filter === u.id ? "selected" : ""}>${h(gl(u.group) + " · " + u.title)}</option>`).join("")}</select></label>${btn(T("Caută", "Search"), 'type="submit"', "primary")}</form><p>${found.length} ${T("carduri · pagina", "cards · page")} ${page + 1}/${Math.max(1, Math.ceil(found.length / 25))}</p><div class="edit-list">${
    found
      .slice(page * 25, page * 25 + 25)

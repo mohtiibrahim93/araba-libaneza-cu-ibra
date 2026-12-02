@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarPlus, Loader2, RefreshCw } from "lucide-react";
 import { invokeAdmin } from "@/lib/adminAuth";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  hasLessonNumberIssues,
+  lessonNumberIssues,
+  type LessonNumberIssues,
+} from "@/lib/cohortProgress";
 import { cn } from "@/lib/utils";
 import {
   AlertDialog,
@@ -138,6 +144,31 @@ const CohortSessionsAdmin = () => {
     void sync();
   }, [sync]);
 
+  // Lesson titles out of date order, repeated or with a gap (QA, 28 Nov
+  // 2026: "Lecția 5" on the Saturday after "Lecția 6", no "Lecția 7"). The
+  // site counts lessons by date, so its counter stays right; this tells the
+  // owner which titles to fix in Google Calendar. Read after every sync.
+  const [issues, setIssues] = useState<Record<string, LessonNumberIssues>>({});
+  useEffect(() => {
+    const ids = (rows ?? []).map((r) => r.cohort_id);
+    if (!ids.length) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error: readError } = await supabase
+        .from("cohort_sessions")
+        .select("cohort_id, lesson_number, starts_at")
+        .in("cohort_id", ids);
+      if (cancelled || readError || !data) return;
+      const next: Record<string, LessonNumberIssues> = {};
+      for (const id of ids)
+        next[id] = lessonNumberIssues(data.filter((x) => x.cohort_id === id));
+      setIssues(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [rows]);
+
   const ask = (r: Result, lessons: Planned[]) => {
     setExtra("");
     setConfirm({ r, lessons });
@@ -243,6 +274,44 @@ const CohortSessionsAdmin = () => {
                 )}
                 Sincronizează doar grupa asta
               </button>
+              {(() => {
+                const found = issues[r.cohort_id];
+                if (!found || !hasLessonNumberIssues(found)) return null;
+                return (
+                  <div
+                    role="status"
+                    className="rounded-xl bg-admin-warn-bg px-3 py-2 text-sm text-admin-warn-fg"
+                  >
+                    <p className="font-semibold">
+                      Numerele lecțiilor din calendar nu se potrivesc cu datele.
+                    </p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">
+                      {found.outOfOrder.map((o) => (
+                        <li key={`${o.number}-${o.startsAt}`}>
+                          Lecția {o.number} ({fmtWhen(o.startsAt)}) vine după
+                          Lecția {o.after}.
+                        </li>
+                      ))}
+                      {found.duplicates.length > 0 && (
+                        <li>
+                          Același număr la mai multe lecții: L
+                          {found.duplicates.join(", L")}.
+                        </li>
+                      )}
+                      {found.missing.length > 0 && (
+                        <li>
+                          Nicio lecție cu numărul: L{found.missing.join(", L")}.
+                        </li>
+                      )}
+                    </ul>
+                    <p className="mt-1">
+                      Pe site lecțiile se numără în ordinea datelor, așa că
+                      „Lecția N din {total || "…"}” rămâne corect. Corectează
+                      titlurile în Google Calendar, apoi sincronizează din nou.
+                    </p>
+                  </div>
+                );
+              })()}
               {r.name_not_found && (
                 <p className="rounded-xl bg-admin-warn-bg px-3 py-2 text-sm text-admin-warn-fg">
                   Grupa a început, dar nicio lecție din calendar nu are numele „

@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 import { WHATSAPP_CONTACT_URL } from "@/lib/social";
 import { groupMonthlyPrice } from "@/lib/pricing";
+import { lessonNumbersByDate, lessonsHeld } from "@/lib/cohortProgress";
 import {
   canStillJoin,
   catchUpFee,
@@ -221,9 +222,12 @@ const RunningGroups = ({
       <div className="mt-6 grid gap-5 md:grid-cols-2">
         {shown.map((g) => {
           const mine = sessions.filter((s) => s.cohort_id === g.id);
-          const done = mine
-            .filter((s) => Date.parse(s.ends_at) <= now)
-            .reduce((m, s) => Math.max(m, s.lesson_number), 0);
+          // Lessons held, counted, and each lesson numbered by date — not
+          // the highest title number held, which stopped at "6 din 32" with
+          // L8 next when a moved lesson kept its old number (QA, 28 Nov
+          // 2026; src/lib/cohortProgress.ts).
+          const done = lessonsHeld(mine, now);
+          const numbers = lessonNumbersByDate(mine);
           const link = Array.isArray(g.cohort_calendar)
             ? g.cohort_calendar[0]
             : g.cohort_calendar;
@@ -287,7 +291,7 @@ const RunningGroups = ({
                           {day(s.starts_at)} · {hour(s.starts_at)}
                         </span>
                         <span className="text-muted-foreground">
-                          L{s.lesson_number}
+                          L{numbers.get(s.id) ?? s.lesson_number}
                         </span>
                       </li>
                     ))}
@@ -305,7 +309,12 @@ const RunningGroups = ({
                 {open === g.id ? c.hide : c.all}
               </button>
               {open === g.id && (
-                <LessonCalendar sessions={mine} lang={lang} now={now} />
+                <LessonCalendar
+                  sessions={mine}
+                  numbers={numbers}
+                  lang={lang}
+                  now={now}
+                />
               )}
 
               <div className="border-t border-[#E7E1D6] pt-4 text-sm dark:border-border">
@@ -360,13 +369,17 @@ const dayKey = (iso: string | number) =>
  */
 const LessonCalendar = ({
   sessions,
+  numbers,
   lang,
   now,
 }: {
   sessions: Session[];
+  /** Each lesson's number in date order (lessonNumbersByDate). */
+  numbers: Map<string, number>;
   lang: "ro" | "en";
   now: number;
 }) => {
+  const label = (s: Session) => `L${numbers.get(s.id) ?? s.lesson_number}`;
   const todayKey = dayKey(now);
   const [y0, m0] = todayKey.split("-").map(Number) as [number, number];
   const [offset, setOffset] = useState(0);
@@ -460,10 +473,7 @@ const LessonCalendar = ({
                     : "bg-brand-green font-semibold text-white"
                   : "text-foreground"
               } ${isToday ? "ring-2 ring-foreground ring-offset-1" : ""}`}
-              title={
-                lessons.map((s) => `L${s.lesson_number}`).join(", ") ||
-                undefined
-              }
+              title={lessons.map(label).join(", ") || undefined}
             >
               <span className="flex items-center gap-0.5">
                 {held && <Check className="h-3 w-3" aria-hidden />}
@@ -471,7 +481,7 @@ const LessonCalendar = ({
               </span>
               {lessons.length > 0 && (
                 <span className="text-[10px] font-medium opacity-90">
-                  {lessons.map((s) => `L${s.lesson_number}`).join(" ")}
+                  {lessons.map(label).join(" ")}
                 </span>
               )}
             </span>

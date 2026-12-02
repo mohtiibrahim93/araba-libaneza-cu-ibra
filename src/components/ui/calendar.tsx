@@ -33,18 +33,23 @@ function Calendar({
       showOutsideDays={showOutsideDays}
       className={cn("p-3", className)}
       classNames={{
-        months: "flex flex-col sm:flex-row gap-4",
+        // relative: the arrows below are placed absolutely, and v9 renders
+        // them in a <nav> beside the months rather than inside the caption.
+        // Without a positioned box here they took the nearest positioned
+        // ancestor's edges — on /trial, the far edges of the page (QA, 28 Nov
+        // 2026) — instead of sitting either side of the month's name.
+        months: "relative flex flex-col sm:flex-row gap-4",
         month: "space-y-4",
         month_caption: "flex justify-center pt-1 relative items-center",
         caption_label: "text-sm font-medium",
-        nav: "space-x-1 flex items-center",
+        nav: "absolute inset-x-0 top-0 flex items-center",
         button_previous: cn(
           buttonVariants({ variant: "outline" }),
-          "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100 absolute left-1 z-10",
+          "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100 absolute top-0 left-1 z-10",
         ),
         button_next: cn(
           buttonVariants({ variant: "outline" }),
-          "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100 absolute right-1 z-10",
+          "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100 absolute top-0 right-1 z-10",
         ),
         month_grid: "w-full border-collapse",
         // The header row and its cells have to match the day grid column for

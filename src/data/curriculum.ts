@@ -52,7 +52,7 @@ const RO: CurriculumLevel[] = [
     trackLabel: "Vorbit",
     schedule: [
       "Fizic: o grupă e în desfășurare (Strada Icoanei 80)",
-      "Online: grupe noi, în română și în engleză",
+      "Online: grupe în română și în engleză",
       "Fiecare grupă are propriile zile și ore, afișate la grupa respectivă",
       "Unde a ajuns fiecare grupă în desfășurare vezi live pe site, pe pagina nivelului, la „Grupe în desfășurare”",
       "Examen final inclus",
@@ -497,7 +497,7 @@ const EN: CurriculumLevel[] = [
     trackLabel: "Spoken",
     schedule: [
       "In person: a group is in progress (Strada Icoanei 80)",
-      "Online: new groups, taught in Romanian and in English",
+      "Online: groups taught in Romanian and in English",
       "Each group has its own days and times, shown with that group",
       "Where each running group has got to is shown live on the site, on the level page, under \"Groups in progress\"",
       "Final exam included",

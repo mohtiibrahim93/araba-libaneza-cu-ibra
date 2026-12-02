@@ -1,6 +1,13 @@
-import { isNotFound, notFound } from "@tanstack/react-router";
+import {
+  isNotFound,
+  isRedirect,
+  notFound,
+  redirect,
+} from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { fallbackCourseBySlug } from "@/data/fallbackGroups";
+import { groupPagePath } from "@/lib/groupPage";
+import { renamedGroupSlug } from "@/lib/renamedGroupSlugs";
 
 /** What a group page's head needs (null: no row read, generic head). */
 export interface GroupHeadData {
@@ -24,9 +31,14 @@ export interface GroupHeadData {
  * It also returns the group's details, so the page is shared on social media
  * with its own title and description (owner, 3 Nov 2026: one link per
  * upcoming group for Facebook/Instagram/WhatsApp).
+ *
+ * A slug the owner has since changed (src/lib/renamedGroupSlugs.ts) and that
+ * no group has any more answers a permanent redirect to the group's page at
+ * its new address, in the same language.
  */
 export async function loadGroupForPage(
   slug: string,
+  lang: "ro" | "en" = "ro",
 ): Promise<GroupHeadData | null> {
   if (/^[a-cA-C][12]-(online|fizic)$/.test(slug)) return null;
   // A built-in fallback course is never a 404, but its head still comes from
@@ -53,13 +65,17 @@ export async function loadGroupForPage(
       .limit(1);
     if (error) return null;
     if (!data || data.length === 0) {
+      const renamed = renamedGroupSlug(slug);
+      if (renamed)
+        throw redirect({ href: groupPagePath(renamed, lang), statusCode: 301 });
       if (hasFallback) return null;
       throw notFound();
     }
     return data[0] ?? null;
   } catch (e) {
-    // Re-throw only our own not-found; a network failure renders the page.
-    if (isNotFound(e)) throw e;
+    // Re-throw only our own not-found and redirect; a network failure renders
+    // the page.
+    if (isNotFound(e) || isRedirect(e)) throw e;
     return null;
   }
 }

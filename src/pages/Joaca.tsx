@@ -189,7 +189,12 @@ const Joaca = () => {
           <div className="mb-4">
             <StudentAccountBox user={user} syncing={syncing} />
           </div>
-          <YallaGame lang={lang} mode={mode} version={version} />
+          <YallaGame
+            lang={lang}
+            mode={mode}
+            version={version}
+            accountSync={!!user}
+          />
         </div>
 
         {/* Prose below the frame. A page whose only content sits inside an

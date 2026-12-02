@@ -18,9 +18,15 @@ const EN_FOR_RO: Record<string, string> = {
   "/meditatii-araba": "/en/arabic-tutor",
   "/cursuri-limba-araba": "/en/learn-lebanese-arabic",
   "/cursuri-araba-bucuresti": "/en/arabic-classes-near-me",
-  "/curs-araba-copii": "/en/learn-lebanese-arabic",
-  "/araba-pentru-partener": "/en/learn-lebanese-arabic",
-  "/araba-in-familie": "/en/learn-lebanese-arabic",
+  // Romanian-only pages, each to the English page about the same thing (QA,
+  // 28 Nov 2026: they all went to the general /en/learn-lebanese-arabic or to
+  // the resources article). The children's course to the children's course;
+  // raising a bilingual child to the parents' guide to Arabic for children;
+  // Arabic for a Lebanese partner and their family to the family vocabulary
+  // (in-laws included).
+  "/curs-araba-copii": "/en/courses/children",
+  "/araba-pentru-partener": "/en/blog/lebanese-family-vocabulary",
+  "/araba-in-familie": "/en/blog/araba-pentru-copii-ghidul-parintilor",
   "/cel-mai-bun-curs-de-araba": "/en/best-arabic-course",
   "/cursuri-araba-adolescenti": "/en/arabic-for-teenagers",
   // Dialect cluster
@@ -45,14 +51,19 @@ const EN_FOR_RO: Record<string, string> = {
     "/en/arabic-dialects-guide/south-levantine-arabic",
   "/ce-araba-sa-inveti": "/en/lebanese-arabic-vs-msa-vs-egyptian",
   // Resources / method
-  // These three point at the resources article, which now has an English URL
-  // of its own. They used to send an English reader to /blog/<slug> — the
+  // The free materials and "learn for free" pages point at the resources
+  // article (apps, podcasts, books and series), the English page about the
+  // same thing. They used to send an English reader to /blog/<slug> — the
   // Romanian address — which the localised links then treated as the correct
-  // English destination, so a reader clicking "Arabizi guide" on an English
-  // page landed back in Romanian.
+  // English destination, so a reader landed back in Romanian.
   "/resurse": "/en/blog/lebanese-arabic-learning-resources",
   "/invata-araba-gratis": "/en/blog/lebanese-arabic-learning-resources",
-  "/arabizi": "/en/blog/lebanese-arabic-learning-resources",
+  // The Arabizi guide to the English article on Arabizi, not the resources
+  // one (QA, 28 Nov 2026).
+  "/arabizi": "/en/blog/ce-este-arabizi",
+  // "No Arabic alphabet needed": the English learning path answers the same
+  // question ("Do I need to learn the Arabic alphabet first? No…") and lays
+  // out the same first month.
   "/fara-alfabet-arab": "/en/how-to-learn-lebanese-arabic",
   // Conversion and legal pages: bilingual components, one URL per language.
   "/trial": "/en/trial",

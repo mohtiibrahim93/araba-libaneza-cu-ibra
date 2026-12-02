@@ -347,8 +347,10 @@ describe("the box in the sign-up form", () => {
   });
 
   it("keeps the analytics events as they are", () => {
+    // The child's two fields (checked by the form itself since 30 Nov 2026,
+    // when it stopped using the browser's validation) are not tracked either.
     expect(form).toMatch(
-      /if \(field !== "early_start"\)\s+trackRegistrationValidationFailed\(/,
+      /if \(\s*field !== "early_start" &&\s*field !== "child_name" &&\s*field !== "child_age"\s*\)\s+trackRegistrationValidationFailed\(/,
     );
   });
 });

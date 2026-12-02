@@ -30,6 +30,11 @@ type YallaGameProps = {
   /** Bumped when a signed-in student's saved progress replaced the device's;
    *  remounts the frame so the game loads it (src/components/StudentAccount.tsx). */
   version?: number;
+  /** A student is signed in, so the progress is kept in step with the account
+   *  (useStudentSync). The game then drops its own "saved in this browser; on
+   *  another device you start with a new passport" line, which is no longer
+   *  true and contradicted the account box next to it (QA, 28 Nov 2026). */
+  accountSync?: boolean;
 };
 
 const COPY = {
@@ -64,6 +69,7 @@ const YallaGame = ({
   lang = "ro",
   focus = false,
   version = 0,
+  accountSync = false,
 }: YallaGameProps) => {
   // The frame follows the language the visitor is reading the site in:
   // public/yalla/i18n.js reads ?lang= and switches the game's interface, and
@@ -214,6 +220,27 @@ const YallaGame = ({
     return () => window.clearInterval(id);
   }, [mounted, signedIn]);
 
+  // Tell the game whether the progress is also saved to an account, so its
+  // footer says only what is true (public/yalla/app.js, YALLA_ACCOUNT). Set
+  // again on every load of the frame: a reload starts a new document.
+  const applyAccountFlag = useCallback(() => {
+    const win = frameRef.current?.contentWindow as
+      | (Window & { YALLA_ACCOUNT?: boolean; Event: typeof Event })
+      | null
+      | undefined;
+    if (!win) return;
+    try {
+      win.YALLA_ACCOUNT = accountSync;
+      // The frame's own Event: an event made here belongs to this page.
+      win.dispatchEvent(new win.Event("yalla-account"));
+    } catch {
+      /* the frame is not ready yet; its load event sets it */
+    }
+  }, [accountSync]);
+  useEffect(() => {
+    if (mounted) applyAccountFlag();
+  }, [mounted, applyAccountFlag]);
+
   useEffect(() => {
     if (!mounted || !Object.keys(published).length) return;
     // The game defines YallaAcademy while its own scripts run, which may be
@@ -275,6 +302,7 @@ const YallaGame = ({
         ref={frameRef}
         key={`${mode}-${lang}-${focus ? "focus" : "full"}-${version}`}
         src={mounted ? src : undefined}
+        onLoad={applyAccountFlag}
         title={TITLES[lang][mode]}
         allow="microphone 'self'"
         className="block h-[78dvh] min-h-[38rem] max-h-[56rem] w-full border-0 bg-card"

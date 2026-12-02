@@ -58,6 +58,17 @@ const WhatsAppButton = () => {
   const { lang } = useI18n();
   const en = lang === "en";
 
+  // Marks the page while these buttons are in the bottom-right corner, so the
+  // "Întreabă despre cursuri" button, which moved to the right too, sits above
+  // them instead of on top of them (styles.css).
+  useEffect(() => {
+    const body = document.body;
+    body.dataset["whatsappFab"] = "1";
+    return () => {
+      delete body.dataset["whatsappFab"];
+    };
+  }, []);
+
   // The pre-filled message follows the reader's language.
   const whatsappUrl = useMemo(() => {
     const message = en

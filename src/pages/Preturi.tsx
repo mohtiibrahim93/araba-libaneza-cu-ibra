@@ -96,14 +96,14 @@ const PreturiPage = () => {
               {
                 Icon: Users,
                 title: en ? "Group course" : "Curs de grup",
-                price: `${en ? "from" : "de la"} ${formatLei(ONLINE_PRICES.groupMonthly.A1)} lei`,
+                price: `${en ? "from" : "de la"} ${formatLei(ONLINE_PRICES.groupMonthly.A1, lang)} lei`,
                 sub: en ? "per month, online" : "pe lună, online",
                 href: "#grup",
               },
               {
                 Icon: UserRound,
                 title: en ? "Private lessons" : "Lecții private",
-                price: `${formatLei(priv)} lei`,
+                price: `${formatLei(priv, lang)} lei`,
                 sub: en
                   ? "per 60-minute lesson, online"
                   : "lecția de 60 de minute, online",
@@ -112,7 +112,7 @@ const PreturiPage = () => {
               {
                 Icon: Baby,
                 title: en ? "Kids (6–11)" : "Copii (6–11)",
-                price: `${formatLei(kidsFizic)} lei`,
+                price: `${formatLei(kidsFizic, lang)} lei`,
                 sub: en
                   ? "per month, in person · coming soon"
                   : "pe lună, fizic · în curând",
@@ -229,12 +229,14 @@ const PreturiPage = () => {
                               : "luni"}
                         </td>
                         <td className="px-5 py-4">
-                          <b>{formatLei(online)}</b> online ·{" "}
-                          <b>{formatLei(fizic)}</b> {en ? "in person" : "fizic"}
+                          <b>{formatLei(online, lang)} lei</b> online ·{" "}
+                          <b>{formatLei(fizic, lang)} lei</b>{" "}
+                          {en ? "in person" : "fizic"}
                         </td>
                         <td className="px-5 py-4">
-                          <b>{formatLei(full(online, months))}</b> online ·{" "}
-                          <b>{formatLei(full(fizic, months))}</b>{" "}
+                          <b>{formatLei(full(online, months), lang)} lei</b>{" "}
+                          online ·{" "}
+                          <b>{formatLei(full(fizic, months), lang)} lei</b>{" "}
                           {en ? "in person" : "fizic"}
                         </td>
                         <td className="px-5 py-4 text-right">
@@ -281,8 +283,9 @@ const PreturiPage = () => {
                         {en ? "months" : "luni"}
                       </p>
                       <p className="mt-3 text-[15px] text-foreground">
-                        <b>{formatLei(online)}</b> online ·{" "}
-                        <b>{formatLei(fizic)}</b> {en ? "in person" : "fizic"}{" "}
+                        <b>{formatLei(online, lang)} lei</b> online ·{" "}
+                        <b>{formatLei(fizic, lang)} lei</b>{" "}
+                        {en ? "in person" : "fizic"}{" "}
                         <span className="text-muted-foreground">
                           {en ? "/ month" : "/ lună"}
                         </span>
@@ -291,11 +294,11 @@ const PreturiPage = () => {
                         {en ? "Whole level upfront" : "Tot nivelul, în avans"} (
                         {discountLabel(GROUP_FULL_COURSE_DISCOUNT)}):{" "}
                         <b className="text-foreground">
-                          {formatLei(full(online, months))}
+                          {formatLei(full(online, months), lang)} lei
                         </b>{" "}
                         online ·{" "}
                         <b className="text-foreground">
-                          {formatLei(full(fizic, months))}
+                          {formatLei(full(fizic, months), lang)} lei
                         </b>{" "}
                         {en ? "in person" : "fizic"}
                       </p>
@@ -336,11 +339,11 @@ const PreturiPage = () => {
                   {en ? "One lesson" : "O lecție"}
                 </p>
                 <p className="mt-1 font-display text-3xl font-bold text-foreground">
-                  {formatLei(priv)} lei
+                  {formatLei(priv, lang)} lei
                 </p>
                 <p className="text-sm text-muted-foreground">online</p>
                 <p className="mt-3 font-display text-2xl font-bold text-foreground">
-                  {formatLei(physicalPrice(priv))} lei
+                  {formatLei(physicalPrice(priv), lang)} lei
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {en ? "in person" : "fizic"}
@@ -357,17 +360,22 @@ const PreturiPage = () => {
                   </span>
                 </p>
                 <p className="mt-1 font-display text-3xl font-bold text-foreground">
-                  {formatLei(privPack(priv))} lei
+                  {formatLei(privPack(priv), lang)} lei
                 </p>
                 <p className="text-sm text-muted-foreground">
-                  online · <s>{formatLei(priv * PRIVATE_PACKAGE_SIZE)}</s>
+                  online · <s>{formatLei(priv * PRIVATE_PACKAGE_SIZE, lang)}</s>
                 </p>
                 <p className="mt-3 font-display text-2xl font-bold text-foreground">
-                  {formatLei(privPack(physicalPrice(priv)))} lei
+                  {formatLei(privPack(physicalPrice(priv)), lang)} lei
                 </p>
                 <p className="text-sm text-muted-foreground">
                   {en ? "in person" : "fizic"} ·{" "}
-                  <s>{formatLei(physicalPrice(priv) * PRIVATE_PACKAGE_SIZE)}</s>
+                  <s>
+                    {formatLei(
+                      physicalPrice(priv) * PRIVATE_PACKAGE_SIZE,
+                      lang,
+                    )}
+                  </s>
                 </p>
               </div>
             </div>
@@ -392,7 +400,7 @@ const PreturiPage = () => {
               <p className="text-sm text-muted-foreground">
                 {en
                   ? `Your place is confirmed with your card, nothing is charged. If you don't come or cancel less than 24 hours before, ${formatLei(ONLINE_PRICES.privateLesson, "en")} lei is charged, the price of a private lesson.`
-                  : `Locul se confirmă cu cardul, fără nicio plată. Dacă nu vii sau anulezi cu mai puțin de 24 de ore înainte, se încasează ${formatLei(ONLINE_PRICES.privateLesson)} lei, cât o lecție privată.`}
+                  : `Locul se confirmă cu cardul, fără nicio plată. Dacă nu vii sau anulezi cu mai puțin de 24 de ore înainte, se încasează ${formatLei(ONLINE_PRICES.privateLesson, lang)} lei, cât o lecție privată.`}
               </p>
               <Link
                 to="/trial"
@@ -413,8 +421,8 @@ const PreturiPage = () => {
               </h2>
               <p className="text-foreground/80">
                 {en
-                  ? `Not open yet. In person in Bucharest, ${formatLei(kidsFizic)} lei a month: groups of up to 6 children, 60-minute lessons, up to 8 lessons a month. When a group opens, a refundable ${formatLei(kidsDeposit)} lei deposit (25%) keeps the place.`
-                  : `Încă nedeschis. Fizic, în București, ${formatLei(kidsFizic)} lei pe lună: grupe de maximum 6 copii, lecții de 60 de minute, maximum 8 lecții pe lună. Când se deschide o grupă, un avans rambursabil de ${formatLei(kidsDeposit)} lei (25%) păstrează locul.`}
+                  ? `Not open yet. In person in Bucharest, ${formatLei(kidsFizic, lang)} lei a month: groups of up to 6 children, 60-minute lessons, up to 8 lessons a month. When a group opens, a refundable ${formatLei(kidsDeposit, lang)} lei deposit (25%) keeps the place.`
+                  : `Încă nedeschis. Fizic, în București, ${formatLei(kidsFizic, lang)} lei pe lună: grupe de maximum 6 copii, lecții de 60 de minute, maximum 8 lecții pe lună. Când se deschide o grupă, un avans rambursabil de ${formatLei(kidsDeposit, lang)} lei (25%) păstrează locul.`}
               </p>
               <Link
                 to="/cursuri/copii"

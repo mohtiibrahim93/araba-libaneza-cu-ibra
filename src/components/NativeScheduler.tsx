@@ -298,6 +298,17 @@ const NativeScheduler = ({
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<AvailabilityResp | null>(null);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  // The month the calendar shows. It follows the chosen day: the first free
+  // day is picked for the visitor once the times load, after the calendar
+  // has already opened on this month, and a day of the next month can be
+  // picked in this month's grid. Either way the heading stayed "noiembrie"
+  // over a December day (QA, 28 Nov 2026). The arrows still move it freely.
+  const [shownMonth, setShownMonth] = useState<Date | undefined>(undefined);
+  useEffect(() => {
+    if (!selectedDate) return;
+    const [y = 1970, m = 1] = selectedDate.split("-").map(Number);
+    setShownMonth(new Date(y, m - 1, 1));
+  }, [selectedDate]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -405,7 +416,13 @@ const NativeScheduler = ({
       <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
         {lang === "ro" ? (
           <>
-            <strong>Înainte să alegi ora:</strong> proba costă 0 lei. Cardul
+            {/* "Before you pick a time" is wrong once a time is picked (QA,
+                28 Nov 2026): the same rules then come before the confirm
+                button, so they say that. */}
+            <strong>
+              {selectedSlot ? "Înainte să confirmi:" : "Înainte să alegi ora:"}
+            </strong>{" "}
+            proba costă 0 lei. Cardul
             doar îți ține locul, nu se încasează nimic. Poți anula sau
             reprograma gratuit cu cel puțin 24 de ore înainte. Dacă anulezi cu
             mai puțin de 24 de ore înainte, sau nu te prezinți, se încasează{" "}
@@ -415,7 +432,10 @@ const NativeScheduler = ({
           </>
         ) : (
           <>
-            <strong>Before you pick a time:</strong> the trial costs 0 lei.
+            <strong>
+              {selectedSlot ? "Before you confirm:" : "Before you pick a time:"}
+            </strong>{" "}
+            the trial costs 0 lei.
             Your card only holds the spot; nothing is charged. You can cancel
             or reschedule free of charge at least 24 hours before. If you
             cancel less than 24 hours before, or you do not show up,{" "}
@@ -1710,9 +1730,10 @@ const NativeScheduler = ({
             onSelect={(d) => {
               if (d) setSelectedDate(localDateKey(d));
             }}
-            {...((selectedDateObj ?? minDate) !== undefined
-              ? { defaultMonth: (selectedDateObj ?? minDate) as Date }
+            {...((shownMonth ?? selectedDateObj ?? minDate) !== undefined
+              ? { month: (shownMonth ?? selectedDateObj ?? minDate) as Date }
               : {})}
+            onMonthChange={setShownMonth}
             {...(minDate !== undefined ? { fromDate: minDate } : {})}
             {...(maxDate !== undefined ? { toDate: maxDate } : {})}
             disabled={(date) => !availableDateSet.has(localDateKey(date))}

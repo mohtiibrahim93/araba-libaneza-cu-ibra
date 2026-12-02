@@ -39,7 +39,7 @@ const CursPrivate = () => {
       badge={t.privateBadge}
       h1={t.coursePrivateH1}
       intro={t.coursePrivateIntro}
-      priceLine={`${t.priceOnlineShort} ${formatLei(online)} · ${t.priceFizicShort} ${formatLei(fizic)} ${t.priceLeiPer90Min}`}
+      priceLine={`${t.priceOnlineShort} ${formatLei(online, lang)} · ${t.priceFizicShort} ${formatLei(fizic, lang)} ${t.priceLeiPer90Min}`}
       features={[
         t.coursePrivateFeat1,
         t.coursePrivateFeat2,

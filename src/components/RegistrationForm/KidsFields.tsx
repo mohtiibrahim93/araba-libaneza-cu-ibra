@@ -17,7 +17,18 @@ interface Props {
   onChildNameChange: (v: string) => void;
   onChildAgeChange: (v: string) => void;
   onPayDepositChange: (v: boolean) => void;
+  /** Submit was tried: say under each empty field what is missing. */
+  showErrors?: boolean;
 }
+
+/** In the page's language: the form's own checks, not the browser's bubbles. */
+const CHILD_ERRORS = {
+  ro: {
+    name: "Completează numele copilului.",
+    age: "Completează vârsta copilului.",
+  },
+  en: { name: "Fill in the child's name.", age: "Fill in the child's age." },
+} as const;
 
 const KidsFields = ({
   childName,
@@ -29,8 +40,12 @@ const KidsFields = ({
   onChildNameChange,
   onChildAgeChange,
   onPayDepositChange,
+  showErrors = false,
 }: Props) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const errors = CHILD_ERRORS[lang === "en" ? "en" : "ro"];
+  const nameError = showErrors && !childName.trim();
+  const ageError = showErrors && !childAge.trim();
 
   return (
     <>
@@ -46,7 +61,19 @@ const KidsFields = ({
             placeholder={t.kidsChildNamePlaceholder}
             required
             maxLength={100}
+            aria-invalid={nameError || undefined}
+            aria-describedby={nameError ? "childName-error" : undefined}
+            className={
+              nameError
+                ? "border-destructive focus-visible:ring-destructive"
+                : ""
+            }
           />
+          {nameError && (
+            <p id="childName-error" className="text-xs text-destructive">
+              {errors.name}
+            </p>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="childAge">{t.kidsChildAge} *</Label>
@@ -57,7 +84,19 @@ const KidsFields = ({
             placeholder={t.kidsChildAgePlaceholder}
             required
             maxLength={20}
+            aria-invalid={ageError || undefined}
+            aria-describedby={ageError ? "childAge-error" : undefined}
+            className={
+              ageError
+                ? "border-destructive focus-visible:ring-destructive"
+                : ""
+            }
           />
+          {ageError && (
+            <p id="childAge-error" className="text-xs text-destructive">
+              {errors.age}
+            </p>
+          )}
         </div>
       </div>
 
