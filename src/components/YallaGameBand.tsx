@@ -45,7 +45,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
     <Wrapper compact={compact}>
       <div
         className={cn(
-          "w-full grid rounded-[28px] bg-[#204F3A] text-white items-center",
+          "w-full grid rounded-[28px] bg-brand-green text-white items-center",
           compact
             ? "h-full gap-6 px-6 py-8 sm:px-8"
             : "max-w-content mx-auto gap-10 px-6 py-10 sm:px-10 lg:grid-cols-12 lg:gap-6 lg:px-16 lg:py-14",
@@ -73,7 +73,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
           <div className="flex flex-wrap gap-3">
             <Link
               to="/joc"
-              className="inline-flex h-[52px] items-center rounded-xl bg-white px-6 font-bold text-[#204F3A] transition-opacity hover:opacity-90"
+              className="inline-flex h-[52px] items-center rounded-xl bg-white px-6 font-bold text-brand-green transition-opacity hover:opacity-90"
             >
               {en ? "Play now →" : "Joacă acum →"}
             </Link>
@@ -88,18 +88,18 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
 
         <div
           className={cn(
-            "flex flex-col gap-3.5 rounded-[22px] bg-white p-6 text-[#1A1A1A] sm:p-7",
+            "flex flex-col gap-3.5 rounded-[22px] bg-white p-6 text-foreground sm:p-7",
             !compact && "lg:col-span-5 lg:col-start-8",
           )}
         >
-          <div className="flex justify-between text-[13px] font-semibold text-[#5B5A57]">
+          <div className="flex justify-between text-[13px] font-semibold text-muted-foreground">
             <span>{en ? "Sample question" : "Întrebare de probă"}</span>
-            <span className="text-[#204F3A]">{en ? "Try it" : "Încearcă"}</span>
+            <span className="text-brand-green">{en ? "Try it" : "Încearcă"}</span>
           </div>
           <div className="h-1.5 rounded-full bg-[#EFEAE0]" aria-hidden="true">
             <div
               className={cn(
-                "h-1.5 rounded-full bg-[#204F3A] transition-all",
+                "h-1.5 rounded-full bg-brand-green transition-all",
                 answered ? "w-full" : "w-1/3",
               )}
             />
@@ -126,19 +126,19 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
                   onClick={() => setPicked(i)}
                   className={cn(
                     "flex h-[52px] items-center justify-between rounded-xl px-[18px] text-[17px] font-semibold transition-colors",
-                    showRight && "border-2 border-[#204F3A] bg-[#E6EFEA]",
-                    showWrong && "border-2 border-[#DC2828] bg-[#FBE9E7]",
+                    showRight && "border-2 border-brand-green bg-[#E6EFEA]",
+                    showWrong && "border-2 border-primary bg-[#FBE9E7]",
                     !showRight &&
                       !showWrong &&
                       "border border-hairline bg-white",
-                    !answered && "hover:border-[#204F3A]",
+                    !answered && "hover:border-brand-green",
                   )}
                 >
                   <span lang="apc-Latn">{a.arabizi}</span>
                   <span
                     dir="rtl"
                     lang="ar"
-                    className="font-arabic font-medium text-[#5B5A57]"
+                    className="font-arabic font-medium text-muted-foreground"
                   >
                     {a.arabic}
                   </span>
@@ -152,7 +152,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
                 <span
                   className={cn(
                     "font-semibold",
-                    right ? "text-[#204F3A]" : "text-[#DC2828]",
+                    right ? "text-brand-green" : "text-primary",
                   )}
                 >
                   {right
@@ -165,7 +165,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
                 </span>
                 <Link
                   to="/joc"
-                  className="font-semibold text-[#204F3A] underline underline-offset-4"
+                  className="font-semibold text-brand-green underline underline-offset-4"
                 >
                   {en ? "Keep playing →" : "Joacă mai departe →"}
                 </Link>

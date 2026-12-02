@@ -16,10 +16,10 @@ import { cn } from "@/lib/utils";
 type Tone = "beige" | "green" | "red" | "gold";
 
 const TONE: Record<Tone, string> = {
-  beige: "bg-[#EFEAE0] text-[#1A1A1A]",
-  green: "bg-[#204F3A] text-white",
-  red: "bg-[#DC2828] text-white",
-  gold: "bg-[#E9C77B] text-[#1A1A1A]",
+  beige: "bg-[#EFEAE0] text-foreground",
+  green: "bg-brand-green text-white",
+  red: "bg-primary text-white",
+  gold: "bg-[#E9C77B] text-foreground",
 };
 
 interface Bubble {
@@ -112,15 +112,15 @@ const COFFEE: Bubble[] = [
  * stand side by side at the same height from sm up.
  */
 const Phone = ({ bubbles, lang }: { bubbles: Bubble[]; lang: "ro" | "en" }) => (
-  <div className="flex min-h-[27rem] w-full max-w-[17rem] flex-col rounded-[2.2rem] bg-[#1A1A1A] p-[7px] shadow-[0_14px_32px_rgba(26,26,26,0.18)] sm:min-h-[32rem] sm:max-w-[15.5rem] sm:flex-1">
-    <div className="relative flex grow flex-col overflow-hidden rounded-[1.8rem] bg-[#FFFDF8] text-[#1A1A1A]">
+  <div className="flex min-h-[27rem] w-full max-w-[17rem] flex-col rounded-[2.2rem] bg-foreground p-[7px] shadow-[0_14px_32px_rgba(26,26,26,0.18)] sm:min-h-[32rem] sm:max-w-[15.5rem] sm:flex-1">
+    <div className="relative flex grow flex-col overflow-hidden rounded-[1.8rem] bg-[#FFFDF8] text-foreground">
       {/* Status bar around the camera island. */}
       <div
         aria-hidden="true"
         className="flex items-center justify-between px-5 pt-2 text-[9px] font-semibold"
       >
         <span>9:41</span>
-        <span className="h-[18px] w-16 rounded-full bg-[#1A1A1A]" />
+        <span className="h-[18px] w-16 rounded-full bg-foreground" />
         <span className="flex items-center gap-1">
           <span className="inline-flex items-end gap-[1.5px]">
             <span className="h-[3px] w-[2px] rounded-sm bg-current" />
@@ -138,7 +138,7 @@ const Phone = ({ bubbles, lang }: { bubbles: Bubble[]; lang: "ro" | "en" }) => (
           <span className="font-display text-[10px] font-bold">
             Centrul de Arabă Libaneză
           </span>
-          <span className="text-[9px] font-semibold text-[#204F3A]">
+          <span className="text-[9px] font-semibold text-brand-green">
             Ibra · online
           </span>
         </div>
@@ -167,7 +167,7 @@ const Phone = ({ bubbles, lang }: { bubbles: Bubble[]; lang: "ro" | "en" }) => (
               {b.text}
             </span>
             {b.gloss && (
-              <span className="px-1 text-[10px] italic leading-snug text-[#6E6A61]">
+              <span className="px-1 text-[10px] italic leading-snug text-muted-foreground">
                 {b.gloss[lang]}
               </span>
             )}
@@ -179,16 +179,16 @@ const Phone = ({ bubbles, lang }: { bubbles: Bubble[]; lang: "ro" | "en" }) => (
         aria-hidden="true"
         className="mx-2 mb-1.5 mt-2 flex items-center gap-1.5"
       >
-        <span className="flex-1 rounded-full border border-[#E5DFD3] bg-white px-2.5 py-1 text-[9px] text-[#767067]">
+        <span className="flex-1 rounded-full border border-[#E5DFD3] bg-white px-2.5 py-1 text-[9px] text-muted-foreground">
           {lang === "en" ? "Message" : "Mesaj"}
         </span>
-        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#204F3A] text-[9px] text-white">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-green text-[9px] text-white">
           ➤
         </span>
       </div>
       <span
         aria-hidden="true"
-        className="mx-auto mb-1.5 h-1 w-16 rounded-full bg-[#1A1A1A]/80"
+        className="mx-auto mb-1.5 h-1 w-16 rounded-full bg-foreground/80"
       />
     </div>
   </div>
