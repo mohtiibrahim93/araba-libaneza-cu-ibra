@@ -45,7 +45,7 @@ const WA_TEXT = {
 // Card look shared by every tab: white card (photo kept) on the cream band, green label,
 // serif title, prices as big numbers (the "Ibra, sharpened" design).
 const CARD =
-  "bg-card rounded-3xl border border-[#E7E1D6] dark:border-border overflow-hidden flex flex-col";
+  "bg-card rounded-3xl border border-hairline dark:border-border overflow-hidden flex flex-col";
 const BADGE =
   "inline-block self-start text-xs font-semibold text-brand-green bg-brand-green/10 px-3 py-1 rounded-full mb-3";
 const CARD_TITLE =
@@ -179,12 +179,12 @@ const ProgramsSection = () => {
                   {href ? (
                     <a
                       href={href}
-                      className="flex h-full items-start gap-3 rounded-2xl border border-[#E7E1D6] bg-card p-4 transition-colors hover:border-brand-green dark:border-border"
+                      className="flex h-full items-start gap-3 rounded-2xl border border-hairline bg-card p-4 transition-colors hover:border-brand-green dark:border-border"
                     >
                       {body}
                     </a>
                   ) : (
-                    <div className="flex h-full items-start gap-3 rounded-2xl border border-[#E7E1D6] bg-card p-4 dark:border-border">
+                    <div className="flex h-full items-start gap-3 rounded-2xl border border-hairline bg-card p-4 dark:border-border">
                       {body}
                     </div>
                   )}
@@ -796,7 +796,7 @@ const ProgramsSection = () => {
               : "Nu ești sigur ce curs ți se potrivește?"}
           </h3>
           <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
-            <div className="flex flex-col gap-4 rounded-[28px] border border-[#E7E1D6] bg-card px-6 py-8 sm:px-8 dark:border-border">
+            <div className="flex flex-col gap-4 rounded-[28px] border border-hairline bg-card px-6 py-8 sm:px-8 dark:border-border">
               <span className="text-sm font-bold uppercase tracking-[0.1em] text-primary">
                 {lang === "en" ? "Quiz · 30 seconds" : "Quiz · 30 de secunde"}
               </span>
@@ -811,7 +811,7 @@ const ProgramsSection = () => {
                   <a
                     key={title}
                     href={lang === "en" ? "/en/quiz" : "/quiz"}
-                    className="flex flex-col rounded-xl border border-[#E7E1D6] bg-background px-5 py-4 transition-colors hover:border-brand-green dark:border-border"
+                    className="flex flex-col rounded-xl border border-hairline bg-background px-5 py-4 transition-colors hover:border-brand-green dark:border-border"
                   >
                     <span className="font-semibold text-foreground">
                       {title}
@@ -833,7 +833,7 @@ const ProgramsSection = () => {
               someone than take a quiz or a test. */}
           <a
             href={lang === "en" ? "/en/level-check" : "/verificare-nivel"}
-            className="mt-6 flex flex-col gap-3 rounded-[28px] border border-[#E7E1D6] bg-card px-6 py-6 transition-colors hover:border-brand-green sm:flex-row sm:items-center sm:justify-between sm:px-8 dark:border-border"
+            className="mt-6 flex flex-col gap-3 rounded-[28px] border border-hairline bg-card px-6 py-6 transition-colors hover:border-brand-green sm:flex-row sm:items-center sm:justify-between sm:px-8 dark:border-border"
           >
             <span>
               <span className="block font-display text-xl font-bold text-foreground">

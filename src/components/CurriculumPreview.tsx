@@ -23,7 +23,7 @@ const CurriculumPreview = () => {
         <h2 className="font-display text-display-lg font-bold tracking-tight text-foreground mb-8">
           {en ? "What you learn at each level" : "Ce înveți la fiecare nivel"}
         </h2>
-        <Accordion type="single" collapsible className="rounded-2xl border border-[#E7E1D6] bg-card px-5 dark:border-border">
+        <Accordion type="single" collapsible className="rounded-2xl border border-hairline bg-card px-5 dark:border-border">
           {levels.map((lvl) => {
             const { obj, mods } = getCurriculumPreview(en ? "en" : "ro", lvl.id, 4);
             return (

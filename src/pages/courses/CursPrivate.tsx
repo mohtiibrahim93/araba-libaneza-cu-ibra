@@ -70,7 +70,7 @@ const CursPrivate = () => {
           comparison and the three-step process, which that page had and this one
           did not. The steps now read as steps, right before the form. */}
       <section className="mt-section grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-        <div className="rounded-3xl border border-[#E7E1D6] bg-card p-6 sm:p-7 dark:border-border">
+        <div className="rounded-3xl border border-hairline bg-card p-6 sm:p-7 dark:border-border">
           <h2 className="mb-3 font-display text-xl font-bold text-foreground">
             {t.privateVsGroupTitle}
           </h2>
@@ -90,7 +90,7 @@ const CursPrivate = () => {
             ].map((step, i) => (
               <li
                 key={i}
-                className="flex flex-col gap-3 rounded-3xl border border-[#E7E1D6] bg-card p-5 dark:border-border"
+                className="flex flex-col gap-3 rounded-3xl border border-hairline bg-card p-5 dark:border-border"
               >
                 <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-sm font-bold text-white">
                   {i + 1}
@@ -122,7 +122,7 @@ const CursPrivate = () => {
               : "Plata a fost anulată, așa că nu s-a rezervat nimic. Poți alege din nou ora și plăti mai jos."}
           </p>
         )}
-        <div className="rounded-3xl border border-[#E7E1D6] bg-card p-4 sm:p-8 dark:border-border">
+        <div className="rounded-3xl border border-hairline bg-card p-4 sm:p-8 dark:border-border">
           <RegistrationFormSection
             defaultCourseType="private"
             lockSelection

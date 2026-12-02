@@ -298,7 +298,7 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
           {/* Form */}
           <div className="lg:col-span-3">
             {sent ? (
-              <div className="rounded-3xl border border-[#E7E1D6] bg-card p-8 text-center space-y-3 dark:border-border">
+              <div className="rounded-3xl border border-hairline bg-card p-8 text-center space-y-3 dark:border-border">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-brand-green" />
                 <h2 className="font-display text-xl font-bold text-foreground">
                   {c.sentTitle}
@@ -318,7 +318,7 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
               <form
                 onSubmit={submit}
                 noValidate
-                className="rounded-3xl border border-[#E7E1D6] bg-card p-5 sm:p-8 space-y-4 dark:border-border"
+                className="rounded-3xl border border-hairline bg-card p-5 sm:p-8 space-y-4 dark:border-border"
               >
                 <div>
                   <h2 className="font-display text-xl font-bold text-foreground">

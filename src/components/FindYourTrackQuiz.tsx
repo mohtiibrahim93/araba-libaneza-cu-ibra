@@ -46,7 +46,7 @@ const OptionCard = ({ title, desc, icon, onClick }: OptionCardProps) => (
   <button
     type="button"
     onClick={onClick}
-    className="group text-left w-full rounded-2xl border border-[#E7E1D6] bg-background p-5 hover:border-brand-green hover:bg-brand-green/5 transition-all hover:shadow-md focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:border-border"
+    className="group text-left w-full rounded-2xl border border-hairline bg-background p-5 hover:border-brand-green hover:bg-brand-green/5 transition-all hover:shadow-md focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring dark:border-border"
   >
     <div className="flex items-start gap-4">
       <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-green/10 text-brand-green group-hover:bg-brand-green group-hover:text-white transition-colors">
@@ -177,7 +177,7 @@ const FindYourTrackQuiz = () => {
   if (showForm && track) {
     return (
       <section id="quiz" className="py-section px-6 bg-cream scroll-mt-20">
-        <div className="max-w-2xl mx-auto bg-background rounded-2xl border border-[#E7E1D6] p-6 shadow-xs dark:border-border">
+        <div className="max-w-2xl mx-auto bg-background rounded-2xl border border-hairline p-6 shadow-xs dark:border-border">
           <RegistrationFormSection
             defaultCourseType={track}
             embedded
@@ -404,7 +404,7 @@ const FindYourTrackQuiz = () => {
           <p className="text-muted-foreground max-w-xl mx-auto">{t.quizDesc}</p>
         </div>
 
-        <Card className="rounded-2xl border-[#E7E1D6] shadow-xs dark:border-border">
+        <Card className="rounded-2xl border-hairline shadow-xs dark:border-border">
           <CardContent className="p-6 sm:p-8">
             {/* Progress dots + step label */}
             <div className="flex items-center justify-between mb-6">

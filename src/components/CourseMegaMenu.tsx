@@ -107,7 +107,7 @@ const CourseMegaMenu = ({ label, lang, courses, next }: Props) => {
         hidden={!open}
         className="absolute inset-x-0 top-full z-50 px-gutter"
       >
-        <div className="mx-auto grid max-w-content gap-7 rounded-b-3xl border border-t-0 border-[#E7E1D6] bg-card p-7 shadow-[0_18px_40px_rgba(26,26,26,0.08)] lg:grid-cols-[1.3fr_1fr_1fr_1.1fr] dark:border-border">
+        <div className="mx-auto grid max-w-content gap-7 rounded-b-3xl border border-t-0 border-hairline bg-card p-7 shadow-[0_18px_40px_rgba(26,26,26,0.08)] lg:grid-cols-[1.3fr_1fr_1fr_1.1fr] dark:border-border">
           <div>
             {group && (
               <Link

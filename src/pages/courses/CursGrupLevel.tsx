@@ -273,7 +273,7 @@ const CursGrupLevel = () => {
           {/* One summary card: what the level is, when it runs, what it costs,
               and the way to the form. These used to be three small boxes, a
               schedule block and a price pill, one under the other. */}
-          <div className="grid gap-6 rounded-3xl border border-[#E7E1D6] bg-card p-6 sm:p-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] dark:border-border">
+          <div className="grid gap-6 rounded-3xl border border-hairline bg-card p-6 sm:p-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] dark:border-border">
             <div>
               <dl className="flex flex-wrap gap-x-10 gap-y-4">
                 <div>
@@ -306,7 +306,7 @@ const CursGrupLevel = () => {
               </dl>
 
               {curriculum.schedule && (
-                <div className="mt-6 border-t border-[#E7E1D6] pt-5 dark:border-border">
+                <div className="mt-6 border-t border-hairline pt-5 dark:border-border">
                   <span className="text-sm font-bold uppercase tracking-[0.1em] text-foreground">
                     {t.levelPageScheduleLabel}
                   </span>
@@ -361,7 +361,7 @@ const CursGrupLevel = () => {
                 </a>
                 <Link
                   to="/trial"
-                  className="inline-flex h-12 items-center justify-center rounded-xl border border-[#E7E1D6] bg-card px-6 font-semibold text-foreground transition-colors hover:bg-background dark:border-border"
+                  className="inline-flex h-12 items-center justify-center rounded-xl border border-hairline bg-card px-6 font-semibold text-foreground transition-colors hover:bg-background dark:border-border"
                 >
                   {lang === "en" ? "Free trial lesson" : "Lecție gratuită"}
                 </Link>
@@ -470,7 +470,7 @@ const CursGrupLevel = () => {
 
               {/* Flat list (A1, A2, B1, B2) */}
               {curriculum.items && (
-                <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5 rounded-3xl border border-[#E7E1D6] bg-card p-6 dark:border-border">
+                <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5 rounded-3xl border border-hairline bg-card p-6 dark:border-border">
                   {curriculum.items.map((it, i) => (
                     <li
                       key={i}
@@ -488,7 +488,7 @@ const CursGrupLevel = () => {
               {/* C1: two strands */}
               {curriculum.spokenCore && (
                 <div className="space-y-4">
-                  <div className="rounded-3xl border border-[#E7E1D6] bg-card p-6 dark:border-border">
+                  <div className="rounded-3xl border border-hairline bg-card p-6 dark:border-border">
                     <h3 className="text-sm font-bold text-foreground mb-3">
                       {curriculum.spokenCore.intro}
                     </h3>

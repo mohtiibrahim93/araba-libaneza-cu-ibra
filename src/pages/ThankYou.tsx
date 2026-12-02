@@ -175,7 +175,7 @@ const ThankYou = () => {
   ].filter((r): r is [string, string] => r !== null);
 
   const card =
-    "rounded-2xl border border-[#E7E1D6] bg-card p-6 dark:border-border";
+    "rounded-2xl border border-hairline bg-card p-6 dark:border-border";
 
   return (
     <div className="min-h-screen bg-background flex flex-col">
@@ -227,7 +227,7 @@ const ThankYou = () => {
                       className={cn(
                         "flex justify-between gap-4",
                         i < summaryRows.length - 1 &&
-                          "border-b border-[#E7E1D6] pb-3 dark:border-border",
+                          "border-b border-hairline pb-3 dark:border-border",
                       )}
                     >
                       <dt className="text-muted-foreground">{k}</dt>

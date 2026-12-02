@@ -378,7 +378,7 @@ const BlogArticleLayout = ({
                     {faq.map(({ q, a }) => (
                       <div
                         key={pick(q, lang)}
-                        className="rounded-2xl border border-[#E7E1D6] bg-card p-5 dark:border-border"
+                        className="rounded-2xl border border-hairline bg-card p-5 dark:border-border"
                       >
                         <h3 className="font-semibold text-foreground">
                           {pick(q, lang)}

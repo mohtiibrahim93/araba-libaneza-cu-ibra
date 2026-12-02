@@ -391,7 +391,7 @@ const COPY = {
 type Copy = (typeof COPY)[Lang];
 
 const card =
-  "rounded-2xl border border-[#E7E1D6] bg-card p-5 sm:p-6 dark:border-border";
+  "rounded-2xl border border-hairline bg-card p-5 sm:p-6 dark:border-border";
 
 /** The server's JSON for a failed function call, when there is one. */
 async function invokeErrorBody(

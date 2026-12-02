@@ -170,7 +170,7 @@ const JocScor = () => {
             <StudentAccountBox user={user} syncing={syncing} />
           </div>
           {loaded && !summary && (
-            <div className="rounded-2xl border border-[#E7E1D6] bg-card dark:border-border p-6 text-center sm:p-10">
+            <div className="rounded-2xl border border-hairline bg-card dark:border-border p-6 text-center sm:p-10">
               <h2 className="font-display text-2xl font-bold text-foreground">
                 {c.emptyH2}
               </h2>
@@ -207,7 +207,7 @@ const JocScor = () => {
                   ].map(([value, label]) => (
                     <div
                       key={label as string}
-                      className="rounded-2xl border border-[#E7E1D6] bg-card dark:border-border p-4 text-center"
+                      className="rounded-2xl border border-hairline bg-card dark:border-border p-4 text-center"
                     >
                       <div className="font-display text-3xl font-bold text-foreground">
                         {value}
@@ -225,7 +225,7 @@ const JocScor = () => {
 
               <section
                 aria-labelledby="scor-nivel"
-                className="rounded-2xl border border-[#E7E1D6] bg-card dark:border-border p-6 sm:p-8"
+                className="rounded-2xl border border-hairline bg-card dark:border-border p-6 sm:p-8"
               >
                 <span className="text-sm font-medium text-primary">
                   {suggestion.source === "placement"

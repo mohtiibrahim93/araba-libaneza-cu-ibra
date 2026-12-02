@@ -55,7 +55,7 @@ const PreturiPage = () => {
   const kidsFizic = physicalPrice(ONLINE_PRICES.kidsGroupMonthly);
   const kidsDeposit = Math.round(kidsFizic * 0.25);
 
-  const card = "rounded-3xl border border-[#E7E1D6] bg-card dark:border-border";
+  const card = "rounded-3xl border border-hairline bg-card dark:border-border";
   const label =
     "mb-2 block text-sm font-bold uppercase tracking-[0.1em] text-foreground";
   const h2 = "font-display text-display-md font-bold text-foreground";
@@ -168,7 +168,7 @@ const PreturiPage = () => {
             <div className={`${card} mt-6 hidden overflow-x-auto md:block`}>
               <table className="w-full min-w-[44rem] text-left text-[15px]">
                 <thead>
-                  <tr className="border-b border-[#E7E1D6] text-sm text-muted-foreground dark:border-border">
+                  <tr className="border-b border-hairline text-sm text-muted-foreground dark:border-border">
                     <th className="px-5 py-4 font-semibold">
                       {en ? "Level" : "Nivel"}
                     </th>
@@ -205,7 +205,7 @@ const PreturiPage = () => {
                     return (
                       <tr
                         key={lvl}
-                        className="border-b border-[#E7E1D6] last:border-0 dark:border-border"
+                        className="border-b border-hairline last:border-0 dark:border-border"
                       >
                         <td className="px-5 py-4">
                           <span className="font-display text-xl font-bold text-foreground">

@@ -265,7 +265,7 @@ export const StudentAccountBox = ({
   }, [redirect, c]);
 
   const card =
-    "rounded-2xl border border-[#E7E1D6] bg-card p-5 dark:border-border";
+    "rounded-2xl border border-hairline bg-card p-5 dark:border-border";
 
   if (user) {
     return (
@@ -343,7 +343,7 @@ export const StudentAccountBox = ({
             <button
               type="button"
               onClick={() => void google()}
-              className="inline-flex h-11 items-center justify-center rounded-xl border border-[#E7E1D6] bg-white px-5 text-sm font-semibold text-foreground transition hover:border-brand-green dark:border-border dark:bg-background"
+              className="inline-flex h-11 items-center justify-center rounded-xl border border-hairline bg-white px-5 text-sm font-semibold text-foreground transition hover:border-brand-green dark:border-border dark:bg-background"
             >
               {c.google}
             </button>

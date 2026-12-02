@@ -98,7 +98,7 @@ const CursCopii = () => {
   const grpFizic = physicalPrice(ONLINE_PRICES.kidsGroupMonthly);
   const deposit = Math.round(grpFizic * 0.25);
   const soon = en ? "Coming soon" : "În curând";
-  const card = "rounded-3xl border border-[#E7E1D6] bg-card dark:border-border";
+  const card = "rounded-3xl border border-hairline bg-card dark:border-border";
   const waitlistLabel = en
     ? "Join the waiting list"
     : "Înscrie-te pe lista de așteptare";
@@ -352,7 +352,7 @@ const CursCopii = () => {
           ].map((item, i) => (
             <li
               key={i}
-              className="flex items-start gap-3 rounded-2xl border border-[#E7E1D6] bg-card px-4 py-3 dark:border-border"
+              className="flex items-start gap-3 rounded-2xl border border-hairline bg-card px-4 py-3 dark:border-border"
             >
               <span className="flex-shrink-0 w-8 h-8 rounded-full bg-brand-green/10 flex items-center justify-center mt-0.5 text-brand-green">
                 {item.icon}

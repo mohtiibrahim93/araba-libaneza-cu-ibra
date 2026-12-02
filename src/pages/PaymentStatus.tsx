@@ -179,7 +179,7 @@ const PaymentStatus = () => {
       <Navbar />
       <main id="main-content" className="flex-1 px-gutter pt-36 pb-16">
         <div className="max-w-xl mx-auto">
-          <Card className="rounded-2xl border-[#E7E1D6] shadow-xs dark:border-border">
+          <Card className="rounded-2xl border-hairline shadow-xs dark:border-border">
             <CardContent className="p-8 text-center space-y-4">
               {status === "pending" && (
                 <>

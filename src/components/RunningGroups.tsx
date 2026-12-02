@@ -213,7 +213,7 @@ const RunningGroups = ({
 
   return (
     <section
-      className={`rounded-3xl border border-[#E7E1D6] bg-card p-6 sm:p-8 dark:border-border ${className}`}
+      className={`rounded-3xl border border-hairline bg-card p-6 sm:p-8 dark:border-border ${className}`}
     >
       <h2 className="font-display text-2xl font-bold text-foreground">
         {c.title}
@@ -259,7 +259,7 @@ const RunningGroups = ({
               </div>
               <div className="space-y-1.5">
                 <div
-                  className="h-2.5 overflow-hidden rounded-full bg-[#E7E1D6]"
+                  className="h-2.5 overflow-hidden rounded-full bg-hairline"
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={total}
@@ -317,7 +317,7 @@ const RunningGroups = ({
                 />
               )}
 
-              <div className="border-t border-[#E7E1D6] pt-4 text-sm dark:border-border">
+              <div className="border-t border-hairline pt-4 text-sm dark:border-border">
                 {joinable ? (
                   <>
                     <p className="text-foreground/85">
@@ -424,7 +424,7 @@ const LessonCalendar = ({
         };
 
   return (
-    <div className="rounded-2xl border border-[#E7E1D6] bg-card p-3 sm:p-4 dark:border-border">
+    <div className="rounded-2xl border border-hairline bg-card p-3 sm:p-4 dark:border-border">
       <div className="mb-3 flex items-center justify-between">
         <button
           type="button"

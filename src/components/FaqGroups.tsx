@@ -32,7 +32,7 @@ const FaqGroups = ({ lang }: { lang: "ro" | "en" }) => {
               <AccordionItem
                 key={i}
                 value={`faq-${gi}-${i}`}
-                className="bg-card border border-[#E7E1D6] rounded-2xl px-5 data-[state=open]:border-brand-green/40 data-[state=open]:bg-brand-green/[0.03] dark:border-border"
+                className="bg-card border border-hairline rounded-2xl px-5 data-[state=open]:border-brand-green/40 data-[state=open]:bg-brand-green/[0.03] dark:border-border"
               >
                 <AccordionTrigger className="text-[15px] font-semibold text-foreground hover:no-underline py-4 text-left">
                   {faq.q}

@@ -195,7 +195,7 @@ const ResourcePicker = ({
                   "relative flex cursor-pointer flex-col rounded-2xl border bg-card p-4 transition sm:p-5",
                   on
                     ? "border-brand-green bg-brand-green/5 shadow-sm"
-                    : "border-[#E7E1D6] hover:border-brand-green/50",
+                    : "border-hairline hover:border-brand-green/50",
                 )}
               >
                 <input

@@ -9,7 +9,7 @@ const HomeTrustStrip = () => {
   const item =
     "inline-flex items-center gap-1.5 text-sm font-medium text-foreground";
   return (
-    <div className="border-y border-[#E7E1D6] bg-card px-gutter py-4 dark:border-border">
+    <div className="border-y border-hairline bg-card px-gutter py-4 dark:border-border">
       <ul className="w-full max-w-content mx-auto flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
         <li>
           <a

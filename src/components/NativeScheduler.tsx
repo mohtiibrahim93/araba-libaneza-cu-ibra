@@ -1017,7 +1017,7 @@ const NativeScheduler = ({
     };
 
     return (
-      <div className="rounded-2xl border border-[#E7E1D6] bg-card p-5 sm:p-6 space-y-5 dark:border-border">
+      <div className="rounded-2xl border border-hairline bg-card p-5 sm:p-6 space-y-5 dark:border-border">
         <button
           type="button"
           onClick={() => {
@@ -1408,7 +1408,7 @@ const NativeScheduler = ({
         : []),
     ];
     return (
-      <div className="rounded-2xl border border-[#E7E1D6] bg-card p-5 sm:p-6 space-y-5 dark:border-border">
+      <div className="rounded-2xl border border-hairline bg-card p-5 sm:p-6 space-y-5 dark:border-border">
         <button
           onClick={() => setSelectedSlot(null)}
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

@@ -268,7 +268,7 @@ const CursGrup = () => {
               <Link
                 key={lvl}
                 to={`${lang === "en" ? "/en/courses/group" : "/cursuri/grup"}/${lvl.toLowerCase()}`}
-                className="group rounded-3xl border border-[#E7E1D6] bg-card p-6 hover:border-brand-green/50 transition-colors flex flex-col dark:border-border"
+                className="group rounded-3xl border border-hairline bg-card p-6 hover:border-brand-green/50 transition-colors flex flex-col dark:border-border"
               >
                 <div className="flex items-center justify-between mb-2">
                   <span className="font-display text-3xl font-bold text-foreground">
@@ -353,7 +353,7 @@ const CursGrup = () => {
         <div className="grid sm:grid-cols-3 gap-4">
           <Link
             to="/quiz"
-            className="rounded-2xl border border-[#E7E1D6] bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
+            className="rounded-2xl border border-hairline bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
           >
             <Sparkles className="w-5 h-5 text-primary mb-2" />
             <h3 className="text-sm font-bold text-foreground mb-1">
@@ -368,7 +368,7 @@ const CursGrup = () => {
           </Link>
           <Link
             to="/trial"
-            className="rounded-2xl border border-[#E7E1D6] bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
+            className="rounded-2xl border border-hairline bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
           >
             <Building2 className="w-5 h-5 text-primary mb-2" />
             <h3 className="text-sm font-bold text-foreground mb-1">
@@ -385,7 +385,7 @@ const CursGrup = () => {
             href={WHATSAPP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-2xl border border-[#E7E1D6] bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
+            className="rounded-2xl border border-hairline bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
           >
             <MessageCircle className="w-5 h-5 text-primary mb-2" />
             <h3 className="text-sm font-bold text-foreground mb-1">

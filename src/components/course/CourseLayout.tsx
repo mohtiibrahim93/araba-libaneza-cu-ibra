@@ -225,7 +225,7 @@ const CourseLayout = ({
                   href={WHATSAPP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-12 items-center gap-2 px-6 font-semibold rounded-xl border border-[#E7E1D6] bg-card text-foreground hover:bg-cream transition-colors dark:border-border"
+                  className="inline-flex h-12 items-center gap-2 px-6 font-semibold rounded-xl border border-hairline bg-card text-foreground hover:bg-cream transition-colors dark:border-border"
                 >
                   <MessageCircle className="w-4 h-4 text-[#25D366]" />
                   WhatsApp
@@ -261,7 +261,7 @@ const CourseLayout = ({
                 <li key={c.to}>
                   <Link
                     to={c.to}
-                    className="flex items-center justify-between rounded-2xl border border-[#E7E1D6] bg-card px-5 py-4 font-semibold text-foreground hover:border-brand-green/50 transition-colors dark:border-border"
+                    className="flex items-center justify-between rounded-2xl border border-hairline bg-card px-5 py-4 font-semibold text-foreground hover:border-brand-green/50 transition-colors dark:border-border"
                   >
                     {c.label}
                     <ChevronRight className="w-4 h-4 text-muted-foreground" />

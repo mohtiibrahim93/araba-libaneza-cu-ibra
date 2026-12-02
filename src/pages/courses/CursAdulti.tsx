@@ -67,7 +67,7 @@ const CursAdulti = () => {
         <div className="grid sm:grid-cols-2 gap-5">
           <Link
             to="/cursuri/grup"
-            className="group rounded-3xl border border-[#E7E1D6] bg-card p-6 sm:p-7 hover:border-brand-green/50 transition-colors dark:border-border"
+            className="group rounded-3xl border border-hairline bg-card p-6 sm:p-7 hover:border-brand-green/50 transition-colors dark:border-border"
           >
             <span className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-green/10 text-brand-green">
               <Users className="w-5 h-5" aria-hidden="true" />
@@ -84,7 +84,7 @@ const CursAdulti = () => {
           </Link>
           <Link
             to="/cursuri/private"
-            className="group rounded-3xl border border-[#E7E1D6] bg-card p-6 sm:p-7 hover:border-brand-green/50 transition-colors dark:border-border"
+            className="group rounded-3xl border border-hairline bg-card p-6 sm:p-7 hover:border-brand-green/50 transition-colors dark:border-border"
           >
             <span className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-green/10 text-brand-green">
               <User className="w-5 h-5" aria-hidden="true" />
@@ -128,7 +128,7 @@ const CursAdulti = () => {
               <li key={c.id}>
                 <Link
                   to={`${cohortHref(c)}#register`}
-                  className="flex h-full flex-col gap-1 rounded-2xl border border-[#E7E1D6] bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
+                  className="flex h-full flex-col gap-1 rounded-2xl border border-hairline bg-card p-5 hover:border-brand-green/50 transition-colors dark:border-border"
                 >
                   <span className="text-sm font-bold text-brand-green">
                     {c.level} ·{" "}

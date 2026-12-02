@@ -56,7 +56,7 @@ const Quiz = () => {
             ].map((card) => (
               <div
                 key={card.n}
-                className="rounded-2xl border border-[#E7E1D6] bg-card p-6 dark:border-border"
+                className="rounded-2xl border border-hairline bg-card p-6 dark:border-border"
               >
                 <span className="mb-4 flex h-9 w-9 items-center justify-center rounded-full bg-brand-green text-sm font-bold text-white">
                   {card.n}

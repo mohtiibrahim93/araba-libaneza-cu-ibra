@@ -130,7 +130,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
                     showWrong && "border-2 border-[#DC2828] bg-[#FBE9E7]",
                     !showRight &&
                       !showWrong &&
-                      "border border-[#E7E1D6] bg-white",
+                      "border border-hairline bg-white",
                     !answered && "hover:border-[#204F3A]",
                   )}
                 >

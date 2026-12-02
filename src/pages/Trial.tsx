@@ -37,7 +37,7 @@ const TrialPage = () => {
   // decision is made. It used to appear three times: under the title, in that
   // notice and as the last "good to know" point (trialRulesLi4).
   const rules = [t.trialRulesLi1, t.trialRulesLi2, t.trialRulesLi3];
-  const card = "rounded-3xl border border-[#E7E1D6] bg-card dark:border-border";
+  const card = "rounded-3xl border border-hairline bg-card dark:border-border";
 
   return (
     <>

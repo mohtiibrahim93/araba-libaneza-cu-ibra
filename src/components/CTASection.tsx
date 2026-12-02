@@ -19,7 +19,7 @@ const CTASection = () => {
       <div className="max-w-content mx-auto">
         {/* The closing invitation, as in the design: a greeting, the free
             trial, and the two ways to act on it. */}
-        <div className="mb-14 flex flex-col gap-8 rounded-[28px] border border-[#E7E1D6] bg-card px-6 py-10 sm:px-12 md:flex-row md:items-center md:justify-between md:gap-10 lg:px-16 lg:py-14 dark:border-border">
+        <div className="mb-14 flex flex-col gap-8 rounded-[28px] border border-hairline bg-card px-6 py-10 sm:px-12 md:flex-row md:items-center md:justify-between md:gap-10 lg:px-16 lg:py-14 dark:border-border">
           <div className="flex flex-col gap-2.5">
             <span className="text-lg sm:text-xl font-bold text-brand-green">
               <span lang="apc-Latn">Ahla w sahla!</span>{" "}
@@ -72,7 +72,7 @@ const CTASection = () => {
               href={WHATSAPP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-[#E7E1D6] p-5 sm:p-6 text-center hover:border-brand-green/50 transition-colors dark:border-border"
+              className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-hairline p-5 sm:p-6 text-center hover:border-brand-green/50 transition-colors dark:border-border"
             >
               <MessageCircle className="w-6 h-6 text-brand-green mx-auto mb-3" />
               <h3 className="font-semibold text-foreground text-sm">
@@ -84,7 +84,7 @@ const CTASection = () => {
             </a>
             <a
               href={PHONE_URL}
-              className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-[#E7E1D6] p-5 sm:p-6 text-center hover:border-brand-green/50 transition-colors dark:border-border"
+              className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-hairline p-5 sm:p-6 text-center hover:border-brand-green/50 transition-colors dark:border-border"
             >
               <Phone className="w-6 h-6 text-brand-green mx-auto mb-3" />
               <h3 className="font-semibold text-foreground text-sm">
@@ -96,7 +96,7 @@ const CTASection = () => {
             </a>
             <a
               href={`mailto:${EMAIL}`}
-              className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-[#E7E1D6] p-5 sm:p-6 text-center hover:border-brand-green/50 transition-colors dark:border-border"
+              className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-hairline p-5 sm:p-6 text-center hover:border-brand-green/50 transition-colors dark:border-border"
             >
               <Mail className="w-6 h-6 text-brand-green mx-auto mb-3" />
               <h3 className="font-semibold text-foreground text-sm">
@@ -106,7 +106,7 @@ const CTASection = () => {
                 {t.ctaEmailVal}
               </p>
             </a>
-            <div className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-[#E7E1D6] p-5 sm:p-6 text-center dark:border-border">
+            <div className="min-w-0 [overflow-wrap:anywhere] bg-card rounded-2xl border border-hairline p-5 sm:p-6 text-center dark:border-border">
               <MapPin className="w-6 h-6 text-brand-green mx-auto mb-3" />
               <h3 className="font-semibold text-foreground text-sm">
                 {t.ctaLocation}

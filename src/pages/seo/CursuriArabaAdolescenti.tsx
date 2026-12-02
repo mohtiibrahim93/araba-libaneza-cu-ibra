@@ -94,7 +94,7 @@ const CursuriArabaAdolescenti = () => (
         ].map(([k, v]) => (
           <li
             key={k}
-            className="rounded-2xl border border-[#E7E1D6] bg-card p-4 dark:border-border"
+            className="rounded-2xl border border-hairline bg-card p-4 dark:border-border"
           >
             <span className="block text-xs font-bold uppercase tracking-[0.1em] text-brand-green">
               {k}

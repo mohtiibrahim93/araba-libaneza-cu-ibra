@@ -827,7 +827,7 @@ const RegistrationFormSection = ({
           className={
             embedded
               ? "space-y-5"
-              : "bg-card rounded-3xl border border-[#E7E1D6] p-6 sm:p-8 space-y-5 dark:border-border"
+              : "bg-card rounded-3xl border border-hairline p-6 sm:p-8 space-y-5 dark:border-border"
           }
         >
           {/* Honeypot — hidden from real users, attractive to bots */}
@@ -1280,7 +1280,7 @@ const kidsCourseClosed = (courseType: string): boolean => courseType === "kids";
 
 /** A numbered part of the sign-up form, in the homepage's label style. */
 const StepHeading = ({ n, title }: { n: number; title: string }) => (
-  <div className="flex items-center gap-3 border-t border-[#E7E1D6] pt-5 first-of-type:border-t-0 first-of-type:pt-0 dark:border-border">
+  <div className="flex items-center gap-3 border-t border-hairline pt-5 first-of-type:border-t-0 first-of-type:pt-0 dark:border-border">
     <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-green text-xs font-bold text-white">
       {n}
     </span>

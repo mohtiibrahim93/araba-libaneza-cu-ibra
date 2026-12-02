@@ -322,7 +322,7 @@ const CallbackForm = () => {
                 "rounded-full border px-3.5 py-2 text-sm font-semibold transition",
                 where === v
                   ? "border-brand-green bg-brand-green text-white"
-                  : "border-[#E7E1D6] bg-white text-foreground hover:border-brand-green/50 dark:bg-background",
+                  : "border-hairline bg-white text-foreground hover:border-brand-green/50 dark:bg-background",
               )}
             >
               {l}
@@ -382,7 +382,7 @@ const VerificareNivel = () => {
   }, [lang]);
 
   const waHref = `${WHATSAPP_CONTACT_URL}?text=${encodeURIComponent(c.waText)}`;
-  const card = "rounded-2xl border border-[#E7E1D6] bg-card dark:border-border";
+  const card = "rounded-2xl border border-hairline bg-card dark:border-border";
 
   return (
     <div className="min-h-screen bg-background flex flex-col">

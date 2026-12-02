@@ -264,7 +264,7 @@ const MyBookings = ({ lang }: { lang: Lang }) => {
         {!token && !sent && (
           <form
             onSubmit={requestLink}
-            className="mt-10 max-w-xl space-y-4 rounded-2xl border border-[#E7E1D6] bg-card p-6 dark:border-border"
+            className="mt-10 max-w-xl space-y-4 rounded-2xl border border-hairline bg-card p-6 dark:border-border"
           >
             <div className="space-y-2">
               <Label htmlFor="bookings-email">{c.email}</Label>
@@ -290,7 +290,7 @@ const MyBookings = ({ lang }: { lang: Lang }) => {
         )}
 
         {!token && sent && (
-          <div className="mt-10 max-w-xl rounded-2xl border border-[#E7E1D6] bg-card p-6 dark:border-border">
+          <div className="mt-10 max-w-xl rounded-2xl border border-hairline bg-card p-6 dark:border-border">
             <h2 className="font-display text-xl font-bold text-foreground">
               {c.sentTitle}
             </h2>
@@ -334,7 +334,7 @@ const MyBookings = ({ lang }: { lang: Lang }) => {
               </Button>
             </div>
             {bookings.length === 0 && (
-              <p className="rounded-2xl border border-[#E7E1D6] bg-card p-6 dark:border-border text-muted-foreground">
+              <p className="rounded-2xl border border-hairline bg-card p-6 dark:border-border text-muted-foreground">
                 {c.empty}
               </p>
             )}
@@ -355,7 +355,7 @@ const MyBookings = ({ lang }: { lang: Lang }) => {
               return (
                 <article
                   key={booking.id}
-                  className="rounded-2xl border border-[#E7E1D6] bg-card p-5 sm:p-6 dark:border-border"
+                  className="rounded-2xl border border-hairline bg-card p-5 sm:p-6 dark:border-border"
                 >
                   <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                     <div>

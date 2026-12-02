@@ -96,7 +96,7 @@ const PrivateStatus = () => {
       <Navbar />
       <main id="main-content" className="flex-1 px-gutter pt-36 pb-16">
         <div className="mx-auto max-w-2xl">
-          <section className="rounded-2xl border border-[#E7E1D6] bg-card p-6 shadow-xs sm:p-8 dark:border-border">
+          <section className="rounded-2xl border border-hairline bg-card p-6 shadow-xs sm:p-8 dark:border-border">
             {loading ? (
               <div className="flex min-h-48 items-center justify-center text-muted-foreground">
                 <Loader2 className="mr-2 h-5 w-5 animate-spin" />{" "}
@@ -132,7 +132,7 @@ const PrivateStatus = () => {
                     return (
                       <div
                         key={step}
-                        className={`flex gap-3 rounded-xl border p-4 ${isDone ? "border-brand-green/30 bg-brand-green/5" : "border-[#E7E1D6] bg-background dark:border-border"}`}
+                        className={`flex gap-3 rounded-xl border p-4 ${isDone ? "border-brand-green/30 bg-brand-green/5" : "border-hairline bg-background dark:border-border"}`}
                       >
                         <Icon
                           className={
