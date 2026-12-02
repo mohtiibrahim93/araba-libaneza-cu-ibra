@@ -196,3 +196,56 @@ export function groupMonthlyOffers(
     },
   }));
 }
+
+/** Two 60-minute kids' lessons a week (at most 8 a month). */
+export const KIDS_WEEKLY_WORKLOAD = "PT2H";
+
+/**
+ * The kids' course is not open yet: visitors join a waiting list
+ * (NotifyMeForm), so neither offer can be bought today. PreOrder is the
+ * schema.org value for "announced, sign up now, delivered later", which is what
+ * a waiting list is; InStock would promise a seat the site cannot sell.
+ *
+ * Nothing the kids' page loads says whether a kids' group is running — the
+ * sign-up form closes the course by rule (RegistrationFormSection), not from
+ * data — so this is not conditional. When the course opens, this and the page's
+ * waiting-list panel change together.
+ */
+export const KIDS_COURSE_AVAILABILITY = "https://schema.org/PreOrder";
+
+/**
+ * The kids' course offers, in person only (online comes later), priced from
+ * src/lib/pricing.ts like the group offers above: the group as a monthly fee,
+ * a private lesson as a single price.
+ */
+export function kidsCourseOffers(url: string): Record<string, unknown>[] {
+  return [
+    {
+      "@type": "Offer",
+      name: "Grupă copii, fizic, în București",
+      category: "onsite",
+      url,
+      availability: KIDS_COURSE_AVAILABILITY,
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price: physicalPrice(ONLINE_PRICES.kidsGroupMonthly),
+        priceCurrency: "RON",
+        billingDuration: "P1M",
+        referenceQuantity: {
+          "@type": "QuantitativeValue",
+          value: 1,
+          unitCode: "MON",
+        },
+      },
+    },
+    {
+      "@type": "Offer",
+      name: "Lecție privată copii, fizic, în București",
+      category: "onsite",
+      url,
+      availability: KIDS_COURSE_AVAILABILITY,
+      price: physicalPrice(ONLINE_PRICES.kidsPrivateLesson),
+      priceCurrency: "RON",
+    },
+  ];
+}

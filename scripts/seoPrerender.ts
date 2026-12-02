@@ -93,7 +93,7 @@ const STATIC_ROUTES: Route[] = [
     path: "/cursuri/copii",
     title: "Cursuri de Arabă Libaneză pentru Copii — București",
     description:
-      "Cursuri de arabă libaneză pentru copii 6–10 ani, în București. Învățare prin jocuri, activități și povești, cu profesor nativ libanez.",
+      "Cursuri de arabă libaneză pentru copii 6–11 ani, în București. Învățare prin jocuri, activități și povești, cu profesor nativ libanez.",
   },
   {
     path: "/cursuri/adulti",
@@ -168,9 +168,9 @@ const STATIC_ROUTES: Route[] = [
   },
   {
     path: "/curs-araba-copii",
-    title: "Curs de Arabă pentru Copii în București | 6–10 ani",
+    title: "Curs de Arabă pentru Copii în București | 6–11 ani",
     description:
-      "Curs de arabă libaneză pentru copii de 6–10 ani în București. Lecții prin joc, cântece și povești, în grupă mică, cu profesor nativ libanez.",
+      "Curs de arabă libaneză pentru copii de 6–11 ani în București. Lecții prin joc, cântece și povești, în grupă mică, cu profesor nativ libanez.",
   },
   {
     path: "/arabizi",
@@ -306,9 +306,9 @@ const STATIC_ROUTES: Route[] = [
   },
   {
     path: "/en/courses/children",
-    title: "Lebanese Arabic for Children (6–10) — Bucharest",
+    title: "Lebanese Arabic for Children (6–11) — Bucharest",
     description:
-      "Lebanese Arabic classes for children aged 6 to 10 in Bucharest. Learning through games, songs and stories with a native Lebanese teacher.",
+      "Lebanese Arabic classes for children aged 6 to 11 in Bucharest. Learning through games, songs and stories with a native Lebanese teacher.",
     lang: "en",
   },
   {

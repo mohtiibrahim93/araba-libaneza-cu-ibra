@@ -1,6 +1,7 @@
 import { Link } from "@/components/LocalizedLink";
 import { Helmet } from "react-helmet-async";
 import LandingLayout from "@/components/seo/LandingLayout";
+import { MAX_GROUP_SIZE } from "@/lib/groupSize";
 
 const FAQ = [
   {
@@ -135,8 +136,9 @@ const CursuriArabaBucuresti = () => (
           <strong>
             <Link to="/cursuri/grup">Curs de grup adulți A1–C2</Link>
           </strong>{" "}
-          — 2 lecții/săpt., zilele și orele diferă de la grupă la grupă, grupe de max. 8. De la 700
-          lei/lună fizic.
+          — 2 lecții/săpt., zilele și orele diferă de la grupă la grupă, max.{" "}
+          {MAX_GROUP_SIZE.fizic} cursanți fizic / max. {MAX_GROUP_SIZE.online}{" "}
+          cursanți online. De la 700 lei/lună fizic.
         </li>
         <li>
           <strong>
