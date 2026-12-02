@@ -255,9 +255,14 @@ serve(async (req) => {
     const plannedTiming = timing.ok ? timing.timing : null;
 
     // Reuse an in-flight subscription for this registration (double-click / retry)
-    // when it still has a confirmable first invoice, instead of stacking duplicates.
-    // One made before billing followed the course (no "course_start" in its
-    // metadata) is closed instead, so it can no longer be paid.
+    // when it still has a confirmable first invoice and charges exactly what
+    // would be charged now, instead of stacking duplicates. Any other unpaid
+    // one is closed first (its open invoice voided, then the subscription
+    // cancelled), and only once nothing can still pay it is a new one made:
+    // a payment under way on it (3-D Secure, processing, paid a moment ago)
+    // is refused instead, so one sign-up never has two payable subscriptions.
+    const previousSubscriptionId: string | null =
+      regRow.stripe_subscription_id ?? null;
     if (
       regRow.stripe_subscription_id &&
       regRow.stripe_subscription_id.startsWith("sub_")
@@ -267,12 +272,19 @@ serve(async (req) => {
         existing = await stripe.subscriptions.retrieve(
           regRow.stripe_subscription_id,
           {
-            expand: ["latest_invoice.confirmation_secret"],
+            expand: [
+              "latest_invoice.confirmation_secret",
+              "latest_invoice.payments",
+            ],
           },
         );
       } catch (retrieveErr) {
+        // Only a subscription Stripe does not know (another account or
+        // mode, or deleted) is followed by a new one. Any other failure
+        // stops here: the one saved may be paid or being paid.
+        if (!isMissingInStripe(retrieveErr)) throw retrieveErr;
         console.warn(
-          "existing subscription retrieve failed, will create new:",
+          "existing subscription not found in Stripe, will create new:",
           retrieveErr,
         );
       }
@@ -291,30 +303,35 @@ serve(async (req) => {
           },
         );
       }
-      if (existing) {
+      if (existing && existing.status === "incomplete") {
         const latest = existing.latest_invoice as unknown as InvoiceLike;
         const clientSecret = firstInvoiceClientSecret(latest);
         const existingBilling = billingSummaryFromMetadata(
           existing.metadata as Record<string, string> | undefined,
         );
+        const signupMonthsNow = plannedTiming?.monthsAtSignup ?? 1;
         // Reused only when it charges what would be charged now: the same
-        // months at sign-up, from month 1. One made before late joiners paid
-        // from month 1 (first_month above 1), or before the month under way
-        // changed, is closed and replaced.
-        const sameKind = plannedTiming
-          ? existingBilling !== null &&
-            existingBilling.firstMonth === plannedTiming.firstMonth &&
-            existingBilling.monthsAtSignup === plannedTiming.monthsAtSignup &&
-            existingBilling.charges === plannedTiming.charges
-          : existingBilling === null;
-        if (existing.status === "incomplete" && clientSecret && sameKind) {
+        // months at sign-up and the same dates after (all the billing
+        // metadata), the same price and quantity, and a first invoice for
+        // the same amount. One made before late joiners paid from month 1
+        // (first_month above 1), before the month under way changed, or at
+        // another price, is closed and replaced.
+        const sameKind = sameSubscriptionTerms(existing, {
+          billing: plannedTiming ? billingMetadata(plannedTiming) : null,
+          unitAmount: monthlyUnit,
+          quantity,
+          amountDue: monthlyUnit * quantity * signupMonthsNow,
+        });
+        if (clientSecret && sameKind) {
           return jsonOk({
             clientSecret,
             subscriptionId: existing.id,
             amount:
               typeof latest?.amount_due === "number" && latest.amount_due > 0
                 ? latest.amount_due
-                : monthlyUnit * quantity,
+                : monthlyUnit *
+                  quantity *
+                  (existingBilling?.monthsAtSignup ?? 1),
             monthlyAmount: monthlyUnit,
             monthsTotal,
             quantity,
@@ -327,11 +344,13 @@ serve(async (req) => {
             startDate,
           });
         }
-        if (existing.status === "incomplete" && !sameKind) {
-          await stripe.subscriptions.cancel(existing.id).catch((e: unknown) =>
-            console.warn("could not close the earlier unpaid subscription:", e),
+        const closed = await closeUnpaidSubscription(stripe, existing);
+        if (closed === "in_progress")
+          return paymentInProgress(corsHeaders);
+        if (closed === "failed")
+          throw new Error(
+            `Could not close the earlier unpaid subscription ${existing.id}`,
           );
-        }
       }
     }
 
@@ -445,7 +464,10 @@ serve(async (req) => {
     // Persist the subscription id + length. /payment-status polls the DB (set by
     // the invoice.paid webhook, matched on stripe_subscription_id), so no PI
     // mirror on stripe_session_id is needed for the subscription flow.
-    await supabaseAdmin
+    // Only over what was read at the start: the subscription saved then (or
+    // this same one, from a double click that shares the idempotency key),
+    // and never over money that settled meanwhile (paid, free, refunded).
+    const { data: saved, error: saveErr } = await supabaseAdmin
       .from("registrations")
       .update({
         stripe_subscription_id: subscription.id,
@@ -455,7 +477,27 @@ serve(async (req) => {
         // expired or closed one would otherwise still show).
         subscription_status: subscription.status,
       })
-      .eq("id", registrationId);
+      .eq("id", registrationId)
+      .or(
+        previousSubscriptionId
+          ? `stripe_subscription_id.eq.${previousSubscriptionId},stripe_subscription_id.eq.${subscription.id}`
+          : `stripe_subscription_id.is.null,stripe_subscription_id.eq.${subscription.id}`,
+      )
+      .not("payment_status", "in", SETTLED_FOR_CHECKOUT)
+      .select("id");
+    if (saveErr || !(saved ?? []).length) {
+      // Another request (or the webhook) changed the sign-up in between:
+      // this subscription is closed before anyone can pay it, and the page
+      // is told to look again.
+      const closed = await closeUnpaidSubscription(stripe, subscription);
+      if (closed === "failed")
+        console.error(
+          `Subscription ${subscription.id} not saved and not closed: close it in Stripe`,
+          saveErr,
+        );
+      if (saveErr) throw new Error("Could not save the subscription");
+      return paymentInProgress(corsHeaders);
+    }
 
     return jsonOk({
       clientSecret,
@@ -485,6 +527,166 @@ serve(async (req) => {
     });
   }
 });
+
+/** Money that settled: a new subscription is never saved over it. */
+const SETTLED_FOR_CHECKOUT = '("paid","free","refunded")';
+
+/** A Stripe "no such subscription" (404), as opposed to Stripe not answering. */
+function isMissingInStripe(e: unknown): boolean {
+  const err = e as { code?: string; statusCode?: number } | null;
+  return err?.code === "resource_missing" || err?.statusCode === 404;
+}
+
+/** The PaymentIntent of an invoice: on invoice.payments, or in its client secret. */
+function invoicePaymentIntentId(invoice: unknown): string | null {
+  if (!invoice || typeof invoice !== "object") return null;
+  const inv = invoice as {
+    payments?: {
+      data?: Array<{
+        payment?: { payment_intent?: string | { id?: string } | null } | null;
+      }>;
+    } | null;
+    payment_intent?: string | { id?: string } | null;
+    confirmation_secret?: { client_secret?: string | null } | null;
+  };
+  for (const p of inv.payments?.data ?? []) {
+    const pi = p?.payment?.payment_intent;
+    const id = typeof pi === "string" ? pi : pi?.id;
+    if (id) return id;
+  }
+  const legacy = inv.payment_intent;
+  const legacyId = typeof legacy === "string" ? legacy : legacy?.id;
+  if (legacyId) return legacyId;
+  // "pi_…_secret_…": the PaymentIntent the secret confirms.
+  const secret = inv.confirmation_secret?.client_secret ?? "";
+  const m = /^(pi_[A-Za-z0-9]+)_secret_/.exec(secret);
+  return m ? m[1]! : null;
+}
+
+/** A payment that has started and must not be cut off or doubled. */
+const PAYMENT_UNDER_WAY = [
+  "processing",
+  "requires_action",
+  "requires_capture",
+  "succeeded",
+];
+
+/**
+ * Close an unpaid (incomplete) subscription so nothing can pay it any more:
+ * its first invoice is voided (cancelling a subscription leaves that invoice
+ * open, and a tab left open or a 3-D Secure step could still pay it), then
+ * the subscription is cancelled. "in_progress": its payment has started or
+ * gone through, so it is left alone; "failed": it could not be closed (or
+ * its payment not read), so no new subscription may be made.
+ */
+async function closeUnpaidSubscription(
+  stripe: Stripe,
+  sub: Stripe.Subscription,
+): Promise<"closed" | "in_progress" | "failed"> {
+  const latest = sub.latest_invoice as unknown;
+  const invoice =
+    latest && typeof latest === "object"
+      ? (latest as { id?: string; status?: string | null })
+      : null;
+  const invoiceId =
+    typeof latest === "string" ? latest : (invoice?.id ?? null);
+  if (invoice?.status === "paid") return "in_progress";
+  const intentId = invoicePaymentIntentId(latest);
+  if (intentId) {
+    try {
+      const intent = await stripe.paymentIntents.retrieve(intentId);
+      if (PAYMENT_UNDER_WAY.includes(intent.status)) return "in_progress";
+    } catch (e) {
+      console.error(`PaymentIntent ${intentId} not read:`, e);
+      return "failed";
+    }
+  }
+  if (invoiceId) {
+    let status = invoice?.status ?? null;
+    if (status === null) {
+      try {
+        status = (await stripe.invoices.retrieve(invoiceId)).status ?? null;
+      } catch (e) {
+        console.error(`Invoice ${invoiceId} not read:`, e);
+        return "failed";
+      }
+    }
+    if (status === "paid") return "in_progress";
+    if (status === "open" || status === "uncollectible") {
+      try {
+        await stripe.invoices.voidInvoice(invoiceId);
+      } catch (e) {
+        // Voided a moment ago by another request is fine; paid is not.
+        const now = await stripe.invoices
+          .retrieve(invoiceId)
+          .catch(() => null);
+        if (now?.status === "paid") return "in_progress";
+        if (now?.status !== "void") {
+          console.error(`Invoice ${invoiceId} not voided:`, e);
+          return "failed";
+        }
+      }
+    }
+  }
+  try {
+    await stripe.subscriptions.cancel(sub.id);
+  } catch (e) {
+    const now = await stripe.subscriptions.retrieve(sub.id).catch(() => null);
+    if (now && isLiveSubscription(now.status)) return "in_progress";
+    if (!now || !["canceled", "incomplete_expired"].includes(now.status)) {
+      console.error(`Subscription ${sub.id} not cancelled:`, e);
+      return "failed";
+    }
+  }
+  return "closed";
+}
+
+/**
+ * Whether an unpaid subscription charges exactly what one made now would:
+ * the billing metadata (months at sign-up, the charges and their dates, the
+ * end), the price and quantity, and the amount of its first invoice. A
+ * subscription without a start date has no billing metadata, nor may the
+ * one reused.
+ */
+function sameSubscriptionTerms(
+  sub: Stripe.Subscription,
+  now: {
+    billing: Record<string, string> | null;
+    unitAmount: number;
+    quantity: number;
+    amountDue: number;
+  },
+): boolean {
+  const meta = (sub.metadata ?? {}) as Record<string, string>;
+  if (now.billing) {
+    for (const [key, value] of Object.entries(now.billing))
+      if ((meta[key] ?? "") !== value) return false;
+  } else if (meta["billing"] === "course_start") return false;
+  const items = sub.items?.data ?? [];
+  if (items.length !== 1) return false;
+  const item = items[0]!;
+  if ((item.price?.unit_amount ?? null) !== now.unitAmount) return false;
+  if ((item.quantity ?? 1) !== now.quantity) return false;
+  const due = (
+    sub.latest_invoice as unknown as { amount_due?: number | null } | null
+  )?.amount_due;
+  return due === now.amountDue;
+}
+
+const paymentInProgress = (corsHeaders: Record<string, string>) =>
+  new Response(
+    JSON.stringify({
+      error: PAYMENT_IN_PROGRESS_ERROR,
+      code: "payment_in_progress",
+    }),
+    {
+      status: 409,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    },
+  );
+
+const PAYMENT_IN_PROGRESS_ERROR =
+  "Plata acestui curs e în curs (o confirmare de la bancă neterminată sau o plată care se procesează), așa că nu pornim alta. Termină plata începută sau așteaptă câteva minute, apoi reîncarcă pagina. Dacă nu se rezolvă, scrie-ne pe WhatsApp. / A payment for this course is in progress (an unfinished bank confirmation or a payment being processed), so we are not starting another one. Finish the payment you started or wait a few minutes, then reload the page. If it does not clear, message us on WhatsApp.";
 
 const SUBSCRIPTION_LIVE_ERROR =
   "Plata acestui curs este deja făcută sau în curs de confirmare, așa că nu mai e nimic de plătit aici. Vezi cursul în Contul meu sau scrie-ne pe WhatsApp. / This course is already paid, or the payment is being confirmed, so there is nothing more to pay here. See the course in My account or message us on WhatsApp.";

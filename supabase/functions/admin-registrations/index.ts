@@ -56,6 +56,8 @@ async function stripeFeeFor(stripe: Stripe, intentId: string): Promise<number> {
 }
 import {
   computeGroupCancelRefund,
+  signupInvoiceMonths,
+  splitSignupCharge,
   type GroupCharge,
 } from "../_shared/group-refund.ts";
 import {
@@ -70,10 +72,12 @@ import {
   CATCH_UP_PURPOSE,
   catchUpActionError,
   catchUpFromFilter,
+  catchUpPaymentInFlight,
   type CatchUpAction,
 } from "../_shared/catch-up-fee.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 import {
+  bucharestToday,
   groupMonths,
   monthsToCover,
   MANUAL_METHODS,
@@ -419,51 +423,83 @@ async function requestedCancellationAt(
 }
 
 /**
+ * The catch-up fee card payments of one sign-up (create-catch-up-payment),
+ * read from Stripe by the student's customer (the sign-up's own email).
+ * Empty when there is no Stripe key, no email or no customer: then no card
+ * payment can exist. A failure to read Stripe is thrown.
+ */
+async function catchUpCardPayments(
+  email: string | null | undefined,
+  registrationId: string,
+): Promise<{ stripe: Stripe | null; intents: Stripe.PaymentIntent[] }> {
+  const key = Deno.env.get("STRIPE_SECRET_KEY") || "";
+  const address = (email ?? "").trim();
+  if (!key || !address) return { stripe: null, intents: [] };
+  const stripe = new Stripe(key, { apiVersion: "2025-08-27.basil" });
+  const customers = await stripe.customers.list({ email: address, limit: 1 });
+  const customerId = customers.data[0]?.id;
+  if (!customerId) return { stripe, intents: [] };
+  const recent = await stripe.paymentIntents.list({
+    customer: customerId,
+    limit: 20,
+  });
+  return {
+    stripe,
+    intents: recent.data.filter(
+      (pi: Stripe.PaymentIntent) =>
+        pi.metadata?.purpose === CATCH_UP_PURPOSE &&
+        pi.metadata?.registration_id === registrationId,
+    ),
+  };
+}
+
+/**
  * Closes the catch-up fee payments a student opened by card and has not paid
  * (create-catch-up-payment), once the fee is paid in cash or by transfer, or
  * no longer owed: a tab left open could otherwise take the money a second
  * time. Best effort: a failure is logged and never stops the owner's action.
- * Returns how many were closed.
+ * Each payment is closed on its own, so one that cannot be (paid a moment
+ * ago, say) does not leave the others open. Returns how many were closed and
+ * which could not be (the ids, or "stripe" when Stripe could not be read).
  */
 async function closeOpenCatchUpPayments(
   email: string | null | undefined,
   registrationId: string,
-): Promise<number> {
-  const key = Deno.env.get("STRIPE_SECRET_KEY") || "";
-  const address = (email ?? "").trim();
-  if (!key || !address) return 0;
+): Promise<{ closed: number; failed: string[] }> {
+  let found: Awaited<ReturnType<typeof catchUpCardPayments>>;
   try {
-    const stripe = new Stripe(key, { apiVersion: "2025-08-27.basil" });
-    const customers = await stripe.customers.list({ email: address, limit: 1 });
-    const customerId = customers.data[0]?.id;
-    if (!customerId) return 0;
-    const recent = await stripe.paymentIntents.list({
-      customer: customerId,
-      limit: 20,
-    });
-    let closed = 0;
-    for (const pi of recent.data) {
-      if (
-        pi.metadata?.purpose !== CATCH_UP_PURPOSE ||
-        pi.metadata?.registration_id !== registrationId ||
-        ![
-          "requires_payment_method",
-          "requires_confirmation",
-          "requires_action",
-        ].includes(pi.status)
-      )
-        continue;
-      await stripe.paymentIntents.cancel(pi.id);
-      closed++;
-    }
-    return closed;
+    found = await catchUpCardPayments(email, registrationId);
   } catch (e) {
-    console.error("[admin-registrations] open catch-up payments not closed", {
+    console.error("[admin-registrations] open catch-up payments not read", {
       registrationId,
       e,
     });
-    return 0;
+    return { closed: 0, failed: ["stripe"] };
   }
+  let closed = 0;
+  const failed: string[] = [];
+  for (const pi of found.intents) {
+    if (
+      ![
+        "requires_payment_method",
+        "requires_confirmation",
+        "requires_action",
+      ].includes(pi.status)
+    )
+      continue;
+    try {
+      await found.stripe!.paymentIntents.cancel(pi.id);
+      closed++;
+    } catch (e) {
+      console.error("[admin-registrations] open catch-up payment not closed", {
+        registrationId,
+        paymentIntent: pi.id,
+        e,
+      });
+      failed.push(pi.id);
+    }
+  }
+  return { closed, failed };
 }
 
 /** Marks the credit a cancellation left, so it is written once per sign-up. */
@@ -5590,7 +5626,8 @@ Deno.serve(async (req) => {
           ? body.note.trim().slice(0, 500)
           : null;
       const provider = method ? cleanProvider(method, body.provider) : null;
-      const todayStr = new Date().toISOString().slice(0, 10);
+      // Today in Bucharest, as the date field offers it (not UTC).
+      const todayStr = bucharestToday();
       const paidOn =
         typeof body.paid_on === "string" &&
         /^\d{4}-\d{2}-\d{2}$/.test(body.paid_on)
@@ -6198,7 +6235,10 @@ Deno.serve(async (req) => {
         limit: 100,
         expand: ["data.payments"],
       });
-      const charges: GroupCharge[] = [];
+      // A sign-up invoice that paid several course months (a late joiner
+      // pays months 1 to the one under way: owner, 2 Dec 2026) is split
+      // into those months below, once the course start is known.
+      const paid: Array<{ charge: GroupCharge; signup: boolean }> = [];
       for (const inv of paidInvoices.data) {
         // deno-lint-ignore no-explicit-any
         const payments = ((inv as any).payments?.data ?? []) as any[];
@@ -6217,12 +6257,15 @@ Deno.serve(async (req) => {
         const paidAtUnix =
           // deno-lint-ignore no-explicit-any
           (inv as any).status_transitions?.paid_at ?? inv.created;
-        charges.push({
-          paymentId,
-          amountBani: inv.amount_paid,
-          refundedBani,
-          stripeFeeBani: await stripeFeeFor(stripe, paymentId),
-          chargedAt: new Date(paidAtUnix * 1000).toISOString(),
+        paid.push({
+          charge: {
+            paymentId,
+            amountBani: inv.amount_paid,
+            refundedBani,
+            stripeFeeBani: await stripeFeeFor(stripe, paymentId),
+            chargedAt: new Date(paidAtUnix * 1000).toISOString(),
+          },
+          signup: inv.billing_reason === "subscription_create",
         });
       }
 
@@ -6262,6 +6305,18 @@ Deno.serve(async (req) => {
           .filter((s) => marked.has(s.google_event_id))
           .map((s) => s.starts_at);
       }
+
+      // Each month of the sign-up invoice is a charge of its own, with its
+      // course month as its period, so the lessons of the month under way
+      // decide the amount at that month's price, not the whole invoice's.
+      const signupMonths = signupInvoiceMonths(
+        sub.metadata as Record<string, string> | undefined,
+      );
+      const charges: GroupCharge[] = paid.flatMap(({ charge, signup }) =>
+        signup
+          ? splitSignupCharge(charge, signupMonths, courseStartDate)
+          : [charge],
+      );
 
       const breakdown = computeGroupCancelRefund({
         charges,
@@ -6603,7 +6658,9 @@ Deno.serve(async (req) => {
         )
           ? String(body.method)
           : null;
-        const todayStr = new Date().toISOString().slice(0, 10);
+        // Today in Bucharest, as the date field offers it (not UTC: from
+        // midnight to 02:00/03:00 the two disagree).
+        const todayStr = bucharestToday();
         paidOn =
           typeof body.paid_on === "string" &&
           /^\d{4}-\d{2}-\d{2}$/.test(body.paid_on)
@@ -6647,6 +6704,55 @@ Deno.serve(async (req) => {
         );
       const wrong = catchUpActionError(step, reg.catch_up_fee_status);
       if (wrong) return jsonResponse({ error: wrong }, 409);
+      // Paid in cash while a card payment of it went through, or is going
+      // through, and is not recorded yet: that would be the fee taken twice.
+      // The same check the student's card payment makes
+      // (create-catch-up-payment), at any age here: one never recorded is
+      // looked at first.
+      if (step === "record") {
+        const { data: feeRows, error: feeRowsErr } = await supabase
+          .from("registration_payments")
+          .select("stripe_ref")
+          .eq("registration_id", id)
+          .eq("kind", CATCH_UP_KIND);
+        if (feeRowsErr) throw feeRowsErr;
+        const recorded = new Set<string>(
+          (feeRows ?? [])
+            .map((r: { stripe_ref: string | null }) => r.stripe_ref ?? "")
+            .filter(Boolean),
+        );
+        let cardPayments: Stripe.PaymentIntent[];
+        try {
+          cardPayments = (await catchUpCardPayments(reg.email, id)).intents;
+        } catch (e) {
+          console.error("[admin-registrations] catch-up card payments not read", {
+            registrationId: id,
+            e,
+          });
+          return jsonResponse(
+            {
+              error:
+                "Nu am putut verifica în Stripe dacă recuperarea a fost plătită cu cardul. Încearcă din nou peste un minut.",
+            },
+            502,
+          );
+        }
+        const inFlight = cardPayments.find((pi) =>
+          catchUpPaymentInFlight(pi, id, recorded, { withinMs: null }),
+        );
+        if (inFlight)
+          return jsonResponse(
+            {
+              error:
+                inFlight.status === "processing"
+                  ? "Cursantul plătește recuperarea cu cardul chiar acum (plata se procesează). Nu o înregistra și cash: așteaptă câteva minute și redeschide fișa."
+                  : "Recuperarea a fost deja plătită cu cardul pe site și plata se înregistrează. Nu o înregistra și cash: redeschide fișa peste câteva minute.",
+              code: "card_payment_in_flight",
+              payment_intent: inFlight.id,
+            },
+            409,
+          );
+      }
       const nowIso = new Date().toISOString();
       // The date the money arrived, at noon so no time zone moves the day.
       const paidAt = paidOn ? `${paidOn}T12:00:00.000Z` : nowIso;
@@ -6698,8 +6804,10 @@ Deno.serve(async (req) => {
       }
       // Paid outside the site, or no longer owed: a card payment the student
       // opened and did not finish is closed, so it cannot take the money too.
-      const closed =
-        step === "mark" ? 0 : await closeOpenCatchUpPayments(reg.email, id);
+      const { closed, failed: notClosed } =
+        step === "mark"
+          ? { closed: 0, failed: [] as string[] }
+          : await closeOpenCatchUpPayments(reg.email, id);
       await supabase.from("audit_logs").insert({
         actor: callerEmail!,
         action,
@@ -6717,11 +6825,21 @@ Deno.serve(async (req) => {
               }
             : {}),
           ...(closed ? { card_payments_closed: closed } : {}),
+          ...(notClosed.length ? { card_payments_not_closed: notClosed } : {}),
         },
       });
       return jsonResponse({
         success: true,
         catch_up_fee_status: patch.catch_up_fee_status,
+        // A card payment left open could still be paid: the owner is told
+        // to close it in Stripe.
+        ...(notClosed.length
+          ? {
+              warning:
+                "O plată cu cardul a recuperării, începută de cursant, nu a putut fi închisă. Închide-o din Stripe, ca să nu mai poată fi plătită.",
+              card_payments_not_closed: notClosed,
+            }
+          : {}),
       });
     }
 

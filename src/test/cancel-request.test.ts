@@ -337,3 +337,92 @@ describe("the statement and its time", () => {
     );
   });
 });
+
+/**
+ * Review of 2 Dec 2026: the catch-up fee is not the course's money, and a
+ * late joiner within the 14 days pays only for the lessons held since they
+ * joined.
+ */
+describe("the catch-up fee is left out", () => {
+  const fee = row({
+    kind: "catch_up",
+    method: "card_online",
+    amount_lei: 200,
+    month_from: null,
+    month_to: null,
+  });
+
+  it("nothing is promised about it, and paid by card it adds no Stripe fee", () => {
+    // Before the start, a course paid by transfer, the fee paid by card.
+    const out = preview({ at: "2026-08-28T10:00:00.000Z", rows: [row({}), fee] });
+    expect(out).toMatchObject({
+      case: "before_start",
+      paidLei: 500,
+      backLei: 500,
+      stripeFee: false,
+    });
+  });
+
+  it("within the 14 days: everything of the course comes back, not the fee", () => {
+    const S = lessons("2026-11-23", 32);
+    const out = preview({
+      signedUpAt: NEW,
+      courseStartDate: "2026-11-23",
+      sessionStarts: S,
+      rows: [row({ paid_at: NEW }), { ...fee, paid_at: NEW }],
+      at: "2026-11-27T10:00:00.000Z",
+    });
+    expect(out).toMatchObject({ case: "withdrawal", paidLei: 500, backLei: 500 });
+  });
+
+  it("after the test lessons: the months not started come back, the fee does not", () => {
+    const out = preview({
+      at: after(3),
+      rows: [row({ month_from: 1, month_to: 2, amount_lei: 1000 }), fee],
+    });
+    expect(out).toMatchObject({
+      case: "after_test_lessons",
+      paidLei: 1000,
+      backLei: 500,
+      stripeFee: false,
+    });
+  });
+});
+
+describe("a late joiner within the 14 days", () => {
+  // A1 online, 500 lei a month, course from Monday 23 Nov 2026, joined just
+  // before lesson 11 (month 2), paying months 1–2 at sign-up.
+  const S = lessons("2026-11-23", 32);
+  const joined = new Date(Date.parse(S[10]!) - 3_600_000).toISOString(); // before lesson 11
+  const base = {
+    signedUpAt: joined,
+    courseStartDate: "2026-11-23",
+    sessionStarts: S,
+    earlyStartRequested: true,
+    rows: [row({ month_from: 1, month_to: 2, amount_lei: 1000, paid_at: joined })],
+  };
+
+  it("keeps only the lessons held since joining, not those before", () => {
+    // Lessons 11 and 12 held since joining: 2 x 62.50.
+    const out = preview({
+      ...base,
+      at: new Date(Date.parse(S[11]!) + 60_000).toISOString(),
+    });
+    expect(out).toMatchObject({
+      case: "withdrawal",
+      lessonsHeld: 12,
+      keptLei: 125,
+      backLei: 875,
+    });
+  });
+
+  it("a sign-up before the start still keeps every lesson held", () => {
+    const out = preview({
+      ...base,
+      signedUpAt: NEW,
+      rows: [row({ paid_at: NEW })],
+      at: "2026-11-27T10:00:00.000Z",
+    });
+    expect(out).toMatchObject({ case: "withdrawal", keptLei: 125, backLei: 375 });
+  });
+});

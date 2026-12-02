@@ -445,7 +445,15 @@ serve(async (req) => {
         if (cohortErr) throw new Error("Could not read the group's start date");
         startDate = cohortRow?.start_date ?? null;
       }
-      const timing = groupBillingTiming({ startDate, monthsTotal });
+      // One moment for the dates and the idempotency key's hour: two
+      // requests in the same hour share a key, so they must send the same
+      // dates (group-billing-timing.ts works them out from that hour).
+      const nowMs = Date.now();
+      const timing = groupBillingTiming({
+        startDate,
+        monthsTotal,
+        now: new Date(nowMs),
+      });
       if (!timing.ok && timing.reason === "course_over") {
         return new Response(
           JSON.stringify({ error: COURSE_OVER_ERROR, code: "course_over" }),
@@ -521,7 +529,7 @@ serve(async (req) => {
         // idempotency layer to the dead session forever. "_course": the
         // course-start sessions never share a key with an earlier kind.
         {
-          idempotencyKey: `cos_sub_${registrationId}_${Math.floor(Date.now() / 3_600_000)}${replacedSuffix}${expiryKey}${planned ? `_course${planned.monthsAtSignup}` : ""}`,
+          idempotencyKey: `cos_sub_${registrationId}_${Math.floor(nowMs / 3_600_000)}${replacedSuffix}${expiryKey}${planned ? `_course${planned.monthsAtSignup}` : ""}`,
         },
       );
     } else {

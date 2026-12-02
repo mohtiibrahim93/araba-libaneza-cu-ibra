@@ -27,6 +27,7 @@
 //   after lesson 3: 5 not held → 312.50 credit, nothing back in money
 
 import { FULL_REFUND_DAYS, TEST_LESSONS, withinWithdrawal } from "./refund.ts";
+import { addMonths } from "./group-months.ts";
 
 export const BUCHAREST_TZ = "Europe/Bucharest";
 
@@ -41,6 +42,14 @@ export interface GroupCharge {
   stripeFeeBani?: number;
   /** When the charge was made, ISO. */
   chargedAt: string;
+  /**
+   * The billing period this charge paid for, ISO, when it is known apart
+   * from the charge date: each course month of a sign-up invoice
+   * (splitSignupCharge). Without it the period runs from the charge to the
+   * next one.
+   */
+  periodStart?: string | null;
+  periodEnd?: string | null;
 }
 
 export interface GroupCancelInput {
@@ -57,7 +66,12 @@ export interface GroupCancelInput {
   currentPeriodEnd?: string | null;
   /** When the cancellation is made, ISO. Defaults to now. */
   cancelledAt?: string | null;
-  /** When the sign-up was made, ISO: the withdrawal period counts from it. */
+  /**
+   * When the sign-up was made, ISO: the withdrawal period counts from it,
+   * and within it only the lessons held from then on were given to the
+   * student (someone who joined a group under way did not have the earlier
+   * ones).
+   */
   signedUpAt?: string | null;
   /** Days of the right of withdrawal; omit or 0 under the earlier Terms. */
   withdrawalDays?: number | null;
@@ -149,6 +163,100 @@ const remaining = (c: GroupCharge) =>
 const feeOf = (c: GroupCharge) =>
   Math.max(0, Math.round(Number(c.stripeFeeBani) || 0));
 
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The instant a Bucharest calendar day ("YYYY-MM-DD") begins, ISO. */
+export function bucharestDayStart(date: string): string {
+  const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
+  // Bucharest is UTC+2 in winter and UTC+3 in summer: midnight there is
+  // 21:00 or 22:00 UTC the day before.
+  const summer = Date.UTC(y, m - 1, d) - 3 * 3_600_000;
+  const at = bucharestDate(summer) === date ? summer : summer + 3_600_000;
+  return new Date(at).toISOString();
+}
+
+/**
+ * The course months a sign-up invoice paid, from its subscription's Stripe
+ * metadata (group-billing-timing.ts): signup_months months from first_month.
+ * New sign-ups carry first_month 1 (months 1 to the one under way, the
+ * months missed included); those made from 29 Nov to 2 Dec 2026 paid from
+ * the month joined (first_month = that month; joined_month when first_month
+ * is missing). [] when the metadata says nothing (a subscription made before
+ * billing followed the course): the invoice is one month, as before.
+ */
+export function signupInvoiceMonths(
+  meta: Record<string, string | undefined> | null | undefined,
+): number[] {
+  if (!meta || meta["billing"] !== "course_start") return [];
+  const int = (v: string | undefined) => {
+    const n = Number.parseInt(String(v ?? ""), 10);
+    return Number.isFinite(n) && n >= 1 ? n : null;
+  };
+  const count = int(meta["signup_months"]);
+  const first = int(meta["first_month"]) ?? int(meta["joined_month"]) ?? 1;
+  const total = int(meta["months_total"]);
+  if (!count) return [];
+  const last = Math.min(first + count - 1, total ?? 60, 60);
+  const out: number[] = [];
+  for (let m = first; m <= last; m++) out.push(m);
+  return out;
+}
+
+/**
+ * A sign-up invoice as the course months it paid (owner, 2 Dec 2026: a late
+ * joiner pays months 1 to the one under way at sign-up): one charge per
+ * month, each a share of the invoice (amount / k; the last takes what
+ * rounding leaves) with the same paymentId, charged at the same moment, and
+ * each with its own course month as its period: from the course start plus
+ * m−1 months to the start plus m months (Bucharest days). A refund already
+ * made on the invoice is taken off the latest months first; the Stripe fee
+ * is shared like the amount. Without months or a start date it is the one
+ * charge it was.
+ */
+export function splitSignupCharge(
+  charge: GroupCharge,
+  months: number[],
+  courseStartDate: string | null | undefined,
+): GroupCharge[] {
+  const start = String(courseStartDate ?? "").slice(0, 10);
+  if (months.length === 0 || !DATE.test(start)) return [charge];
+  const k = months.length;
+  const share = (total: number) => {
+    const each = Math.floor(total / k);
+    return months.map((_, i) => (i === k - 1 ? total - each * (k - 1) : each));
+  };
+  const amounts = share(Math.max(0, Math.round(charge.amountBani)));
+  const fees = share(feeOf(charge));
+  let refunded = Math.max(0, Math.round(charge.refundedBani ?? 0));
+  const refunds = new Array<number>(k).fill(0);
+  for (let i = k - 1; i >= 0 && refunded > 0; i--) {
+    const take = Math.min(refunded, amounts[i]!);
+    refunds[i] = take;
+    refunded -= take;
+  }
+  return months.map((m, i) => ({
+    paymentId: charge.paymentId,
+    amountBani: amounts[i]!,
+    refundedBani: refunds[i]!,
+    stripeFeeBani: fees[i]!,
+    chargedAt: charge.chargedAt,
+    periodStart: bucharestDayStart(addMonths(start, m - 1)),
+    periodEnd: bucharestDayStart(addMonths(start, m)),
+  }));
+}
+
+/** One refund line per Stripe payment (a sign-up invoice split by month is one payment). */
+function byPayment(lines: GroupRefundLine[]): GroupRefundLine[] {
+  const out: GroupRefundLine[] = [];
+  for (const line of lines) {
+    if (line.amountBani <= 0) continue;
+    const same = out.find((l) => l.paymentId === line.paymentId);
+    if (same) same.amountBani += line.amountBani;
+    else out.push({ ...line });
+  }
+  return out;
+}
+
 /**
  * Applies the owner's rule. Pure: the same numbers give the same answer.
  * Every amount is in bani and rounded to whole bani.
@@ -159,9 +267,35 @@ export function computeGroupCancelRefund(
   const cancelledAt = input.cancelledAt ?? new Date().toISOString();
   const cancelMs = Date.parse(cancelledAt);
   const cancelDate = bucharestDate(cancelledAt);
+  // In the order paid; the months of one sign-up invoice in course order.
+  const periodMs = (c: GroupCharge) =>
+    c.periodStart ? Date.parse(c.periodStart) : Date.parse(c.chargedAt);
   const charges = input.charges
     .filter((c) => c.paymentId && Date.parse(c.chargedAt) <= cancelMs)
-    .sort((a, b) => Date.parse(a.chargedAt) - Date.parse(b.chargedAt));
+    .sort(
+      (a, b) =>
+        Date.parse(a.chargedAt) - Date.parse(b.chargedAt) ||
+        periodMs(a) - periodMs(b),
+    );
+  // The period a charge paid for: its own when known, else from the charge
+  // to the next charge (the latest: to currentPeriodEnd, or one month).
+  const periodOf = (c: GroupCharge): { from: number; to: number } => {
+    const ownFrom = c.periodStart ? Date.parse(c.periodStart) : Number.NaN;
+    const ownTo = c.periodEnd ? Date.parse(c.periodEnd) : Number.NaN;
+    if (Number.isFinite(ownFrom) && Number.isFinite(ownTo) && ownTo > ownFrom)
+      return { from: ownFrom, to: ownTo };
+    const from = Date.parse(c.chargedAt);
+    const next = charges.find((n) => Date.parse(n.chargedAt) > from);
+    if (next) return { from, to: Date.parse(next.chargedAt) };
+    return {
+      from,
+      to: Date.parse(
+        input.currentPeriodEnd && Date.parse(input.currentPeriodEnd) > from
+          ? input.currentPeriodEnd
+          : addOneMonth(c.chargedAt),
+      ),
+    };
+  };
 
   const daysBeforeStart = input.courseStartDate
     ? calendarDaysBetween(cancelDate, input.courseStartDate)
@@ -195,44 +329,57 @@ export function computeGroupCancelRefund(
 
   // The right of withdrawal (Terms, section 4; refund.ts) comes first: inside
   // its 14 days everything paid goes back, with no Stripe fee kept. Lessons
-  // held are kept only when the student expressly asked to start early.
+  // held are kept only when the student expressly asked to start early, and
+  // only those held since the sign-up (a late joiner was not given the
+  // earlier ones), each at its own month's price.
   if (withinWithdrawal(input.signedUpAt, cancelledAt, input.withdrawalDays)) {
     const latest = charges[charges.length - 1]!;
     const times = input.sessionStarts
       .map((s) => Date.parse(s))
       .filter((t) => Number.isFinite(t));
-    const from = Date.parse(latest.chargedAt);
-    const to = Date.parse(
-      input.currentPeriodEnd && Date.parse(input.currentPeriodEnd) > from
-        ? input.currentPeriodEnd
-        : addOneMonth(latest.chargedAt),
-    );
-    const inMonth = times.filter((t) => t >= from && t < to);
-    const held = inMonth.filter((t) => t <= cancelMs && !excused.has(t)).length;
-    const kept =
-      input.startedAtRequest && inMonth.length > 0
-        ? Math.round((remaining(latest) * held) / inMonth.length)
-        : 0;
+    const signedUpMs = input.signedUpAt
+      ? Date.parse(input.signedUpAt)
+      : Number.NaN;
+    const givenFrom = Number.isFinite(signedUpMs) ? signedUpMs : -Infinity;
     const refunds: GroupRefundLine[] = [];
     let charged = 0;
+    let kept = 0;
+    let heldTotal = 0;
+    let latestInMonth = 0;
+    let latestHeld = 0;
     for (const c of charges) {
+      const { from, to } = periodOf(c);
+      const inMonth = times.filter((t) => t >= from && t < to);
+      const held = inMonth.filter(
+        (t) => t >= givenFrom && t <= cancelMs && !excused.has(t),
+      ).length;
+      heldTotal += held;
+      if (c === latest) {
+        latestInMonth = inMonth.length;
+        latestHeld = held;
+      }
       const amount = remaining(c);
       if (amount <= 0) continue;
+      const keep =
+        input.startedAtRequest && inMonth.length > 0
+          ? Math.min(amount, Math.round((amount * held) / inMonth.length))
+          : 0;
       charged += amount;
-      const back = c === latest ? amount - kept : amount;
-      if (back > 0) refunds.push({ paymentId: c.paymentId, amountBani: back });
+      kept += keep;
+      if (amount - keep > 0)
+        refunds.push({ paymentId: c.paymentId, amountBani: amount - keep });
     }
     return {
       ...empty,
       case: "withdrawal",
       courseLessonsHeld: times.filter((t) => t <= cancelMs).length,
-      lessonsInMonth: inMonth.length,
-      lessonsHeld: held,
-      lessonsNotHeld: inMonth.length - held,
+      lessonsInMonth: latestInMonth,
+      lessonsHeld: heldTotal,
+      lessonsNotHeld: Math.max(0, latestInMonth - latestHeld),
       chargedBani: charged,
       eligibleBani: charged - kept,
       refundBani: charged - kept,
-      refunds,
+      refunds: byPayment(refunds),
     };
   }
 
@@ -261,20 +408,17 @@ export function computeGroupCancelRefund(
       eligibleBani: charged,
       feeBani: fee,
       refundBani: charged - fee,
-      refunds,
+      refunds: byPayment(refunds),
     };
   }
 
-  // Started (or no start date known): only the month now paid for counts.
+  // Started (or no start date known): only the month now paid for counts:
+  // the latest one paid (for a sign-up invoice that paid several months,
+  // its last month, with that month's own lessons and price).
   const current = charges[charges.length - 1]!;
-  const periodStart = current.chargedAt;
-  const periodEnd =
-    input.currentPeriodEnd &&
-    Date.parse(input.currentPeriodEnd) > Date.parse(periodStart)
-      ? input.currentPeriodEnd
-      : addOneMonth(periodStart);
-  const startMs = Date.parse(periodStart);
-  const endMs = Date.parse(periodEnd);
+  const { from: startMs, to: endMs } = periodOf(current);
+  const periodStart = new Date(startMs).toISOString();
+  const periodEnd = new Date(endMs).toISOString();
   const times = input.sessionStarts
     .map((s) => Date.parse(s))
     .filter((t) => Number.isFinite(t));

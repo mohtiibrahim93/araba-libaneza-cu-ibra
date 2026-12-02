@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { invokeAdmin } from "@/lib/adminAuth";
+import { adminErrorText, invokeAdmin } from "@/lib/adminAuth";
 import { toast } from "@/hooks/use-toast";
 import { CATCH_UP_FEE_LEI } from "../../../supabase/functions/_shared/prices";
 import {
@@ -111,8 +111,15 @@ export default function CatchUpFee({
         success?: boolean;
         catch_up_fee_status?: string;
         error?: string;
+        warning?: string;
       }>({ action, id: row.id, ...extra });
-      if (error || data?.error || data?.success !== true)
+      // A refusal (409: already paid, or a card payment of it under way)
+      // comes back as an error: its own message is shown, not a generic one.
+      if (error)
+        throw new Error(
+          (await adminErrorText(error)) || data?.error || "Nu am putut salva.",
+        );
+      if (data?.error || data?.success !== true)
         throw new Error(data?.error || "Nu am putut salva.");
       setStatus(catchUpStatusOf(data.catch_up_fee_status));
       setRecording(false);
@@ -125,6 +132,9 @@ export default function CatchUpFee({
               ? `${row.name}: recuperarea nu mai e de plătit`
               : `${row.name}: recuperare plătită (${CATCH_UP_FEE_LEI} lei, ${MONTH_METHOD_LABELS[method!]})`,
       });
+      // Saved, but a card payment the student opened could not be closed.
+      if (data.warning)
+        toast({ title: data.warning, variant: "destructive" });
       onDone?.();
     } catch (err) {
       toast({

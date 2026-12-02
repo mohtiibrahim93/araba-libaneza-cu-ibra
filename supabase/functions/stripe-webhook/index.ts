@@ -4,9 +4,11 @@ import { flagOverCapacity } from "../_shared/group-holds.ts";
 import { recordOnlineGroupMonths } from "../_shared/group-online-months.ts";
 import { GROUP_MONTH_PURPOSE } from "../_shared/month-payment.ts";
 import {
+  CATCH_UP_KIND,
   CATCH_UP_PURPOSE,
   recordCatchUpPayment,
 } from "../_shared/catch-up-fee.ts";
+import { isLiveSubscription } from "../_shared/subscription-status.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
@@ -141,6 +143,84 @@ async function bookPrivateLessons(
       ),
     );
   }
+}
+
+/** Audit action: a sign-up's money came in on a subscription it does not point at. */
+const SECOND_SUBSCRIPTION_PAID = "second_subscription_paid";
+
+/**
+ * A paid subscription that no sign-up holds, recorded on the sign-up its
+ * metadata names. A sign-up with no subscription saved takes this one; a
+ * sign-up that points at another subscription keeps pointing at it (its own
+ * charges follow that one), is marked paid (the money arrived) and an audit
+ * entry tells the owner a second subscription was paid, to refund or cancel
+ * one of them. Returns the rows marked paid and whether it was the second
+ * case. Failures are thrown: this is the only record of the money.
+ */
+async function paySubscriptionOwner(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  input: {
+    registrationId: string;
+    subId: string;
+    paidPatch: Record<string, unknown>;
+    /** Written only when the sign-up takes this subscription as its own. */
+    linkPatch: Record<string, unknown>;
+    alert: Record<string, unknown>;
+  },
+): Promise<{
+  rows: Array<{ id: string; form_type: string | null }>;
+  elsewhere: boolean;
+}> {
+  const { data: reg, error: regErr } = await supabase
+    .from("registrations")
+    .select("id, stripe_subscription_id")
+    .eq("id", input.registrationId)
+    .maybeSingle();
+  if (regErr) throw regErr;
+  if (!reg) return { rows: [], elsewhere: false };
+  const stored: string | null = reg.stripe_subscription_id ?? null;
+  const elsewhere = !!stored && stored !== input.subId;
+  let update = supabase
+    .from("registrations")
+    .update(
+      elsewhere
+        ? input.paidPatch
+        : {
+            ...input.paidPatch,
+            ...input.linkPatch,
+            stripe_subscription_id: input.subId,
+          },
+    )
+    .eq("id", reg.id);
+  // Only from what was just read: a subscription saved in between is not
+  // overwritten (the event fails and is read again on Stripe's retry).
+  update = stored
+    ? update.eq("stripe_subscription_id", stored)
+    : update.is("stripe_subscription_id", null);
+  const { data: rows, error } = await update.select("id, form_type");
+  if (error) throw error;
+  if (!(rows ?? []).length)
+    throw new Error(
+      `Registration ${reg.id}: its subscription changed while ${input.subId} was being recorded`,
+    );
+  if (elsewhere) {
+    console.error(
+      `Registration ${reg.id}: paid on ${input.subId}, but it points at ${stored}`,
+    );
+    const { error: auditErr } = await supabase.from("audit_logs").insert({
+      actor: "system",
+      action: SECOND_SUBSCRIPTION_PAID,
+      registration_id: reg.id,
+      details: {
+        paid_subscription: input.subId,
+        registration_subscription: stored,
+        ...input.alert,
+      },
+    });
+    if (auditErr) throw auditErr;
+  }
+  return { rows: rows ?? [], elsewhere };
 }
 
 serve(async (req) => {
@@ -456,6 +536,9 @@ serve(async (req) => {
         let monthsPaid: number | null = null;
         let paidInvoiceList: Stripe.Invoice[] = [];
         let subscriptionStatus: string | null = null;
+        // The sign-up the subscription itself names (create-checkout-session
+        // puts it in subscription_data.metadata).
+        let subscriptionRegistrationId: string | null = null;
         if (session.mode === "subscription" && subId) {
           const rawMonths = Number.parseInt(
             String(session.metadata?.months_total ?? ""),
@@ -471,6 +554,7 @@ serve(async (req) => {
             // runs, a live, paid subscription like "active"; "canceled" if
             // it has already ended), never a guess.
             subscriptionStatus = sub.status;
+            subscriptionRegistrationId = sub.metadata?.registration_id || null;
             const planned = Number.parseInt(
               String(sub.metadata?.cancel_at ?? ""),
               10,
@@ -531,24 +615,37 @@ serve(async (req) => {
           }
         }
 
-        const { data: updated, error: updateError } = await supabase
+        // The subscription the sign-up held before this one: if it is live
+        // (paid) too, two subscriptions were paid for one sign-up.
+        let previousSubscription: string | null = null;
+        if (subId) {
+          const { data: before } = await supabase
+            .from("registrations")
+            .select("stripe_subscription_id")
+            .eq(matchColumn, matchValue)
+            .maybeSingle();
+          previousSubscription = before?.stripe_subscription_id ?? null;
+        }
+
+        const sessionPatch = {
+          payment_status: "paid",
+          paid_at: new Date().toISOString(),
+          lead_status: "converted",
+          stripe_session_id: sessionId,
+          ...(subId
+            ? {
+                stripe_subscription_id: subId,
+                ...(subscriptionStatus
+                  ? { subscription_status: subscriptionStatus }
+                  : {}),
+              }
+            : {}),
+          ...(monthsTotal ? { months_total: monthsTotal } : {}),
+          ...(monthsPaid ? { months_paid: monthsPaid } : {}),
+        };
+        let { data: updated, error: updateError } = await supabase
           .from("registrations")
-          .update({
-            payment_status: "paid",
-            paid_at: new Date().toISOString(),
-            lead_status: "converted",
-            stripe_session_id: sessionId,
-            ...(subId
-              ? {
-                  stripe_subscription_id: subId,
-                  ...(subscriptionStatus
-                    ? { subscription_status: subscriptionStatus }
-                    : {}),
-                }
-              : {}),
-            ...(monthsTotal ? { months_total: monthsTotal } : {}),
-            ...(monthsPaid ? { months_paid: monthsPaid } : {}),
-          })
+          .update(sessionPatch)
           .eq(matchColumn, matchValue)
           .select("id, email, name, phone, language, form_type")
           .maybeSingle();
@@ -557,6 +654,29 @@ serve(async (req) => {
           console.error("Failed to mark registration as paid:", updateError);
           throw updateError;
         }
+        // Not found by the session: the sign-up the subscription names.
+        if (
+          !updated &&
+          subscriptionRegistrationId &&
+          !(matchColumn === "id" && matchValue === subscriptionRegistrationId)
+        ) {
+          const { data: before } = await supabase
+            .from("registrations")
+            .select("stripe_subscription_id")
+            .eq("id", subscriptionRegistrationId)
+            .maybeSingle();
+          previousSubscription = before?.stripe_subscription_id ?? null;
+          ({ data: updated, error: updateError } = await supabase
+            .from("registrations")
+            .update(sessionPatch)
+            .eq("id", subscriptionRegistrationId)
+            .select("id, email, name, phone, language, form_type")
+            .maybeSingle());
+          if (updateError) {
+            console.error("Failed to mark registration as paid:", updateError);
+            throw updateError;
+          }
+        }
 
         if (!updated) {
           console.warn(
@@ -564,6 +684,50 @@ serve(async (req) => {
           );
         } else {
           console.log(`Registration ${updated.id} marked as paid`);
+        }
+        if (
+          updated &&
+          subId &&
+          previousSubscription &&
+          previousSubscription.startsWith("sub_") &&
+          previousSubscription !== subId
+        ) {
+          let previousStatus = "unread";
+          try {
+            previousStatus = (
+              await stripe.subscriptions.retrieve(previousSubscription)
+            ).status;
+          } catch (e) {
+            console.warn(
+              `Subscription ${previousSubscription}: status not read`,
+              e,
+            );
+          }
+          // Live (paid, or being charged), or not known: the owner is told.
+          // One that ended unpaid was simply replaced.
+          if (
+            previousStatus === "unread" ||
+            isLiveSubscription(previousStatus)
+          ) {
+            const { error: auditErr } = await supabase
+              .from("audit_logs")
+              .insert({
+                actor: "system",
+                action: SECOND_SUBSCRIPTION_PAID,
+                registration_id: updated.id,
+                details: {
+                  paid_subscription: subId,
+                  registration_subscription: previousSubscription,
+                  registration_subscription_status: previousStatus,
+                  session: sessionId,
+                },
+              });
+            if (auditErr)
+              console.error(
+                `Registration ${updated.id}: second subscription not audited`,
+                auditErr,
+              );
+          }
         }
 
         // Private lessons: the day and time were picked before paying, and are
@@ -685,9 +849,22 @@ serve(async (req) => {
         // money: payment_status, the months and the seat are not touched.
         // The only record of the money, so a failure is thrown and Stripe
         // sends the event again; stripe_ref keeps a repeat from recording it
-        // twice.
+        // twice. Stripe does not keep events in order: the payment is read
+        // again, and one already refunded in full is recorded as refunded.
         if (intent.metadata?.purpose === CATCH_UP_PURPOSE) {
-          if (intent.metadata?.registration_id)
+          if (intent.metadata?.registration_id) {
+            // Unread, a refund that came first would be overwritten by
+            // "paid": fail the event so Stripe sends it again.
+            const current = await stripe.paymentIntents.retrieve(intent.id, {
+              expand: ["latest_charge"],
+            });
+            const charge = current.latest_charge;
+            const refunded =
+              !!charge &&
+              typeof charge === "object" &&
+              (charge.refunded === true ||
+                (charge.amount > 0 &&
+                  (charge.amount_refunded ?? 0) >= charge.amount));
             await recordCatchUpPayment(
               supabase,
               intent.metadata.registration_id,
@@ -695,9 +872,10 @@ serve(async (req) => {
                 ref: intent.id,
                 amountLei: (intent.amount_received || intent.amount) / 100,
                 paidAt: new Date(event.created * 1000).toISOString(),
+                refunded,
               },
             );
-          else
+          } else
             console.error(
               `Catch-up payment ${intent.id} carries no registration id`,
             );
@@ -842,19 +1020,27 @@ serve(async (req) => {
         // it has ended. "active" only when Stripe cannot be read: an invoice
         // was just paid.
         let subscriptionStatus = "active";
+        let subscriptionMeta: Record<string, string> = {};
         try {
-          subscriptionStatus = (await stripe.subscriptions.retrieve(subId))
-            .status;
+          const current = await stripe.subscriptions.retrieve(subId);
+          subscriptionStatus = current.status;
+          subscriptionMeta = (current.metadata ?? {}) as Record<
+            string,
+            string
+          >;
         } catch (e) {
           console.warn(`Subscription ${subId}: status not re-read`, e);
         }
 
-        const { data: paidRows, error: updateError } = await supabase
+        const paidPatch = {
+          payment_status: "paid",
+          paid_at: new Date().toISOString(),
+          lead_status: "converted",
+        };
+        let { data: paidRows, error: updateError } = await supabase
           .from("registrations")
           .update({
-            payment_status: "paid",
-            paid_at: new Date().toISOString(),
-            lead_status: "converted",
+            ...paidPatch,
             months_paid: monthsPaid,
             subscription_status: subscriptionStatus,
           })
@@ -864,7 +1050,44 @@ serve(async (req) => {
           console.error("Failed to record invoice.paid:", updateError);
           throw updateError;
         }
-        // Each paid invoice is one month, "Card online".
+        // No sign-up holds this subscription: one replaced by a newer one
+        // (create-subscription) and still paid from a tab left open, or one
+        // whose id was never saved. The money is the sign-up's all the same
+        // (the subscription's own metadata names it): recorded there, never
+        // dropped. When the sign-up points at another subscription, it keeps
+        // pointing at it, and the owner is told two were made and this one
+        // was paid (audit "second_subscription_paid").
+        let paidElsewhere = false;
+        if ((paidRows ?? []).length === 0) {
+          const registrationId =
+            invoiceSubscriptionMetadata(invoice).registration_id ||
+            subscriptionMeta.registration_id ||
+            "";
+          const fallback = registrationId
+            ? await paySubscriptionOwner(supabase, {
+                registrationId,
+                subId,
+                paidPatch,
+                linkPatch: {
+                  months_paid: monthsPaid,
+                  subscription_status: subscriptionStatus,
+                },
+                alert: {
+                  invoice: invoice.id ?? null,
+                  amount_lei: (invoice.amount_paid ?? 0) / 100,
+                },
+              })
+            : null;
+          paidRows = fallback?.rows ?? [];
+          paidElsewhere = fallback?.elsewhere ?? false;
+          if (!paidRows.length)
+            console.warn(
+              `Invoice ${invoice.id}: no registration for subscription ${subId}`,
+            );
+        }
+        // Each paid invoice is one month, "Card online". Paid on a
+        // subscription the sign-up no longer points at, this is the only
+        // record of the money: a failure is thrown, so Stripe sends it again.
         for (const row of (paidRows ?? []) as {
           id: string;
           form_type: string | null;
@@ -875,6 +1098,7 @@ serve(async (req) => {
               row.id,
               toRecord.map(invoiceAsPayment),
               "one_month_each",
+              paidElsewhere ? { rethrow: true } : {},
             );
         // The first payment is when the seat is taken; later months change
         // nothing about the group's size.
@@ -972,19 +1196,17 @@ serve(async (req) => {
         // Find the registration however it was paid: the embedded card form
         // and /checkout use a PaymentIntent (registration id in its metadata,
         // stripe_session_id = the intent id); hosted Checkout uses a session.
-        let registrationId: string | null = null;
-        let noShowFee = false;
-        let monthPayment = false;
-        let catchUpFee = false;
-        try {
-          const intent = await stripe.paymentIntents.retrieve(intentId);
-          registrationId = intent.metadata?.registration_id || null;
-          noShowFee = intent.metadata?.purpose === "trial_no_show_fee";
-          monthPayment = intent.metadata?.purpose === GROUP_MONTH_PURPOSE;
-          catchUpFee = intent.metadata?.purpose === CATCH_UP_PURPOSE;
-        } catch (e) {
-          console.warn(`Refund: could not read PaymentIntent ${intentId}`, e);
-        }
+        // What was refunded is on the PaymentIntent (its purpose and
+        // sign-up). Unread, a catch-up fee or a month paid from the account
+        // would be taken for the sign-up's own payment, or found nowhere and
+        // dropped: fail the event (the catch below releases its claim) so
+        // Stripe sends it again.
+        const intent = await stripe.paymentIntents.retrieve(intentId);
+        let registrationId: string | null =
+          intent.metadata?.registration_id || null;
+        const noShowFee = intent.metadata?.purpose === "trial_no_show_fee";
+        const monthPayment = intent.metadata?.purpose === GROUP_MONTH_PURPOSE;
+        const catchUpFee = intent.metadata?.purpose === CATCH_UP_PURPOSE;
         if (!registrationId) {
           const { data: byIntent } = await supabase
             .from("registrations")
@@ -1029,15 +1251,32 @@ serve(async (req) => {
         }
         // A refunded catch-up fee is not the sign-up's money: in full, the fee
         // reads "refunded"; payment_status and the refund columns of the
-        // course stay as they are.
+        // course stay as they are. Only when this payment is the one that
+        // settled it (its paid_at is the fee's): a second payment refunded
+        // after the fee was paid in cash leaves the fee paid. A refund that
+        // arrives before the payment is recorded changes nothing here; the
+        // payment is then recorded as refunded (recordCatchUpPayment).
+        // Partial refunds of the fee are not tracked (the row keeps the full
+        // amount); the owner sees them in Stripe.
         if (catchUpFee) {
           if (charge.amount_refunded >= charge.amount) {
-            const { error: feeErr } = await supabase
-              .from("registrations")
-              .update({ catch_up_fee_status: "refunded" })
-              .eq("id", registrationId)
-              .eq("catch_up_fee_status", "paid");
-            if (feeErr) throw feeErr;
+            const { data: feeRow, error: rowErr } = await supabase
+              .from("registration_payments")
+              .select("paid_at")
+              .eq("registration_id", registrationId)
+              .eq("kind", CATCH_UP_KIND)
+              .eq("stripe_ref", intentId)
+              .maybeSingle();
+            if (rowErr) throw rowErr;
+            if (feeRow?.paid_at) {
+              const { error: feeErr } = await supabase
+                .from("registrations")
+                .update({ catch_up_fee_status: "refunded" })
+                .eq("id", registrationId)
+                .eq("catch_up_fee_status", "paid")
+                .eq("catch_up_fee_paid_at", feeRow.paid_at);
+              if (feeErr) throw feeErr;
+            }
           }
           break;
         }

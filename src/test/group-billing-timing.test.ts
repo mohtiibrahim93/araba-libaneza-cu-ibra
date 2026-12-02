@@ -185,9 +185,39 @@ describe("when a monthly group subscription charges", () => {
     expect(t.joinedMonth).toBe(4);
     expect(t.monthsAtSignup).toBe(4);
     expect(t.charges).toBe(1);
-    // 10 May 12:10, rounded up to the hour, so a retry sends the same values.
-    expect(t.trialEnd).toBe(Date.parse("2027-05-10T13:00:00Z") / 1000);
+    // 48 h 10 min from the end of the hour now is in (13:00), rounded up to
+    // the hour: 10 May 14:00.
+    expect(t.trialEnd).toBe(Date.parse("2027-05-10T14:00:00Z") / 1000);
     expect(t.cancelAt).toBe(t.trialEnd);
+  });
+
+  it("no charge left: every request in the same hour (the idempotency key's) sends the same dates", () => {
+    // create-checkout-session keys its Stripe request by the hour; a second
+    // request in that hour with another trial_end would be refused by Stripe.
+    const hour = [
+      "2027-05-08T12:00:00Z",
+      "2027-05-08T12:00:01Z",
+      "2027-05-08T12:30:00Z",
+      "2027-05-08T12:59:59.999Z",
+    ].map((now) => plan("2027-01-09", 4, now));
+    for (const t of hour) {
+      expect(t.trialEnd).toBe(hour[0]!.trialEnd);
+      expect(t.cancelAt).toBe(hour[0]!.cancelAt);
+    }
+    // Still at least the minimum away from the last moment of the hour.
+    expect(
+      hour[0]!.trialEnd * 1000 - Date.parse("2027-05-08T12:59:59.999Z"),
+    ).toBeGreaterThanOrEqual(MIN_FIRST_CHARGE_LEAD_MS);
+    // The next hour moves on by an hour.
+    expect(plan("2027-01-09", 4, "2027-05-08T13:00:00Z").trialEnd).toBe(
+      hour[0]!.trialEnd + 3600,
+    );
+  });
+
+  it("create-checkout-session works the dates out from the moment its key's hour comes from", () => {
+    const fn = read("supabase/functions/create-checkout-session/index.ts");
+    expect(fn).toContain("now: new Date(nowMs)");
+    expect(fn).toContain("Math.floor(nowMs / 3_600_000)");
   });
 
   it("a course whose last month has ended is not charged", () => {
@@ -302,7 +332,9 @@ describe("the subscriptions are built from it", () => {
 
   it("the hosted Checkout fallback does the same, within Checkout's 48 hours", () => {
     const src = read("supabase/functions/create-checkout-session/index.ts");
-    expect(src).toContain("groupBillingTiming({ startDate, monthsTotal })");
+    expect(src).toMatch(
+      /groupBillingTiming\(\{\s*startDate,\s*monthsTotal,\s*now: new Date\(nowMs\),\s*\}\)/,
+    );
     expect(src).toContain("trial_end: planned.trialEnd");
     expect(src).toContain("quantity: quantity * planned.monthsAtSignup");
     expect(src).toContain("billingMetadata(planned)");

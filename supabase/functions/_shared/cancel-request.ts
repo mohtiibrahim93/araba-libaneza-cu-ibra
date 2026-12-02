@@ -27,9 +27,16 @@
 // example ("8 lecții pe lună (62,50 lei pe lecție)"): lessons 1-8 are month 1,
 // 9-16 month 2, and so on. A lesson counts as held once it has started. A
 // lesson the owner excused for this student (an absence for a serious
-// reason, section 4 "Absențe") counts as not held for them.
+// reason, section 4 "Absențe") counts as not held for them. Within the 14
+// days, the lessons kept are only those held since the sign-up: someone who
+// joined a group under way was not given the ones before.
+//
+// The catch-up fee (kind "catch_up", catch-up-fee.ts) is not the course's
+// money: it is left out of every amount here, and nothing is said about it
+// (what happens to it on a withdrawal is for the owner to decide).
 
 import type { MonthPaymentRow } from "./group-months.ts";
+import { isCatchUpPayment } from "./catch-up-fee.ts";
 import {
   CANCEL_FEE_RATE,
   LESSONS_PER_MONTH,
@@ -140,7 +147,10 @@ export type CancelCase =
 export interface CancelPreview {
   case: CancelCase;
   rules: "new" | "old";
-  /** Money recorded on the sign-up, in lei. A month granted for free is not money. */
+  /**
+   * The course's money recorded on the sign-up, in lei. A month granted for
+   * free is not money; the catch-up fee is not the course's.
+   */
   paidLei: number;
   /** Lessons of the group held so far. */
   lessonsHeld: number;
@@ -156,7 +166,10 @@ export interface CancelPreview {
   cancelFeeLei: number;
   /** Money back, before the Stripe fee. */
   backLei: number;
-  /** The Stripe fee comes off backLei: some of it was paid by card online. */
+  /**
+   * The Stripe fee comes off backLei: some of the course's money was paid by
+   * card online (a catch-up fee paid by card does not count).
+   */
   stripeFee: boolean;
   /**
    * The lessons are known well enough for the amounts to be shown. False
@@ -167,9 +180,12 @@ export interface CancelPreview {
   certain: boolean;
 }
 
-/** A row that is money (a month granted for free is not). */
-const isMoney = (r: MonthPaymentRow) =>
-  r.kind !== "credit" && r.method !== "credit";
+/**
+ * A row that is the course's money: not a month granted for free (no
+ * money), nor the catch-up fee (money, but not for the course).
+ */
+const isCourseMoney = (r: MonthPaymentRow) =>
+  r.kind !== "credit" && r.method !== "credit" && !isCatchUpPayment(r);
 
 const bani = (lei: number | string) => Math.round(Number(lei) * 100) || 0;
 const toLei = (b: number) => Math.round(b) / 100;
@@ -206,7 +222,7 @@ export function cancelPreview(input: CancelPreviewInput): CancelPreview {
   let paid = 0;
   let stripeFee = false;
   for (const r of input.rows) {
-    if (!isMoney(r)) continue;
+    if (!isCourseMoney(r)) continue;
     const amount = bani(r.amount_lei);
     if (amount <= 0) continue;
     paid += amount;
@@ -236,18 +252,25 @@ export function cancelPreview(input: CancelPreviewInput): CancelPreview {
   const held = heldTimes.length;
   const monthOf = (k: number) =>
     Math.min(total, Math.ceil(k / LESSONS_PER_MONTH));
-  // Lessons held in each month, counting only those not excused.
+  // Lessons held in each month, counting only those not excused; and of
+  // them, those held since the sign-up (what the 14 days keep).
+  const signedUpMs = Date.parse(input.signedUpAt);
   const heldIn = new Array<number>(total + 1).fill(0);
+  const heldSinceSignUp = new Array<number>(total + 1).fill(0);
   let excusedCount = 0;
   heldTimes.forEach((t, i) => {
     if (excused.has(t)) excusedCount++;
-    else heldIn[monthOf(i + 1)]! += 1;
+    else {
+      heldIn[monthOf(i + 1)]! += 1;
+      if (!Number.isFinite(signedUpMs) || t >= signedUpMs)
+        heldSinceSignUp[monthOf(i + 1)]! += 1;
+    }
   });
   const perLesson = (m: number) => value[m]! / LESSONS_PER_MONTH;
-  const keptHeld = () => {
+  const keptHeld = (byMonth: number[] = heldIn) => {
     let kept = 0;
     for (let m = 1; m <= total; m++)
-      kept += Math.min(value[m]!, Math.round(perLesson(m) * heldIn[m]!));
+      kept += Math.min(value[m]!, Math.round(perLesson(m) * byMonth[m]!));
     return kept;
   };
 
@@ -278,7 +301,9 @@ export function cancelPreview(input: CancelPreviewInput): CancelPreview {
     rules === "new" &&
     withinWithdrawal(input.signedUpAt, at, WITHDRAWAL_DAYS)
   ) {
-    const kept = input.earlyStartRequested ? Math.min(paid, keptHeld()) : 0;
+    const kept = input.earlyStartRequested
+      ? Math.min(paid, keptHeld(heldSinceSignUp))
+      : 0;
     return {
       ...base,
       // Without the request nothing depends on the lessons.

@@ -609,12 +609,18 @@ function webhook(
   event: Row,
   tables: Record<string, Row[]>,
   opts: Parameters<typeof fakeDb>[1] = {},
-  intents: Record<string, Row> = {},
+  intents: Record<string, Row | Error> = {},
 ) {
   const { db, writes } = fakeDb(tables, opts);
   class FakeStripe {
     webhooks = { constructEventAsync: async () => event };
-    paymentIntents = { retrieve: async (id: string) => intents[id] ?? { id } };
+    paymentIntents = {
+      retrieve: async (id: string) => {
+        const found = intents[id];
+        if (found instanceof Error) throw found;
+        return found ?? { id };
+      },
+    };
     checkout = { sessions: { list: async () => ({ data: [] }) } };
     invoices = {};
     setupIntents = {};
@@ -750,7 +756,20 @@ describe("the webhook records a card payment of the fee, and nothing else", () =
   });
 
   it("a refunded fee reads 'refunded'; the sign-up stays paid, its refund columns untouched", async () => {
-    const tables = baseTables({ catch_up_fee_status: "paid" });
+    const tables = baseTables({
+      catch_up_fee_status: "paid",
+      catch_up_fee_paid_at: "2027-02-12T10:00:00.000Z",
+    });
+    tables["registration_payments"]!.push({
+      registration_id: REG,
+      kind: "catch_up",
+      method: "card_online",
+      amount_lei: 200,
+      paid_at: "2027-02-12T10:00:00.000Z",
+      month_from: null,
+      month_to: null,
+      stripe_ref: "pi_fee",
+    });
     const out = await webhook(
       {
         id: "evt_r",
@@ -778,12 +797,225 @@ describe("the webhook records a card payment of the fee, and nothing else", () =
   });
 });
 
+/**
+ * Stripe does not keep events in order, and a fee can be paid twice (cash
+ * and card, or two cards): review of 2 Dec 2026.
+ */
+describe("the webhook and the order of events", () => {
+  const refundedIntent = {
+    ...feeIntent,
+    latest_charge: {
+      id: "ch_1",
+      amount: 20000,
+      amount_refunded: 20000,
+      refunded: true,
+    },
+  };
+
+  it("refunded before the payment was recorded: recorded, and the fee reads 'refunded', not 'paid'", async () => {
+    const tables = baseTables();
+    // The refund arrives first: the fee is not paid yet, nothing to undo.
+    const refund = await webhook(
+      {
+        id: "evt_r_first",
+        type: "charge.refunded",
+        created: 1802426500,
+        data: {
+          object: {
+            id: "ch_1",
+            payment_intent: "pi_fee",
+            amount: 20000,
+            amount_refunded: 20000,
+          },
+        },
+      },
+      tables,
+      {},
+      { pi_fee: refundedIntent },
+    );
+    expect(refund.status).toBe(200);
+    expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
+    // Then the payment: the money is recorded, the fee is refunded.
+    const out = await webhook(succeeded, tables, {}, { pi_fee: refundedIntent });
+    expect(out.status).toBe(200);
+    expect(
+      tables["registration_payments"]!.filter((r) => r["stripe_ref"] === "pi_fee"),
+    ).toHaveLength(1);
+    expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe(
+      "refunded",
+    );
+    expect(tables["registrations"]![0]!["payment_status"]).toBe("paid");
+  });
+
+  it("a late or repeated event for a payment made before the owner's last mark does not settle the new one", async () => {
+    // Paid on 12 Feb, refunded, marked owed again on 15 Feb.
+    const tables = baseTables({
+      catch_up_fee_status: "owed",
+      catch_up_fee_owed_at: "2027-02-15T09:00:00.000Z",
+    });
+    const out = await webhook(succeeded, tables);
+    expect(out.status).toBe(200);
+    expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
+    // The money itself is still recorded once.
+    expect(
+      tables["registration_payments"]!.filter((r) => r["stripe_ref"] === "pi_fee"),
+    ).toHaveLength(1);
+    // Paid after the mark: settles it.
+    const later = baseTables({
+      catch_up_fee_status: "owed",
+      catch_up_fee_owed_at: "2027-02-10T09:00:00.000Z",
+    });
+    await webhook(succeeded, later);
+    expect(later["registrations"]![0]!["catch_up_fee_status"]).toBe("paid");
+  });
+
+  it("the payment cannot be read again: the event fails, so Stripe sends it again", async () => {
+    const tables = baseTables();
+    const out = await webhook(succeeded, tables, {}, {
+      pi_fee: new Error("Stripe is down"),
+    });
+    expect(out.status).toBe(500);
+    expect(
+      out.writes.some((w) => w.table === "stripe_events" && w.op === "delete"),
+    ).toBe(true);
+    expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
+  });
+
+  it("paid by card after it was paid in cash: the money is recorded, the fee stays paid, the owner is told", async () => {
+    const tables = baseTables({
+      catch_up_fee_status: "paid",
+      catch_up_fee_paid_at: "2027-02-11T12:00:00.000Z",
+    });
+    tables["registration_payments"]!.push({
+      registration_id: REG,
+      kind: "catch_up",
+      method: "cash",
+      amount_lei: 200,
+      paid_at: "2027-02-11T12:00:00.000Z",
+      month_from: null,
+      month_to: null,
+      stripe_ref: null,
+    });
+    const out = await webhook(succeeded, tables);
+    expect(out.status).toBe(200);
+    expect(
+      tables["registration_payments"]!.filter((r) => r["kind"] === "catch_up"),
+    ).toHaveLength(2);
+    expect(tables["registrations"]![0]).toMatchObject({
+      catch_up_fee_status: "paid",
+      catch_up_fee_paid_at: "2027-02-11T12:00:00.000Z",
+      payment_status: "paid",
+    });
+    const alerts = tables["audit_logs"]!;
+    expect(alerts).toEqual([
+      expect.objectContaining({
+        actor: "system",
+        action: "catch_up_paid_twice",
+        registration_id: REG,
+        details: expect.objectContaining({
+          card_payment: "pi_fee",
+          amount_lei: 200,
+        }),
+      }),
+    ]);
+    // Sent again: recorded once, told once.
+    await webhook({ ...succeeded, id: "evt_again" }, tables);
+    expect(tables["audit_logs"]).toHaveLength(1);
+    // Refunding that second card payment leaves the cash payment standing.
+    const refund = await webhook(
+      {
+        id: "evt_r2",
+        type: "charge.refunded",
+        created: 1802426900,
+        data: {
+          object: {
+            id: "ch_2",
+            payment_intent: "pi_fee",
+            amount: 20000,
+            amount_refunded: 20000,
+          },
+        },
+      },
+      tables,
+      {},
+      { pi_fee: feeIntent },
+    );
+    expect(refund.status).toBe(200);
+    expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe("paid");
+  });
+
+  it("a refund whose payment cannot be read fails the event, so Stripe sends it again", async () => {
+    const tables = baseTables({ catch_up_fee_status: "paid" });
+    const out = await webhook(
+      {
+        id: "evt_r3",
+        type: "charge.refunded",
+        created: 1802426400,
+        data: {
+          object: {
+            id: "ch_1",
+            payment_intent: "pi_fee",
+            amount: 20000,
+            amount_refunded: 20000,
+          },
+        },
+      },
+      tables,
+      {},
+      { pi_fee: new Error("Stripe is down") },
+    );
+    expect(out.status).toBe(500);
+    expect(
+      out.writes.some((w) => w.table === "stripe_events" && w.op === "delete"),
+    ).toBe(true);
+    expect(out.writes.filter((w) => w.table === "registrations")).toEqual([]);
+  });
+
+  it("the state the fee moves to, case by case", () => {
+    const { catchUpStatusAfterCardPayment } = loadEdgeModule(
+      "supabase/functions/_shared/catch-up-fee.ts",
+      {},
+    ) as {
+      catchUpStatusAfterCardPayment: (
+        now: { status: string | null; owedAt: string | null },
+        p: { paidAt: string; refunded: boolean },
+      ) => string | null;
+    };
+    const paidAt = "2027-02-12T10:00:00.000Z";
+    const owed = (owedAt: string | null) => ({ status: "owed", owedAt });
+    expect(catchUpStatusAfterCardPayment(owed(null), { paidAt, refunded: false })).toBe("paid");
+    expect(
+      catchUpStatusAfterCardPayment(owed("2027-02-12T09:00:00Z"), { paidAt, refunded: true }),
+    ).toBe("refunded");
+    expect(
+      catchUpStatusAfterCardPayment(owed("2027-02-13T09:00:00Z"), { paidAt, refunded: false }),
+    ).toBeNull();
+    expect(
+      catchUpStatusAfterCardPayment({ status: "waived", owedAt: "2027-02-01T09:00:00Z" }, { paidAt, refunded: false }),
+    ).toBe("paid");
+    expect(
+      catchUpStatusAfterCardPayment({ status: "paid", owedAt: null }, { paidAt, refunded: false }),
+    ).toBeNull();
+    expect(
+      catchUpStatusAfterCardPayment({ status: "refunded", owedAt: null }, { paidAt, refunded: true }),
+    ).toBeNull();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // The admin
 // ---------------------------------------------------------------------------
 function admin(
   tables: Record<string, Row[]>,
-  opts: { isAdmin?: boolean; failInsert?: string; openIntents?: Intent[] } = {},
+  opts: {
+    isAdmin?: boolean;
+    failInsert?: string;
+    openIntents?: Intent[];
+    /** These PaymentIntents cannot be cancelled. */
+    failCancel?: string[];
+    /** Stripe cannot be read. */
+    stripeDown?: boolean;
+  } = {},
 ) {
   const { db, writes } = fakeDb(tables, {
     user: {
@@ -796,8 +1028,16 @@ function admin(
   class FakeStripe {
     customers = { list: async () => ({ data: [{ id: "cus_1" }] }) };
     paymentIntents = {
-      list: async () => ({ data: opts.openIntents ?? [] }),
-      cancel: async (id: string) => (cancelled.push(id), {}),
+      list: async () => {
+        if (opts.stripeDown) throw new Error("Stripe is down");
+        return { data: opts.openIntents ?? [] };
+      },
+      cancel: async (id: string) => {
+        if (opts.failCancel?.includes(id))
+          throw new Error("This PaymentIntent cannot be cancelled");
+        cancelled.push(id);
+        return {};
+      },
     };
   }
   const handler = loadEdgeHandler(
@@ -1240,5 +1480,133 @@ describe("Contul meu", () => {
     expect(page).toContain("{e.catchUp && (");
     const route = read("src/routes/api/public/my-account.ts");
     expect(route).toContain(",catch_up_fee_status,");
+  });
+});
+
+/**
+ * Recorded in cash only when no card payment of it is going through or
+ * went through unrecorded; each open card payment is closed on its own; the
+ * date is Bucharest's (review of 2 Dec 2026).
+ */
+describe("recording the fee in cash next to a card payment", () => {
+  const fee = (id: string, status: string, created = 1802426400): Intent => ({
+    id,
+    status,
+    created,
+    metadata: { purpose: "catch_up_fee", registration_id: REG },
+  });
+  const record = {
+    action: "record_catch_up_payment",
+    id: REG,
+    method: "cash",
+    paid_on: "2027-02-18",
+  };
+
+  it("refused while a card payment is processing, or went through and is not recorded", async () => {
+    for (const [intent, words] of [
+      [fee("pi_proc", "processing"), "chiar acum"],
+      // Days old and still not recorded: looked at first, at any age.
+      [fee("pi_paid", "succeeded", 1801000000), "deja plătită cu cardul"],
+    ] as const) {
+      const t = admin(baseTables(), { openIntents: [intent] });
+      const out = await t.call(record);
+      expect(out.status).toBe(409);
+      expect(out.body["code"]).toBe("card_payment_in_flight");
+      expect(String(out.body["error"])).toContain(words);
+      expect(String(out.body["error"])).toContain("Nu o înregistra și cash");
+      expect(t.tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
+      expect(
+        t.tables["registration_payments"]!.filter((r) => r["kind"] === "catch_up"),
+      ).toEqual([]);
+      expect(t.cancelled).toEqual([]);
+    }
+  });
+
+  it("a card payment already recorded, or another sign-up's, does not stand in the way", async () => {
+    const tables = baseTables();
+    tables["registration_payments"]!.push({
+      registration_id: REG,
+      kind: "catch_up",
+      method: "card_online",
+      amount_lei: 200,
+      paid_at: "2027-01-12T10:00:00.000Z",
+      month_from: null,
+      month_to: null,
+      stripe_ref: "pi_old_paid",
+    });
+    const t = admin(tables, {
+      openIntents: [
+        fee("pi_old_paid", "succeeded"),
+        {
+          id: "pi_other",
+          status: "succeeded",
+          created: 1802426400,
+          metadata: { purpose: "catch_up_fee", registration_id: "other" },
+        },
+      ],
+    });
+    const out = await t.call(record);
+    expect(out.status).toBe(200);
+    expect(t.tables["registrations"]![0]!["catch_up_fee_status"]).toBe("paid");
+  });
+
+  it("Stripe cannot be read: nothing recorded, try again", async () => {
+    const t = admin(baseTables(), { stripeDown: true });
+    const out = await t.call(record);
+    expect(out.status).toBe(502);
+    expect(t.tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
+  });
+
+  it("each open card payment is closed on its own; one that cannot be is reported", async () => {
+    const t = admin(baseTables(), {
+      openIntents: [
+        fee("pi_a", "requires_payment_method"),
+        fee("pi_b", "requires_action"),
+        fee("pi_c", "requires_confirmation"),
+      ],
+      failCancel: ["pi_a"],
+    });
+    const out = await t.call({ action: "cancel_catch_up_fee", id: REG });
+    expect(out.status).toBe(200);
+    expect(t.cancelled).toEqual(["pi_b", "pi_c"]);
+    expect(out.body).toMatchObject({
+      success: true,
+      catch_up_fee_status: "waived",
+      card_payments_not_closed: ["pi_a"],
+    });
+    expect(String(out.body["warning"])).toContain("Închide-o din Stripe");
+    expect(audits(t.writes)[0]).toMatchObject({
+      details: { card_payments_closed: 2, card_payments_not_closed: ["pi_a"] },
+    });
+  });
+
+  it("'not in the future' is Bucharest's today: just after midnight there, today's date is accepted", async () => {
+    vi.setSystemTime(new Date("2027-02-20T23:30:00Z")); // 21 Feb, 01:30 in Bucharest
+    try {
+      const t = admin(baseTables());
+      const out = await t.call({ ...record, paid_on: "2027-02-21" });
+      expect(out.status).toBe(200);
+      const tomorrow = admin(baseTables());
+      const refused = await tomorrow.call({ ...record, paid_on: "2027-02-22" });
+      expect(refused.status).toBe(400);
+    } finally {
+      vi.setSystemTime(new Date("2027-02-20T10:00:00Z"));
+    }
+  });
+
+  it("the month payment form follows the same day", () => {
+    const fn = read("supabase/functions/admin-registrations/index.ts");
+    const block = fn.slice(
+      fn.indexOf('if (action === "record_group_payment")'),
+      fn.indexOf('if (action === "mark_paid_offline")'),
+    );
+    expect(block).toContain("const todayStr = bucharestToday();");
+    expect(fn).not.toMatch(/const todayStr = new Date\(\)\.toISOString\(\)/);
+  });
+
+  it("the admin panel shows the server's own refusal and the warning", () => {
+    const panel = read("src/components/admin/CatchUpFee.tsx");
+    expect(panel).toContain("await adminErrorText(error)");
+    expect(panel).toContain("data.warning");
   });
 });

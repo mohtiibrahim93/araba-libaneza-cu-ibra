@@ -144,25 +144,163 @@ export function catchUpFromFilter(action: CatchUpAction): string {
 }
 
 // ---------------------------------------------------------------------------
+// A card payment that went through, or is going through
+// ---------------------------------------------------------------------------
+
+/** The parts of a Stripe PaymentIntent the checks below read. */
+export interface CatchUpIntentLike {
+  id: string;
+  status: string;
+  /** Unix seconds. */
+  created: number;
+  metadata?: Record<string, string> | null;
+}
+
+/**
+ * Whether this PaymentIntent is a card payment of this sign-up's fee that
+ * has taken the money, or is taking it ("processing"), and is not among the
+ * fee payments recorded yet (`recordedRefs`, their stripe_ref): the webhook
+ * records it a few seconds after. Taking the fee again meanwhile, by card
+ * (create-catch-up-payment) or in cash (the admin), would take it twice.
+ * `withinMs`: only one this recent counts (the student's page); null: any
+ * age (the owner, about to record cash: one never recorded must be looked
+ * at first).
+ */
+export function catchUpPaymentInFlight(
+  pi: CatchUpIntentLike,
+  registrationId: string,
+  recordedRefs: ReadonlySet<string>,
+  opts: { withinMs: number | null; nowMs?: number },
+): boolean {
+  if (
+    pi.metadata?.["purpose"] !== CATCH_UP_PURPOSE ||
+    pi.metadata?.["registration_id"] !== registrationId
+  )
+    return false;
+  if (pi.status !== "succeeded" && pi.status !== "processing") return false;
+  if (recordedRefs.has(pi.id)) return false;
+  if (opts.withinMs === null) return true;
+  return pi.created * 1000 > (opts.nowMs ?? Date.now()) - opts.withinMs;
+}
+
+// ---------------------------------------------------------------------------
 // The card payment, recorded by the Stripe webhook
 // ---------------------------------------------------------------------------
+
+/** What the sign-up's fee state is now, as the webhook reads it. */
+export interface CatchUpFeeNow {
+  status: string | null;
+  /** When the owner last marked it owed, ISO; null when never. */
+  owedAt: string | null;
+}
+
+/**
+ * What a card payment of the fee does to its state; null: nothing.
+ *
+ *   - Already paid (cash, transfer or another card payment): stays paid.
+ *     The money is still recorded, and the owner is told it came twice.
+ *   - Paid before the owner's last mark: it settled an earlier mark, never
+ *     the one now owed (an old event that arrives late, or again).
+ *   - Refunded in full by the time it is recorded (Stripe does not keep
+ *     events in order: the refund can come first): "refunded".
+ *   - Otherwise "paid", even when the owner cancelled the mark meanwhile:
+ *     the money arrived.
+ */
+export function catchUpStatusAfterCardPayment(
+  now: CatchUpFeeNow,
+  payment: { paidAt: string; refunded: boolean },
+): CatchUpFeeStatus | null {
+  const status = catchUpStatusOf(now.status);
+  if (status === "paid") return null;
+  const owedMs = now.owedAt ? Date.parse(now.owedAt) : Number.NaN;
+  if (Number.isFinite(owedMs) && Date.parse(payment.paidAt) < owedMs)
+    return null;
+  if (payment.refunded) return status === "refunded" ? null : "refunded";
+  return "paid";
+}
+
+/** Audit action: the fee was paid by card when it was already paid. */
+export const CATCH_UP_PAID_TWICE = "catch_up_paid_twice";
 
 /**
  * Record a catch-up fee paid by card: one registration_payments row (kind
  * "catch_up", "Card online", no months; stripe_ref = the PaymentIntent, so a
- * redelivered event records nothing twice) and the fee marked paid. Money
- * that arrived is always recorded, even if the owner cancelled the mark in
- * the meantime. It never touches payment_status or the months. A failure is
- * thrown, so Stripe sends the event again: this is the only record of the
- * money.
+ * redelivered event records nothing twice) and the fee's state moved as
+ * catchUpStatusAfterCardPayment says. Money that arrived is always recorded,
+ * even if the owner cancelled the mark or recorded it paid in cash in the
+ * meantime; in that last case an audit entry (CATCH_UP_PAID_TWICE) tells the
+ * owner it was paid twice, written before the row so a retry writes it
+ * again rather than never. It never touches payment_status or the months. A
+ * failure is thrown, so Stripe sends the event again: this is the only record
+ * of the money.
  */
 export async function recordCatchUpPayment(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   registrationId: string,
-  payment: { ref: string; amountLei: number; paidAt: string },
-): Promise<void> {
-  if (!(payment.amountLei > 0)) return;
+  payment: {
+    ref: string;
+    amountLei: number;
+    paidAt: string;
+    /** The payment's charge is refunded in full (read from Stripe now). */
+    refunded?: boolean;
+  },
+): Promise<{ paidTwice: boolean }> {
+  if (!(payment.amountLei > 0)) return { paidTwice: false };
+  const readNow = async (): Promise<CatchUpFeeNow | null> => {
+    const { data, error } = await supabase
+      .from("registrations")
+      .select("id, catch_up_fee_status, catch_up_fee_owed_at")
+      .eq("id", registrationId)
+      .maybeSingle();
+    if (error) throw error;
+    return data
+      ? {
+          status: data.catch_up_fee_status ?? null,
+          owedAt: data.catch_up_fee_owed_at ?? null,
+        }
+      : null;
+  };
+  let now = await readNow();
+  if (!now) throw new Error(`Catch-up payment ${payment.ref}: no sign-up`);
+
+  const { data: rows, error: rowsError } = await supabase
+    .from("registration_payments")
+    .select("stripe_ref, method, amount_lei, paid_at")
+    .eq("registration_id", registrationId)
+    .eq("kind", CATCH_UP_KIND);
+  if (rowsError) throw rowsError;
+  const fees = (rows ?? []) as Array<{
+    stripe_ref: string | null;
+    method: string | null;
+    amount_lei: number | string | null;
+    paid_at: string | null;
+  }>;
+  const alreadyRecorded = fees.some((r) => r.stripe_ref === payment.ref);
+  const paidTwice =
+    !alreadyRecorded &&
+    catchUpStatusOf(now.status) === "paid" &&
+    fees.some((r) => r.stripe_ref !== payment.ref);
+  if (paidTwice) {
+    const { error: auditError } = await supabase.from("audit_logs").insert({
+      actor: "system",
+      action: CATCH_UP_PAID_TWICE,
+      registration_id: registrationId,
+      details: {
+        card_payment: payment.ref,
+        amount_lei: payment.amountLei,
+        paid_at: payment.paidAt,
+        already_recorded: fees.map((r) => ({
+          method: r.method,
+          amount_lei: r.amount_lei,
+          paid_at: r.paid_at,
+          stripe_ref: r.stripe_ref,
+        })),
+      },
+    });
+    if (auditError) throw auditError;
+  }
+
   const { error: insertError } = await supabase
     .from("registration_payments")
     .insert({
@@ -178,15 +316,34 @@ export async function recordCatchUpPayment(
     });
   // 23505: the same event arrived twice; the first one recorded it.
   if (insertError && insertError.code !== "23505") throw insertError;
-  // Paid, unless a refund has already come in (Stripe does not guarantee
-  // the order of events).
-  const { error: updateError } = await supabase
-    .from("registrations")
-    .update({
-      catch_up_fee_status: "paid",
-      catch_up_fee_paid_at: payment.paidAt,
-    })
-    .eq("id", registrationId)
-    .or("catch_up_fee_status.is.null,catch_up_fee_status.neq.refunded");
-  if (updateError) throw updateError;
+
+  // The state moves only from the one just read: if the owner (or another
+  // event) moved it in between, it is read again and decided again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const next = catchUpStatusAfterCardPayment(now, {
+      paidAt: payment.paidAt,
+      refunded: payment.refunded === true,
+    });
+    if (next === null) return { paidTwice };
+    const patch =
+      next === "paid"
+        ? { catch_up_fee_status: "paid", catch_up_fee_paid_at: payment.paidAt }
+        : { catch_up_fee_status: next };
+    let update = supabase
+      .from("registrations")
+      .update(patch)
+      .eq("id", registrationId);
+    update =
+      now.status === null
+        ? update.is("catch_up_fee_status", null)
+        : update.eq("catch_up_fee_status", now.status);
+    const { data: moved, error: updateError } = await update.select("id");
+    if (updateError) throw updateError;
+    if ((moved ?? []).length > 0) return { paidTwice };
+    now = await readNow();
+    if (!now) throw new Error(`Catch-up payment ${payment.ref}: no sign-up`);
+  }
+  throw new Error(
+    `Catch-up payment ${payment.ref}: the fee kept changing; Stripe will send it again`,
+  );
 }

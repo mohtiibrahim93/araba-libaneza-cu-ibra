@@ -21,6 +21,7 @@ import {
   CATCH_UP_KIND,
   CATCH_UP_PURPOSE,
   catchUpPaymentCheck,
+  catchUpPaymentInFlight,
   type CatchUpRefusal,
 } from "../_shared/catch-up-fee.ts";
 
@@ -115,9 +116,9 @@ serve(async (req) => {
       .eq("registration_id", reg.id)
       .eq("kind", CATCH_UP_KIND);
     if (rowsErr) throw new Error("Could not read the recorded payments");
-    const recorded = new Set(
+    const recorded = new Set<string>(
       (rows ?? [])
-        .map((r: { stripe_ref?: string | null }) => r.stripe_ref)
+        .map((r: { stripe_ref?: string | null }) => r.stripe_ref ?? "")
         .filter(Boolean),
     );
 
@@ -162,11 +163,12 @@ serve(async (req) => {
           continue;
         // Paid within the last hour and not recorded yet (the webhook writes
         // it a few seconds after the payment): a second payment would charge
-        // the student twice.
+        // the student twice. The admin makes the same check before it
+        // records the fee paid in cash (catchUpPaymentInFlight).
         if (
-          (pi.status === "succeeded" || pi.status === "processing") &&
-          !recorded.has(pi.id) &&
-          pi.created * 1000 > Date.now() - RECORDING_WINDOW_MS
+          catchUpPaymentInFlight(pi, reg.id, recorded, {
+            withinMs: RECORDING_WINDOW_MS,
+          })
         ) {
           return json(
             {

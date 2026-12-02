@@ -64,6 +64,10 @@ const ACTION_LABELS: Record<string, string> = {
   mark_catch_up_fee: "Recuperare marcată de plătit",
   cancel_catch_up_fee: "Recuperare anulată",
   record_catch_up_payment: "Recuperare plătită (cash / transfer)",
+  catch_up_paid_twice:
+    "Recuperare plătită de două ori: verifică și rambursează una",
+  second_subscription_paid:
+    "Al doilea abonament plătit pentru aceeași înscriere: verifică în Stripe",
   update_status: "Schimbare status",
   reschedule_booking: "Mutare lecție",
   update_booking_details: "Lecție modificată",

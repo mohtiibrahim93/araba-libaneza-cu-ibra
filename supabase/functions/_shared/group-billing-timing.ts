@@ -54,7 +54,8 @@
  *   - No charge left after the sign-up (joining in the last month, or the
  *     sign-up paid the last month too): the subscription only carries the
  *     sign-up invoice and ends at the course end (no sooner than 48 hours,
- *     so Checkout accepts it).
+ *     so Checkout accepts it; counted from the end of the current hour, so
+ *     two requests in the same hour send the same dates).
  *   - A course whose last month has ended: nothing is charged.
  *
  * Sign-ups made before 2 Dec 2026 carried first_month = the month joined in
@@ -109,6 +110,7 @@ export type GroupBillingResult =
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const HOUR = String(CHARGE_HOUR_UTC).padStart(2, "0");
+const HOUR_MS = 3_600_000;
 
 /** The instant of a charge on a calendar day (YYYY-MM-DD), in ms. */
 export function chargeInstant(date: string): number {
@@ -155,9 +157,14 @@ export function groupBillingTiming(input: {
     cancelAtMs = chargeInstant(addMonths(anchor, recurringCharges));
   } else {
     // Nothing to charge after the sign-up: end at the course end, never
-    // sooner than the minimum, rounded up to the hour so a retry of the
-    // same request sends the same values.
-    const earliest = Math.ceil((nowMs + lead) / 3_600_000) * 3_600_000;
+    // sooner than the minimum. The minimum is counted from the END of the
+    // hour now falls in (then rounded up to the hour), not from now: the
+    // payment functions put that hour in their Stripe idempotency key, and
+    // Stripe refuses a key sent again with other values, so every request
+    // in the same hour must send the same trial_end and cancel_at. From the
+    // end of the hour it is still at least the minimum away.
+    const hourEnd = (Math.floor(nowMs / HOUR_MS) + 1) * HOUR_MS;
+    const earliest = Math.ceil((hourEnd + lead) / HOUR_MS) * HOUR_MS;
     trialEndMs = cancelAtMs = Math.max(chargeInstant(anchor), earliest);
   }
 
