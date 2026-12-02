@@ -82,7 +82,9 @@ export function requestedCourse(
     return en ? "the Arabic course for kids" : "cursul de arabă pentru copii";
   }
   if (c.includes("adolescen") || c.includes("tineri"))
-    return en ? "the teen group (ages 12–17)" : "grupa de adolescenți (12–17 ani)";
+    return en
+      ? "the teen group (ages 12–17)"
+      : "grupa de adolescenți (12–17 ani)";
   const level = (r.level || ctx.match(/\b([ABC][12])\b/i)?.[1] || "")
     .toUpperCase()
     .trim();

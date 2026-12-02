@@ -99,7 +99,9 @@ const CursCopii = () => {
   const deposit = Math.round(grpFizic * 0.25);
   const soon = en ? "Coming soon" : "În curând";
   const card = "rounded-3xl border border-[#E7E1D6] bg-card dark:border-border";
-  const waitlistLabel = en ? "Join the waiting list" : "Înscrie-te pe lista de așteptare";
+  const waitlistLabel = en
+    ? "Join the waiting list"
+    : "Înscrie-te pe lista de așteptare";
   const faq = FAQ[en ? "en" : "ro"];
   const url = `${BASE_URL}${canonicalPath("/cursuri/copii", lang)}`;
 
@@ -149,7 +151,9 @@ const CursCopii = () => {
       title: t.copiiFormatPrivateTitle,
       desc: t.copiiFormatPrivateDesc,
       price: `${formatLei(privFizic, lang)} lei / ${en ? "lesson" : "lecție"}`,
-      note: en ? "60-minute lessons, in person." : "Lecții de 60 de minute, fizic.",
+      note: en
+        ? "60-minute lessons, in person."
+        : "Lecții de 60 de minute, fizic.",
     },
   ];
 
@@ -259,12 +263,12 @@ const CursCopii = () => {
               games and stories — no grammar workbooks.
             </p>
             <p>
-              At this age children pick up a new language naturally, by ear
-              and by imitation, with an almost native accent: the brain is
-              still in the sensitive window for language acquisition (roughly
-              up to age 12). With one hour a week plus exposure at home (songs,
-              cartoons), a child can understand and speak basic Arabic within
-              6–12 months. More in the{" "}
+              At this age children pick up a new language naturally, by ear and
+              by imitation, with an almost native accent: the brain is still in
+              the sensitive window for language acquisition (roughly up to age
+              12). With one hour a week plus exposure at home (songs, cartoons),
+              a child can understand and speak basic Arabic within 6–12 months.
+              More in the{" "}
               <Link to="/blog/araba-pentru-copii-ghidul-parintilor">
                 parents' guide
               </Link>
@@ -361,7 +365,9 @@ const CursCopii = () => {
 
       <section className="mb-section max-w-3xl space-y-4 text-foreground/80 leading-relaxed">
         <h2 className="font-display text-display-md font-bold text-foreground">
-          {en ? "What a typical lesson looks like" : "Ce facem la o lecție tipică"}
+          {en
+            ? "What a typical lesson looks like"
+            : "Ce facem la o lecție tipică"}
         </h2>
         <p>
           {en

@@ -133,7 +133,9 @@ describe("language pairs stay reciprocal", () => {
     expect(languageCounterpart("/curs-araba-copii", "en")).toBeNull();
     expect(hreflangPairs().get("/curs-araba-copii")).toBeUndefined();
     expect(
-      seoHead("/curs-araba-copii").links.filter((l) => l["rel"] === "alternate"),
+      seoHead("/curs-araba-copii").links.filter(
+        (l) => l["rel"] === "alternate",
+      ),
     ).toHaveLength(0);
   });
 
@@ -161,7 +163,11 @@ describe("kids' ages and price are the same everywhere", () => {
     ];
     for (const file of files) {
       const src = readFileSync(file, "utf8");
-      if (/6\s*[–-]\s*10 ani|\(6\s*[–-]\s*10\)|aged 6 to 10|ages 6\s*[–-]\s*10/.test(src))
+      if (
+        /6\s*[–-]\s*10 ani|\(6\s*[–-]\s*10\)|aged 6 to 10|ages 6\s*[–-]\s*10/.test(
+          src,
+        )
+      )
         offenders.push(file);
     }
     expect(offenders).toEqual([]);
@@ -268,7 +274,9 @@ describe("the merged /cursuri/copii page", () => {
     });
     expect(ctas.length).toBeGreaterThanOrEqual(2);
     // No form until the visitor asks for it.
-    expect(screen.queryByRole("button", { name: /Adaugă-mă pe listă/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Adaugă-mă pe listă/ }),
+    ).toBeNull();
     fireEvent.click(ctas[0]!);
     const dialog = await screen.findByRole("dialog");
     expect(
@@ -280,7 +288,9 @@ describe("the merged /cursuri/copii page", () => {
     expect(group.getAttribute("aria-checked")).toBe("true");
     fireEvent.click(priv);
     expect(priv.getAttribute("aria-checked")).toBe("true");
-    expect(within(dialog).getByText("Lecții private copii (6–11 ani)")).toBeTruthy();
+    expect(
+      within(dialog).getByText("Lecții private copii (6–11 ani)"),
+    ).toBeTruthy();
   });
 
   it("marks the offers PreOrder (a waiting list), in person only, priced from the pricing module", async () => {
@@ -300,9 +310,9 @@ describe("the merged /cursuri/copii page", () => {
     expect(group["price"]).toBe(PRICE.kidsMonthlyFizic);
     expect(group["billingDuration"]).toBe("P1M");
     expect(offers[1]!["price"]).toBe(210);
-    const modes = (course!["hasCourseInstance"] as Record<string, unknown>[]).map(
-      (i) => i["courseMode"],
-    );
+    const modes = (
+      course!["hasCourseInstance"] as Record<string, unknown>[]
+    ).map((i) => i["courseMode"]);
     expect(modes).toEqual(["onsite"]);
     const faq = jsonLd("FAQPage");
     expect((faq?.["mainEntity"] as unknown[]).length).toBe(4);

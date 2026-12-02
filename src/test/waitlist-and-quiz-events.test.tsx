@@ -1,6 +1,20 @@
 // @vitest-environment jsdom
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderRoute } from "./helpers/appRouter";
@@ -128,7 +142,9 @@ describe("waitlist_signup", () => {
     });
     fireEvent.click(screen.getByRole("checkbox"));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adaugă-mă pe listă/ }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /Adaugă-mă pe listă/ }),
+      );
     });
     expect(insert).toHaveBeenCalledOnce();
     expect(events("generate_lead")).toHaveLength(1);
@@ -139,7 +155,9 @@ describe("waitlist_signup", () => {
       lesson_type: "group",
       format: "fizic",
     });
-    expect(JSON.stringify(sent)).not.toMatch(/Test Parent|example\.test|712345678/);
+    expect(JSON.stringify(sent)).not.toMatch(
+      /Test Parent|example\.test|712345678/,
+    );
   });
 
   it("is not sent when the insert fails", async () => {
@@ -153,8 +171,13 @@ describe("waitlist_signup", () => {
     });
     fireEvent.click(screen.getByRole("checkbox"));
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /Adaugă-mă pe listă/ }));
+      fireEvent.click(
+        screen.getByRole("button", { name: /Adaugă-mă pe listă/ }),
+      );
     });
+    // The insert was tried, so the silence below is the rule, not a form that
+    // never submitted.
+    expect(insert).toHaveBeenCalledOnce();
     expect(events("waitlist_signup")).toHaveLength(0);
   });
 });

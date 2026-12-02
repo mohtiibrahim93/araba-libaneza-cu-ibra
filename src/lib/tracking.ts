@@ -154,7 +154,9 @@ export interface WaitlistDetails {
 }
 
 /** Which course a waiting-list context is about. */
-export function waitlistCourseType(context: string): "kids" | "teens" | "group" {
+export function waitlistCourseType(
+  context: string,
+): "kids" | "teens" | "group" {
   const c = context.toLowerCase();
   if (c.startsWith("kids") || c.includes("copii")) return "kids";
   if (c.includes("adolescen") || c.includes("tineri") || c.includes("teen"))
