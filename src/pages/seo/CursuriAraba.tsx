@@ -167,7 +167,7 @@ const CursuriAraba = () => (
     <ul>
       <li>
         <strong>
-          <Link to="/curs-araba-copii">Copii 6–11 ani</Link>
+          <Link to="/cursuri/copii">Copii 6–11 ani</Link>
         </strong>{" "}
         — prin joc, cântece și povești, fizic, la centru (momentan nu avem
         cursuri pentru copii).

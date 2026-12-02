@@ -132,6 +132,74 @@ export function trackGenerateLead(
   trackMeta("CompleteRegistration", { content_name: source });
 }
 
+// ---------------------------------------------------------------------------
+// Waiting list and quiz (owner's plan, Dec 2026)
+//
+// Both are measured on their own because generate_lead lumps every form
+// together: a waiting-list sign-up is interest in a course that is not running,
+// and a quiz completion is a visitor who now has a recommendation. Neither
+// takes personal data — the builders below accept none, so a call site cannot
+// pass a name, email or phone even by mistake.
+// ---------------------------------------------------------------------------
+
+export interface WaitlistDetails {
+  /** The form's context string, e.g. "Grupă copii (6–11 ani)" or "kids_group". */
+  context: string;
+  /** CEFR level the request is for, when the form knows it. */
+  level?: string | null | undefined;
+  /** The format chosen or preset on the form. */
+  format?: "online" | "fizic" | "" | null | undefined;
+  /** Set when the visitor queues for one specific full group. */
+  cohortId?: string | null | undefined;
+}
+
+/** Which course a waiting-list context is about. */
+export function waitlistCourseType(context: string): "kids" | "teens" | "group" {
+  const c = context.toLowerCase();
+  if (c.startsWith("kids") || c.includes("copii")) return "kids";
+  if (c.includes("adolescen") || c.includes("tineri") || c.includes("teen"))
+    return "teens";
+  return "group";
+}
+
+/** waitlist_signup's parameters: course, lesson type, level, format. */
+export function waitlistEventParams({
+  context,
+  level,
+  format,
+  cohortId,
+}: WaitlistDetails): Record<string, string> {
+  const params: Record<string, string> = {
+    course_type: waitlistCourseType(context),
+    lesson_type: /privat/i.test(context) ? "private" : "group",
+    // A full group's queue, or a course or level that has no group yet.
+    waitlist_kind: cohortId ? "full_group" : "not_started",
+    context: context.slice(0, 100),
+  };
+  if (level) params["level"] = level.toUpperCase();
+  if (format) params["format"] = format;
+  return params;
+}
+
+/** A waiting-list request reached the database. Call after the insert. */
+export function trackWaitlistSignup(details: WaitlistDetails) {
+  trackEvent("waitlist_signup", {
+    ...waitlistEventParams(details),
+    page_path: window.location.pathname,
+  });
+}
+
+/** The track finder reached its recommendation. Once per completion. */
+export function trackQuizComplete(
+  trackId: "group" | "private" | "kids",
+  level?: string | null,
+) {
+  trackEvent("quiz_complete", {
+    track_id: trackId,
+    ...(trackId === "group" && level ? { level } : {}),
+  });
+}
+
 export interface PurchaseDetails {
   /** Stripe session or payment-intent id — GA4 dedupes repeat sends on this. */
   transactionId: string;
@@ -349,6 +417,10 @@ export function initContactClickTracking() {
 
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
+    // The admin's own WhatsApp, phone and email links (a quick message to a
+    // waiting-list request, a call to a student) are not visitors contacting
+    // the school, and counting them would inflate those conversions.
+    if (/^\/admin(\/|$)/.test(window.location.pathname)) return;
     const anchor = event.target.closest<HTMLAnchorElement>("a[href]");
     if (!anchor) return;
 

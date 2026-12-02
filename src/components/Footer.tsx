@@ -57,11 +57,11 @@ const Footer = () => {
               </Link>
             </li>
             <li>
-              {/* /curs-araba-copii has no English twin, so in English it fell
-                  back to /en/learn-lebanese-arabic, a third link to the same
-                  page; the English kids course page is the right target. */}
+              {/* The kids' course page; /curs-araba-copii was merged into it
+                  and now 301s there. The localized link sends an English
+                  reader to /en/courses/children. */}
               <Link
-                to={lang === "en" ? "/en/courses/children" : "/curs-araba-copii"}
+                to="/cursuri/copii"
                 className="hover:text-foreground transition-colors"
               >
                 {lang === "en"

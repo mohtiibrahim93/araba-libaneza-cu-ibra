@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { Link } from "@/components/LocalizedLink";
 import { useSearchParams } from "@/lib/router-compat";
@@ -8,6 +8,7 @@ import { Users, User, Baby, GraduationCap, ChevronRight } from "lucide-react";
 import RegistrationFormSection from "@/components/RegistrationFormSection";
 import ComparisonPanel from "@/components/ComparisonPanel";
 import SpotsBadge from "@/components/SpotsBadge";
+import { trackQuizComplete } from "@/lib/tracking";
 
 type Audience = "self" | "kids";
 type Format = "group" | "private";
@@ -150,6 +151,22 @@ const FindYourTrackQuiz = () => {
         : format === "group" && level
           ? "group"
           : null;
+
+  // quiz_complete, once per completion: when the result card for a track
+  // appears. Going back and choosing again, or restarting, is a new
+  // completion; re-rendering the same result (opening the comparison or the
+  // form and coming back) is not.
+  const completed = step === 4 && track ? `${track}:${level ?? ""}` : null;
+  const lastCompleted = useRef<string | null>(null);
+  useEffect(() => {
+    if (!completed || !track) {
+      lastCompleted.current = null;
+      return;
+    }
+    if (lastCompleted.current === completed) return;
+    lastCompleted.current = completed;
+    trackQuizComplete(track, level);
+  }, [completed, track, level]);
 
   // ----- Comparison panel -----
   if (showComparison) {

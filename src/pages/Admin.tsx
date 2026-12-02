@@ -74,7 +74,9 @@ const ResourcesAdmin = lazy(() => import("@/components/admin/ResourcesAdmin"));
 const PagesAdmin = lazy(() => import("@/components/admin/PagesAdmin"));
 const SiteTextsAdmin = lazy(() => import("@/components/admin/SiteTextsAdmin"));
 const BacklinksAdmin = lazy(() => import("@/components/admin/BacklinksAdmin"));
-import CourseRequestsAdmin from "@/components/admin/CourseRequestsAdmin";
+import CourseRequestsAdmin, {
+  unreadCount,
+} from "@/components/admin/CourseRequestsAdmin";
 import ContactMessagesAdmin from "@/components/admin/ContactMessagesAdmin";
 import BookingSettingsAdmin from "@/components/admin/BookingSettingsAdmin";
 import BookingsAdmin from "@/components/BookingsAdmin";
@@ -200,6 +202,15 @@ const Admin = () => {
           .then(
             ({ data }) =>
               !cancelled && setUnhandledMessages(data?.unhandled ?? 0),
+          )
+          .catch(() => undefined);
+        void invokeAdmin<{ data?: { status: string }[]; unread?: number }>({
+          action: "list_course_requests",
+        })
+          .then(
+            ({ data }) =>
+              !cancelled &&
+              setUnreadRequests(unreadCount(data?.data ?? [], data?.unread)),
           )
           .catch(() => undefined);
         void invokeAdmin<{ isOwner?: boolean }>({ action: "whoami" })
@@ -362,6 +373,9 @@ const Admin = () => {
   const [peopleToDo, setPeopleToDo] = useState(0);
   // Contact-form messages nobody has marked "Rezolvat" yet (badge on "Mesaje").
   const [unhandledMessages, setUnhandledMessages] = useState(0);
+  // Waiting-list requests nobody has looked at yet, status 'new' (badge on
+  // "Cereri de curs").
+  const [unreadRequests, setUnreadRequests] = useState(0);
   const onTodayLoaded = useCallback((s: TodaySummary) => {
     setCalendarOk(s.calendarOk);
     setPeopleToDo(s.peopleToDo);
@@ -849,6 +863,7 @@ const Admin = () => {
           value: "course-requests",
           label: "Cereri de curs",
           icon: Inbox,
+          badge: unreadRequests,
           hint: "Cereri pentru grupe care nu există încă",
         },
         {
@@ -1418,7 +1433,7 @@ const Admin = () => {
         </TabsContent>
 
         <TabsContent value="course-requests" className="mt-0 space-y-6">
-          <CourseRequestsAdmin />
+          <CourseRequestsAdmin onUnreadChange={setUnreadRequests} />
         </TabsContent>
 
         <TabsContent value="messages" className="mt-0 space-y-6">

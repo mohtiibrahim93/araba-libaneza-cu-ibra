@@ -30,7 +30,7 @@ FORMATE
 - O lecție de 90 de minute, ca reper (nu o schemă fixă, se adaptează după grupă): ~15 min încălzire și recapitulare, ~30 min material nou, ~25 min conversație, ~20 min feedback pe pronunție.
 - Evaluare: un test la jumătatea cursului, unul la final, plus quiz-uri și exerciții pe parcurs. La final se primește un certificat intern de absolvire.
 - Curs pentru adolescenți (12–17 ani): disponibil, dar încă nu există o grupă formată (vine în curând); lecțiile private 1:1 pentru adolescenți se pot face acum; se poate lăsa o cerere „Anunță-mă” pe /cursuri-araba-adolescenti. De la 16 ani, adolescenții pot intra în grupele de adulți, cu acordul părintelui.
-- Curs pentru copii: NU este încă deschis — nici grupe, nici lecții private. Se poate lăsa doar o cerere „Anunță-mă” pe /curs-araba-copii, iar vizitatorul e anunțat când pornește. Când va porni: grupe de maximum 6 copii, lecții de 60 de minute, maximum 8 lecții pe lună.
+- Curs pentru copii: NU este încă deschis — nici grupe, nici lecții private. Se poate lăsa doar o cerere „Anunță-mă” (lista de așteptare) pe /cursuri/copii, iar vizitatorul e anunțat când pornește. Când va porni: grupe de maximum 6 copii, lecții de 60 de minute, maximum 8 lecții pe lună.
 - Lecție de probă gratuită, online în orice zi disponibilă sau fizic la centru în orice zi, rezervată cu cel puțin 24 de ore înainte.
 
 PREȚURI (LEI; prețul fizic e cu 40% peste cel online)
@@ -47,7 +47,7 @@ PAGINI UTILE (folosește exact aceste adrese când recomanzi o pagină)
 /cursuri-limba-araba — toate cursurile și prețurile
 /cursuri/grup — cursul de grup pe niveluri
 /cursuri/private — lecții private 1:1
-/curs-araba-copii — cursul pentru copii (încă nedeschis; formular „Anunță-mă”)
+/cursuri/copii — cursul pentru copii (încă nedeschis; lista de așteptare, formular „Anunță-mă”)
 /trial — programarea lecției de probă gratuită
 /test-de-nivel — test scurt care sugerează nivelul
 /joc — Jocul Yalla, exersare gratuită; /joc/scor arată scorul și nivelul sugerat

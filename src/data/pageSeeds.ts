@@ -46,15 +46,6 @@ export const PAGE_SEEDS: PageSeed[] = [
     lead: "Alegerea dialectului contează mai mult decât metoda. Iată cum decizi în funcție de motivul tău real.",
   },
   {
-    path: "/curs-araba-copii",
-    meta_title:
-      "Curs Arabă Libaneză pentru Copii (6–11 ani) | București, prin Joc",
-    meta_description:
-      "Curs de arabă libaneză pentru copii 6–11 ani în București: învățare prin joc, cântece și povești, cu profesor nativ libanez. Grupă mică, sâmbătă dimineața.",
-    h1: "Curs de arabă libaneză pentru copii — București, 6–11 ani, învățare prin joc",
-    lead: "Curs de arabă libaneză pentru copii 6–11 ani, fizic în București. Învățare prin joc, cântece și povești — cu profesor nativ libanez, fără presiune, fără teme obositoare.",
-  },
-  {
     path: "/cursuri-araba",
     meta_title: "Cursuri de Arabă Libaneză cu Profesor Nativ | A1–C2",
     meta_description:

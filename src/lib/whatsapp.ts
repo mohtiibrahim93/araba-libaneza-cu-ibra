@@ -1,4 +1,30 @@
 /**
+ * A stored phone number as the digits WhatsApp wants: no "+", spaces or
+ * dashes; an international "00" prefix dropped; and the Romanian habit of a
+ * leading 0 (0735…) turned into the country code (40735…).
+ */
+export function whatsAppDigits(rawPhone: string): string {
+  // 1. Strip non-digits
+  const digits = rawPhone.replace(/\D/g, "");
+
+  // 2. Romanian habit: leading 0 (e.g. 0735...) -> country code 40 (40735...)
+  if (digits.startsWith("00")) return digits.slice(2);
+  if (digits.startsWith("0")) return "40" + digits.slice(1);
+  return digits;
+}
+
+/**
+ * Always a wa.me link, e.g. https://wa.me/40735123456?text=…, for a message
+ * the admin sends from any device. Null when the number has too few digits to
+ * be a real one, so no link is shown rather than a broken one.
+ */
+export function waMeUrl(rawPhone: string, text?: string): string | null {
+  const digits = whatsAppDigits(rawPhone);
+  if (digits.length < 8) return null;
+  return `https://wa.me/${digits}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
+/**
  * WhatsApp chat link for a stored phone number.
  *
  * On desktop this goes straight to web.whatsapp.com, saving the wa.me ->
@@ -11,15 +37,7 @@
  * site in its own tab the link works.
  */
 export function buildWhatsAppUrl(rawPhone: string, text?: string): string {
-  // 1. Strip non-digits
-  let digits = rawPhone.replace(/\D/g, "");
-
-  // 2. Romanian habit: leading 0 (e.g. 0735...) -> country code 40 (40735...)
-  if (digits.startsWith("00")) {
-    digits = digits.slice(2);
-  } else if (digits.startsWith("0")) {
-    digits = "40" + digits.slice(1);
-  }
+  const digits = whatsAppDigits(rawPhone);
 
   const params = new URLSearchParams();
   if (text) params.set("text", text);

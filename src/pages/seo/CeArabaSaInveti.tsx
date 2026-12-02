@@ -219,7 +219,7 @@ const CeArabaSaInveti = () => (
       </li>
       <li>
         <strong>Copii dintr-o familie mixtă</strong> → dialectul vorbit acasă;
-        vezi <Link to="/curs-araba-copii">cursul pentru copii</Link>.
+        vezi <Link to="/cursuri/copii">cursul pentru copii</Link>.
       </li>
     </ul>
 

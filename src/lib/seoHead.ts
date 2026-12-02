@@ -308,11 +308,14 @@ const STATIC_ROUTES: SeoRoute[] = [
     title: "Cursuri Arabă București 2026 | Prima Lecție Gratuită",
     description: `Cursuri de arabă în București, str. Icoanei 80: grupe mici A1–C2 de la ${PRICE.groupFromFizic} lei/lună, meditații 1:1 și curs pentru copii. Prima lecție de probă e gratuită.`,
   },
+  // Retired: merged into /cursuri/copii and 301-redirected there (Dec 2026).
+  // The canonical keeps it out of the sitemap, like the other retired aliases.
   {
     path: "/curs-araba-copii",
     title: "Curs de Arabă pentru Copii în București | 6–11 ani",
     description:
       "Curs de arabă libaneză pentru copii de 6–11 ani în București. Lecții prin joc, cântece și povești, în grupă mică, cu profesor nativ libanez.",
+    canonical: "/cursuri/copii",
   },
   {
     path: "/arabizi",

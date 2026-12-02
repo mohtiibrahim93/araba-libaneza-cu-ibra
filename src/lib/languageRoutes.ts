@@ -20,11 +20,11 @@ const EN_FOR_RO: Record<string, string> = {
   "/cursuri-araba-bucuresti": "/en/arabic-classes-near-me",
   // Romanian-only pages, each to the English page about the same thing (QA,
   // 28 Nov 2026: they all went to the general /en/learn-lebanese-arabic or to
-  // the resources article). The children's course to the children's course;
-  // raising a bilingual child to the parents' guide to Arabic for children;
-  // Arabic for a Lebanese partner and their family to the family vocabulary
-  // (in-laws included).
-  "/curs-araba-copii": "/en/courses/children",
+  // the resources article). Raising a bilingual child to the parents' guide to
+  // Arabic for children; Arabic for a Lebanese partner and their family to the
+  // family vocabulary (in-laws included). /curs-araba-copii is not here any
+  // more: it 301s to /cursuri/copii, whose twin is /en/courses/children (the
+  // course pages below), so it never renders a page to switch from.
   "/araba-pentru-partener": "/en/blog/lebanese-family-vocabulary",
   "/araba-in-familie": "/en/blog/araba-pentru-copii-ghidul-parintilor",
   "/cel-mai-bun-curs-de-araba": "/en/best-arabic-course",

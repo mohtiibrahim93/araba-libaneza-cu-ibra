@@ -82,7 +82,7 @@ const ArabaInFamilie = () => (
     <ul>
       <li>
         <strong>Copii 6–11 ani</strong> —{" "}
-        <Link to="/curs-araba-copii">curs prin joc, fizic în București</Link>,
+        <Link to="/cursuri/copii">curs prin joc, fizic în București</Link>,
         cântece, povești, jocuri de rol (momentan nu avem cursuri pentru copii —
         lasă-ți datele și te anunțăm).
       </li>

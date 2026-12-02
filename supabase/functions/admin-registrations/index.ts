@@ -2953,7 +2953,53 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: false })
         .limit(500);
       if (error) throw error;
-      return jsonResponse({ data });
+      // Unread = status 'new': "a request nobody has looked at yet"
+      // (20261005130000_course_requests_accept_new.sql). The badge on
+      // "Cereri de curs" shows this count.
+      const { count: unread, error: countError } = await supabase
+        .from("course_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "new");
+      if (countError) throw countError;
+      return jsonResponse({ data, unread: unread ?? 0 });
+    }
+
+    // Seen / not seen: moves a request between 'new' (unread) and 'open'
+    // (looked at, still waiting). Any other status ('grouped', 'converted',
+    // 'closed') is past both and is left alone.
+    if (action === "set_course_request_seen") {
+      const requestId = body.id;
+      if (
+        typeof requestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+          requestId,
+        ) ||
+        typeof body.seen !== "boolean"
+      ) {
+        return jsonResponse({ error: "Cerere invalidă" });
+      }
+      const from = body.seen ? "new" : "open";
+      const to = body.seen ? "open" : "new";
+      const { data: moved, error } = await supabase
+        .from("course_requests")
+        .update({ status: to })
+        .eq("id", requestId)
+        .eq("status", from)
+        .select("id, status")
+        .maybeSingle();
+      if (error) throw error;
+      if (!moved) {
+        return jsonResponse({
+          error: "Cererea nu a fost găsită sau are deja alt status.",
+        });
+      }
+      // No personal data in the details: only the request's own id.
+      await supabase.from("audit_logs").insert({
+        actor: callerEmail!,
+        action: "course_request_seen",
+        details: { course_request_id: requestId, seen: body.seen },
+      });
+      return jsonResponse({ success: true, status: to });
     }
 
     // ============ Unified Student Journey ============

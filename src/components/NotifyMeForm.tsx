@@ -12,7 +12,7 @@ import {
   isValidEmail,
   isValidPhone,
 } from "@/components/RegistrationForm/LeadFields";
-import { trackGenerateLead } from "@/lib/tracking";
+import { trackGenerateLead, trackWaitlistSignup } from "@/lib/tracking";
 
 interface NotifyMeFormProps {
   /** What the person is asking to be notified about — stored so the admin
@@ -103,6 +103,9 @@ const NotifyMeForm = ({
       });
       if (error) throw error;
       trackGenerateLead("notify_me", { context }, { email, phone });
+      // Its own event next to the lead: course, level and format only, never
+      // the name, email or phone (the helper takes none).
+      trackWaitlistSignup({ context, level, format, cohortId });
       setSent(true);
     } catch (err) {
       console.error("[notify-me] insert failed", err);
