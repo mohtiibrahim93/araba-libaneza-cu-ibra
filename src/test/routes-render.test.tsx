@@ -65,6 +65,8 @@ const REDIRECTS: [from: string, toHeadingContains: string][] = [
   ["/en/levantine-arabic-dialects-map", "Arabic dialects"],
   ["/cursuri/privat", "Private"],
   ["/cursuri/tineri", "adolescen"],
+  // Merged into the kids' course page (Dec 2026).
+  ["/curs-araba-copii", "Copii"],
 ];
 
 /**

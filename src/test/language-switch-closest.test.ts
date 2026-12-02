@@ -8,9 +8,13 @@ import { BLOG_POSTS } from "@/lib/blogPosts";
  * Romanian-only pages switch to the English page about the same thing (QA,
  * 28 Nov 2026, item 22): /curs-araba-copii went to the general
  * /en/learn-lebanese-arabic, /arabizi to the resources article.
+ *
+ * /curs-araba-copii has left this list: it was merged into /cursuri/copii and
+ * 301s there (Dec 2026), so it renders no page to switch from; /cursuri/copii
+ * and /en/courses/children are a course pair (english-twins.test.ts,
+ * kids-page-consolidation.test.tsx).
  */
 const CLOSEST: Record<string, string> = {
-  "/curs-araba-copii": "/en/courses/children",
   "/araba-in-familie": "/en/blog/araba-pentru-copii-ghidul-parintilor",
   "/araba-pentru-partener": "/en/blog/lebanese-family-vocabulary",
   "/arabizi": "/en/blog/ce-este-arabizi",
