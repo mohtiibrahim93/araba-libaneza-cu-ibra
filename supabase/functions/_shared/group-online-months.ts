@@ -9,13 +9,20 @@
  * the same count admin-registrations writes for a payment the owner records.
  *
  * Billing that follows the course (owner, 29 Nov 2026; group-billing-
- * timing.ts): the sign-up invoice may pay two months (`months`), and someone
- * who joined a group already under way pays from the month they joined
- * (`startsAtMonth`). The months before it are not charged by the
- * subscription (missed lessons fall under the catch-up fee in the Terms,
- * settled separately), so on that first payment they are recorded as
- * granted, with no money, and the payment covers the month joined; the
- * following monthly invoices then cover the months after it, in order.
+ * timing.ts): the sign-up invoice may pay several months (`months`). Someone
+ * who joins a group already under way pays every month from month 1, the
+ * months missed included (owner, 2 Dec 2026): their sign-up invoice covers
+ * months 1 to the one joined in, as paid months, and the following monthly
+ * invoices cover the months after it, in order. Nothing is granted for them.
+ *
+ * Sign-ups made before that rule paid from the month they joined
+ * (`startsAtMonth`, from first_month in the Stripe metadata). For those
+ * alone, on that first payment, the months before it are still recorded as
+ * granted, with no money (JOINED_LATER_NOTE), as they were sold; rows
+ * already recorded that way stay as they are and still read as granted.
+ *
+ * The catch-up fee (kind "catch_up", catch-up-fee.ts) covers no month: it is
+ * neither read nor written here.
  */
 import { groupMonths, type MonthPaymentRow } from "./group-months.ts";
 import { GROUP_MONTHS } from "./prices.ts";
@@ -27,14 +34,17 @@ export interface OnlinePayment {
   /** Months this one payment covers (one_month_each); 1 when not given. */
   months?: number;
   /**
-   * The course month the student joined at, for the sign-up payment of a
-   * subscription that follows the course. Used only while nothing is
-   * recorded on the sign-up yet.
+   * Older sign-ups only (before 2 Dec 2026): the course month the student
+   * joined at and paid from. Used only while no month is recorded on the
+   * sign-up yet. New sign-ups pay from month 1 and never send it.
    */
   startsAtMonth?: number;
 }
 
-/** Note on the months before the one joined: not charged by the subscription. */
+/**
+ * Note on the months before the one joined, for a sign-up made before 2 Dec
+ * 2026 (it paid from the month joined). New sign-ups pay from month 1.
+ */
 export const JOINED_LATER_NOTE =
   "Intrat în grupă mai târziu: lunile dinainte nu se plătesc prin abonament; recuperarea lecțiilor pierdute, conform Termenilor (secțiunea 3).";
 
@@ -95,15 +105,18 @@ export async function recordOnlineGroupMonths(
         )
       )
         continue;
-      // Joined a group under way: the months before are granted (no money)
-      // on the first payment, so this one covers the month joined. Its own
-      // stripe_ref keeps a redelivered or simultaneous event from adding it
-      // twice.
+      // An older sign-up that joined a group under way and paid from that
+      // month: the months before are granted (no money) on the first
+      // payment, so this one covers the month joined. Its own stripe_ref
+      // keeps a redelivered or simultaneous event from adding it twice.
       const joinedAt = Math.min(
         total,
         Math.max(1, Math.floor(Number(p.startsAtMonth ?? 1)) || 1),
       );
-      if (covers === "one_month_each" && joinedAt > 1 && !(rows ?? []).length) {
+      const monthRows = (rows ?? []).filter(
+        (r: { month_from: number | null }) => r.month_from != null,
+      );
+      if (covers === "one_month_each" && joinedAt > 1 && !monthRows.length) {
         const { error: grantErr } = await supabase
           .from("registration_payments")
           .insert({
@@ -142,8 +155,9 @@ export async function recordOnlineGroupMonths(
         )
           to++;
       } else {
-        // A sign-up invoice that paid two months covers the next one too,
-        // when it is still open.
+        // A sign-up invoice that paid several months (months 1 to the one
+        // joined in, plus the next within 48 hours) covers them all, as long
+        // as they are still open.
         const count = Math.max(1, Math.floor(Number(p.months ?? 1)) || 1);
         while (
           to - from + 1 < count &&

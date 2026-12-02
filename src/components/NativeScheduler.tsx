@@ -108,8 +108,8 @@ const InlinePrivatePay = ({
           <CreditCard className="w-4 h-4" />
         )}
         {lang === "ro"
-          ? `Plătește ${formatLei(amount / 100)} lei`
-          : `Pay ${formatLei(amount / 100)} lei`}
+          ? `Plătește ${formatLei(amount / 100, lang)} lei`
+          : `Pay ${formatLei(amount / 100, lang)} lei`}
       </button>
       <p className="text-center text-xs text-muted-foreground">
         {lang === "ro"
@@ -1464,13 +1464,13 @@ const NativeScheduler = ({
         </fieldset>
         <div className="flex items-baseline justify-between border-t border-border pt-4">
           <span className="text-sm text-muted-foreground">
-            {qty} × {formatLei(unit)} lei
+            {qty} × {formatLei(unit, lang)} lei
             {privateDiscountFor(qty) > 0
               ? ` · −${Math.round(privateDiscountFor(qty) * 100)}%`
               : ""}
           </span>
           <span className="font-display text-2xl font-bold text-foreground">
-            {formatLei(total)} lei
+            {formatLei(total, lang)} lei
           </span>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
@@ -1517,8 +1517,8 @@ const NativeScheduler = ({
               <CreditCard className="w-4 h-4" />
             )}
             {lang === "ro"
-              ? `Plătește ${formatLei(total)} lei`
-              : `Pay ${formatLei(total)} lei`}
+              ? `Plătește ${formatLei(total, lang)} lei`
+              : `Pay ${formatLei(total, lang)} lei`}
           </button>
         )}
       </div>

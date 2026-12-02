@@ -84,6 +84,7 @@ describe("what a student sees about a group course", () => {
         paidAt: "2026-11-13T12:00:00Z",
         amountLei: 1500,
         granted: false,
+        catchUp: false,
         monthFrom: 1,
         monthTo: 3,
       },

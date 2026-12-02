@@ -3,6 +3,10 @@ import Stripe from "https://esm.sh/stripe@18.5.0";
 import { flagOverCapacity } from "../_shared/group-holds.ts";
 import { recordOnlineGroupMonths } from "../_shared/group-online-months.ts";
 import { GROUP_MONTH_PURPOSE } from "../_shared/month-payment.ts";
+import {
+  CATCH_UP_PURPOSE,
+  recordCatchUpPayment,
+} from "../_shared/catch-up-fee.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
@@ -510,9 +514,9 @@ serve(async (req) => {
               status: "paid",
               limit: 100,
             });
-            // Oldest first, so the sign-up invoice (a late joiner's month,
-            // with the months before it granted) is recorded before the
-            // monthly ones; Stripe lists the newest first.
+            // Oldest first, so the sign-up invoice (months 1 to the one
+            // joined in) is recorded before the monthly ones; Stripe lists
+            // the newest first.
             paidInvoiceList = oldestFirst(
               paidInvoices.data.filter(
                 (inv: Stripe.Invoice) => (inv.amount_paid ?? 0) > 0,
@@ -675,6 +679,30 @@ serve(async (req) => {
             );
           break;
         }
+        // The catch-up fee, paid from the student's account (create-catch-up-
+        // payment; owner, 2 Dec 2026): one "catch_up" payment row and the fee
+        // marked paid, nothing else. It is not a month and not the sign-up's
+        // money: payment_status, the months and the seat are not touched.
+        // The only record of the money, so a failure is thrown and Stripe
+        // sends the event again; stripe_ref keeps a repeat from recording it
+        // twice.
+        if (intent.metadata?.purpose === CATCH_UP_PURPOSE) {
+          if (intent.metadata?.registration_id)
+            await recordCatchUpPayment(
+              supabase,
+              intent.metadata.registration_id,
+              {
+                ref: intent.id,
+                amountLei: (intent.amount_received || intent.amount) / 100,
+                paidAt: new Date(event.created * 1000).toISOString(),
+              },
+            );
+          else
+            console.error(
+              `Catch-up payment ${intent.id} carries no registration id`,
+            );
+          break;
+        }
         // Subscription-invoice PaymentIntents are handled by invoice.paid (which
         // also advances months_paid); skip them here to avoid double-processing.
         if (intent.invoice) {
@@ -746,9 +774,11 @@ serve(async (req) => {
         // A declined no-show fee is already recorded by the admin action; it
         // says nothing about the student's payments for lessons.
         if (intent.metadata?.purpose === "trial_no_show_fee") break;
-        // A declined month payment (create-month-payment) leaves the sign-up
-        // as it is: the student is enrolled and simply tries the card again.
+        // A declined month payment (create-month-payment) or catch-up fee
+        // leaves the sign-up as it is: the student is enrolled and simply
+        // tries the card again.
         if (intent.metadata?.purpose === GROUP_MONTH_PURPOSE) break;
+        if (intent.metadata?.purpose === CATCH_UP_PURPOSE) break;
         const registrationId = intent.metadata?.registration_id;
         const matchColumn = registrationId ? "id" : "stripe_session_id";
         const matchValue = registrationId || intent.id;
@@ -945,11 +975,13 @@ serve(async (req) => {
         let registrationId: string | null = null;
         let noShowFee = false;
         let monthPayment = false;
+        let catchUpFee = false;
         try {
           const intent = await stripe.paymentIntents.retrieve(intentId);
           registrationId = intent.metadata?.registration_id || null;
           noShowFee = intent.metadata?.purpose === "trial_no_show_fee";
           monthPayment = intent.metadata?.purpose === GROUP_MONTH_PURPOSE;
+          catchUpFee = intent.metadata?.purpose === CATCH_UP_PURPOSE;
         } catch (e) {
           console.warn(`Refund: could not read PaymentIntent ${intentId}`, e);
         }
@@ -993,6 +1025,20 @@ serve(async (req) => {
             .eq("id", registrationId)
             .eq("no_show_fee_intent_id", intentId);
           if (feeErr) throw feeErr;
+          break;
+        }
+        // A refunded catch-up fee is not the sign-up's money: in full, the fee
+        // reads "refunded"; payment_status and the refund columns of the
+        // course stay as they are.
+        if (catchUpFee) {
+          if (charge.amount_refunded >= charge.amount) {
+            const { error: feeErr } = await supabase
+              .from("registrations")
+              .update({ catch_up_fee_status: "refunded" })
+              .eq("id", registrationId)
+              .eq("catch_up_fee_status", "paid");
+            if (feeErr) throw feeErr;
+          }
           break;
         }
         // A partial refund keeps the registration paid and records the amount;
@@ -1088,16 +1134,18 @@ const isSignupInvoice = (inv: Stripe.Invoice) =>
 
 /**
  * Months one paid invoice covers: the sign-up invoice of a subscription
- * that follows the course may pay two (its signup_months), every other
+ * that follows the course pays its signup_months (months 1 to the one
+ * joined in, owner 2 Dec 2026; at most the course's months), every other
  * monthly invoice one.
  */
 function invoiceMonths(inv: Stripe.Invoice): number {
   if (!isSignupInvoice(inv)) return 1;
-  const n = Number.parseInt(
-    String(invoiceSubscriptionMetadata(inv).signup_months ?? ""),
-    10,
-  );
-  return Number.isFinite(n) && n >= 1 && n <= 2 ? n : 1;
+  const meta = invoiceSubscriptionMetadata(inv);
+  const n = Number.parseInt(String(meta.signup_months ?? ""), 10);
+  const total = Number.parseInt(String(meta.months_total ?? ""), 10);
+  // The database holds at most 60 months a row.
+  const most = Number.isFinite(total) && total >= 1 ? Math.min(total, 60) : 60;
+  return Number.isFinite(n) && n >= 1 && n <= most ? n : 1;
 }
 
 /**
@@ -1125,8 +1173,10 @@ function invoiceAsPayment(inv: Stripe.Invoice) {
     amountLei: (inv.amount_paid ?? 0) / 100,
     paidAt: new Date(paidAt * 1000).toISOString(),
     months: invoiceMonths(inv),
-    // The month joined, for a group already under way: only the sign-up
-    // invoice says it.
+    // A sign-up made before 2 Dec 2026 that joined a group under way paid
+    // from the month joined (first_month above 1): recorded as it was sold,
+    // the months before granted. New sign-ups pay from month 1 and carry
+    // first_month 1, so nothing is granted for them.
     ...(isSignupInvoice(inv) && Number.isFinite(firstMonth) && firstMonth > 1
       ? { startsAtMonth: firstMonth }
       : {}),

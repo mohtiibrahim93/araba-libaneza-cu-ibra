@@ -1374,6 +1374,10 @@ export type Database = {
           anonymized_at: string | null
           canceled_at: string | null
           card_fingerprint: string | null
+          catch_up_fee_owed_at: string | null
+          catch_up_fee_paid_at: string | null
+          catch_up_fee_status: string | null
+          catch_up_fee_waived_at: string | null
           center: string | null
           child_age: string | null
           cohort_id: string | null
@@ -1432,6 +1436,10 @@ export type Database = {
           anonymized_at?: string | null
           canceled_at?: string | null
           card_fingerprint?: string | null
+          catch_up_fee_owed_at?: string | null
+          catch_up_fee_paid_at?: string | null
+          catch_up_fee_status?: string | null
+          catch_up_fee_waived_at?: string | null
           center?: string | null
           child_age?: string | null
           cohort_id?: string | null
@@ -1490,6 +1498,10 @@ export type Database = {
           anonymized_at?: string | null
           canceled_at?: string | null
           card_fingerprint?: string | null
+          catch_up_fee_owed_at?: string | null
+          catch_up_fee_paid_at?: string | null
+          catch_up_fee_status?: string | null
+          catch_up_fee_waived_at?: string | null
           center?: string | null
           child_age?: string | null
           cohort_id?: string | null

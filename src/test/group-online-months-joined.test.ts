@@ -7,10 +7,13 @@ import { groupMonths } from "../../supabase/functions/_shared/group-months";
 
 /**
  * Billing that follows the course (owner, 29 Nov 2026), as the webhook
- * records it: a late joiner pays the month they join, the months before are
- * not owed (made up for free), and the following months follow in order. A
- * sign-up that paid two months (the next one started within 48 hours)
- * covers both.
+ * records it. Someone joining a group already under way pays every month
+ * from month 1 (owner, 2 Dec 2026): the sign-up invoice is recorded as paid
+ * months 1 to the one joined in, nothing granted, and the following months
+ * follow in order. A sign-up made before that rule (it paid from the month
+ * joined, `startsAtMonth`) is still recorded as it was sold, the months
+ * before granted. A sign-up that paid two months (the next one started
+ * within 48 hours) covers both.
  */
 type Row = Record<string, unknown>;
 
@@ -63,7 +66,79 @@ const payments = (db: ReturnType<typeof setup>) =>
   }));
 
 describe("months recorded for a subscription that follows the course", () => {
-  it("joined in month 3: months 1–2 are not owed, the sign-up pays month 3, the next invoice month 4", async () => {
+  it("joined in month 3: the sign-up pays months 1–3, nothing granted, the next invoice month 4", async () => {
+    const db = setup();
+    await recordOnlineGroupMonths(
+      db,
+      "r1",
+      [{ ref: "in_signup", amountLei: 1500, paidAt: "2027-03-20T10:00:00Z", months: 3 }],
+      "one_month_each",
+    );
+    await recordOnlineGroupMonths(
+      db,
+      "r1",
+      [{ ref: "in_april", amountLei: 500, paidAt: "2027-04-09T08:00:00Z" }],
+      "one_month_each",
+    );
+    expect(payments(db)).toEqual([
+      { kind: "month", method: "card_online", amount_lei: 1500, month_from: 1, month_to: 3 },
+      { kind: "month", method: "card_online", amount_lei: 500, month_from: 4, month_to: 4 },
+    ]);
+    expect(
+      (db.tables["registration_payments"] ?? []).some(
+        (r) => r["kind"] === "credit" || r["note"] === JOINED_LATER_NOTE,
+      ),
+    ).toBe(false);
+    const summary = groupMonths({
+      total: 4,
+      startDate: "2027-01-09",
+      rows: db.tables["registration_payments"] as never,
+      today: "2027-04-20",
+    });
+    expect(summary.status).toBe("up_to_date");
+    expect(summary.granted).toBe(0);
+    // Months actually paid: all four.
+    expect(db.tables["registrations"]?.[0]?.["months_paid"]).toBe(4);
+  });
+
+  it("the owner's example: joining in month 2 pays months 1–2 (1,000 lei); months_paid is 2", async () => {
+    const db = setup();
+    await recordOnlineGroupMonths(
+      db,
+      "r1",
+      [{ ref: "in_signup", amountLei: 1000, paidAt: "2027-02-20T10:00:00Z", months: 2 }],
+      "one_month_each",
+    );
+    expect(payments(db)).toEqual([
+      { kind: "month", method: "card_online", amount_lei: 1000, month_from: 1, month_to: 2 },
+    ]);
+    expect(db.tables["registrations"]?.[0]?.["months_paid"]).toBe(2);
+  });
+
+  it("a catch-up fee row is no month: it neither blocks nor shifts the months", async () => {
+    const db = setup();
+    db.tables["registration_payments"]!.push({
+      registration_id: "r1",
+      kind: "catch_up",
+      method: "cash",
+      amount_lei: 200,
+      paid_at: "2027-02-01T10:00:00Z",
+      month_from: null,
+      month_to: null,
+    });
+    await recordOnlineGroupMonths(
+      db,
+      "r1",
+      [{ ref: "in_signup", amountLei: 500, paidAt: "2027-01-20T10:00:00Z" }],
+      "one_month_each",
+    );
+    expect(payments(db).filter((p) => p.kind === "month")).toEqual([
+      { kind: "month", method: "card_online", amount_lei: 500, month_from: 1, month_to: 1 },
+    ]);
+    expect(db.tables["registrations"]?.[0]?.["months_paid"]).toBe(1);
+  });
+
+  it("an older sign-up that joined in month 3 (paid from it): months 1–2 granted, as it was sold", async () => {
     const db = setup();
     await recordOnlineGroupMonths(
       db,

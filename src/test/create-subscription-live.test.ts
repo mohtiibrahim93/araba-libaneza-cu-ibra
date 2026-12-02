@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { loadEdgeHandler, loadEdgeModule } from "./helpers/edge-handler";
@@ -193,5 +193,89 @@ describe("a live subscription is never followed by a second one", () => {
       '(typeof body?.error === "string" && body.error) ||',
     );
     expect(page).toContain("setError(msg);");
+  });
+});
+
+describe("a late joiner pays from month 1 (owner, 2 Dec 2026)", () => {
+  const at = (date: string) => Date.parse(`${date}T07:00:00Z`) / 1000;
+
+  it("joining in month 2: months 1–2 on the first invoice, then 9 March and 9 April", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-02-20T10:00:00Z"));
+    try {
+      const out = await run(null);
+      expect(out.status).toBe(200);
+      const params = out.created[0] as Record<string, any>;
+      expect(params["add_invoice_items"]).toEqual([
+        {
+          quantity: 2,
+          price_data: {
+            currency: "ron",
+            product: "prod_x",
+            unit_amount: 50000,
+          },
+        },
+      ]);
+      expect(params["items"][0]).toMatchObject({
+        quantity: 1,
+        price_data: { unit_amount: 50000, recurring: { interval: "month" } },
+      });
+      expect(params["trial_end"]).toBe(at("2027-03-09"));
+      expect(params["cancel_at"]).toBe(at("2027-05-09"));
+      expect(params["metadata"]).toMatchObject({
+        billing: "course_start",
+        first_month: "1",
+        joined_month: "2",
+        signup_months: "2",
+        charges: "3",
+        charge_dates: "2027-03-09,2027-04-09",
+        months_total: "4",
+      });
+      // What /checkout is told: 1,000 lei now, then the two dates.
+      expect(out.body).toMatchObject({
+        amount: 100000,
+        monthlyAmount: 50000,
+        billing: {
+          firstMonth: 1,
+          joinedMonth: 2,
+          monthsAtSignup: 2,
+          charges: 3,
+          chargeDates: ["2027-03-09", "2027-04-09"],
+        },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("an unpaid one made before that rule (paid from the month joined) is closed and replaced", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-02-20T10:00:00Z"));
+    try {
+      const out = await run({
+        id: "sub_old",
+        status: "incomplete",
+        metadata: {
+          billing: "course_start",
+          first_month: "2",
+          signup_months: "1",
+          charges: "3",
+        },
+        latest_invoice: {
+          amount_due: 50000,
+          confirmation_secret: { client_secret: "secret_old" },
+        },
+      });
+      expect(out.status).toBe(200);
+      expect(out.cancelled).toEqual(["sub_old"]);
+      expect(out.body["subscriptionId"]).toBe("sub_new");
+      expect(
+        (out.created[0] as Record<string, any>)["add_invoice_items"][0][
+          "quantity"
+        ],
+      ).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -59,10 +59,19 @@ import {
   type GroupCharge,
 } from "../_shared/group-refund.ts";
 import {
+  CATCH_UP_FEE_LEI,
   GROUP_MONTHS,
   KIDS_GROUP_MONTHS,
   TRIAL_NO_SHOW_FEE_BANI,
 } from "../_shared/prices.ts";
+import {
+  CATCH_UP_KIND,
+  CATCH_UP_MANUAL_METHODS,
+  CATCH_UP_PURPOSE,
+  catchUpActionError,
+  catchUpFromFilter,
+  type CatchUpAction,
+} from "../_shared/catch-up-fee.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 import {
   groupMonths,
@@ -406,6 +415,54 @@ async function requestedCancellationAt(
     return (data?.requested_at as string | undefined) ?? null;
   } catch {
     return null;
+  }
+}
+
+/**
+ * Closes the catch-up fee payments a student opened by card and has not paid
+ * (create-catch-up-payment), once the fee is paid in cash or by transfer, or
+ * no longer owed: a tab left open could otherwise take the money a second
+ * time. Best effort: a failure is logged and never stops the owner's action.
+ * Returns how many were closed.
+ */
+async function closeOpenCatchUpPayments(
+  email: string | null | undefined,
+  registrationId: string,
+): Promise<number> {
+  const key = Deno.env.get("STRIPE_SECRET_KEY") || "";
+  const address = (email ?? "").trim();
+  if (!key || !address) return 0;
+  try {
+    const stripe = new Stripe(key, { apiVersion: "2025-08-27.basil" });
+    const customers = await stripe.customers.list({ email: address, limit: 1 });
+    const customerId = customers.data[0]?.id;
+    if (!customerId) return 0;
+    const recent = await stripe.paymentIntents.list({
+      customer: customerId,
+      limit: 20,
+    });
+    let closed = 0;
+    for (const pi of recent.data) {
+      if (
+        pi.metadata?.purpose !== CATCH_UP_PURPOSE ||
+        pi.metadata?.registration_id !== registrationId ||
+        ![
+          "requires_payment_method",
+          "requires_confirmation",
+          "requires_action",
+        ].includes(pi.status)
+      )
+        continue;
+      await stripe.paymentIntents.cancel(pi.id);
+      closed++;
+    }
+    return closed;
+  } catch (e) {
+    console.error("[admin-registrations] open catch-up payments not closed", {
+      registrationId,
+      e,
+    });
+    return 0;
   }
 }
 
@@ -5178,7 +5235,7 @@ Deno.serve(async (req) => {
       const { data: rows, error: rowsErr } = await supabase
         .from("registrations")
         .select(
-          "id, name, payment_status, paid_at, refunded_at, refunded_amount, no_show_fee_status, subscription_status",
+          "id, name, payment_status, paid_at, refunded_at, refunded_amount, no_show_fee_status, catch_up_fee_status, subscription_status",
         )
         .in("id", regIds);
       if (rowsErr) throw rowsErr;
@@ -6512,6 +6569,162 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true });
     }
 
+    // ============ The catch-up fee (owner, 2 Dec 2026) ============
+    // A group student who misses lessons WITHOUT a good reason pays 200 lei
+    // once (CATCH_UP_FEE_LEI), which covers catching up all the missed
+    // material with the teacher until the course ends. Absences with a good
+    // reason (the excusals above) are made up free. The owner marks the fee
+    // owed ("Recuperare 200 lei de plătit"), takes the mark off, or records
+    // it paid in cash or by transfer; the student can also pay it by card in
+    // "Contul meu" (create-catch-up-payment, recorded by the webhook). The
+    // fee has its own state, catch_up_fee_status (_shared/catch-up-fee.ts):
+    // payment_status and the months are never touched (AGENTS.md).
+    if (
+      action === "mark_catch_up_fee" ||
+      action === "cancel_catch_up_fee" ||
+      action === "record_catch_up_payment"
+    ) {
+      const step: CatchUpAction =
+        action === "mark_catch_up_fee"
+          ? "mark"
+          : action === "cancel_catch_up_fee"
+            ? "cancel"
+            : "record";
+      if (typeof id !== "string")
+        return jsonResponse({ error: "Înscriere invalidă." }, 400);
+      // Paid outside the site: how, and the day the money arrived.
+      let method: string | null = null;
+      let paidOn: string | null = null;
+      let note: string | null = null;
+      let provider: string | null = null;
+      if (step === "record") {
+        method = (CATCH_UP_MANUAL_METHODS as readonly string[]).includes(
+          String(body.method),
+        )
+          ? String(body.method)
+          : null;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        paidOn =
+          typeof body.paid_on === "string" &&
+          /^\d{4}-\d{2}-\d{2}$/.test(body.paid_on)
+            ? body.paid_on
+            : null;
+        note =
+          typeof body.note === "string" && body.note.trim()
+            ? body.note.trim().slice(0, 500)
+            : null;
+        provider = method ? cleanProvider(method, body.provider) : null;
+        if (!method || !paidOn || paidOn > todayStr)
+          return jsonResponse(
+            {
+              error:
+                "Alege cash sau transfer și data în care ai primit banii (nu în viitor).",
+            },
+            400,
+          );
+      }
+      const { data: reg, error: regErr } = await supabase
+        .from("registrations")
+        .select(
+          "id, form_type, email, canceled_at, anonymized_at, payment_status, catch_up_fee_status",
+        )
+        .eq("id", id)
+        .maybeSingle();
+      if (regErr) throw regErr;
+      if (!reg || reg.anonymized_at || reg.form_type !== "group")
+        return jsonResponse(
+          { error: "Doar pentru o înscriere la grupă." },
+          400,
+        );
+      // A student who left (or was refunded) owes nothing more.
+      if (
+        step === "mark" &&
+        (reg.canceled_at || reg.payment_status === "refunded")
+      )
+        return jsonResponse(
+          { error: "Cursantul nu mai este în grupă." },
+          409,
+        );
+      const wrong = catchUpActionError(step, reg.catch_up_fee_status);
+      if (wrong) return jsonResponse({ error: wrong }, 409);
+      const nowIso = new Date().toISOString();
+      // The date the money arrived, at noon so no time zone moves the day.
+      const paidAt = paidOn ? `${paidOn}T12:00:00.000Z` : nowIso;
+      const patch =
+        step === "mark"
+          ? { catch_up_fee_status: "owed", catch_up_fee_owed_at: nowIso }
+          : step === "cancel"
+            ? { catch_up_fee_status: "waived", catch_up_fee_waived_at: nowIso }
+            : { catch_up_fee_status: "paid", catch_up_fee_paid_at: paidAt };
+      // Only from the states the action starts from: two clicks, or the
+      // owner and a card payment at the same moment, cannot both move it.
+      const { data: moved, error: moveErr } = await supabase
+        .from("registrations")
+        .update(patch)
+        .eq("id", id)
+        .or(catchUpFromFilter(step))
+        .select("id");
+      if (moveErr) throw moveErr;
+      if (!moved?.length)
+        return jsonResponse(
+          { error: "Recuperarea s-a schimbat între timp. Redeschide fișa." },
+          409,
+        );
+      if (step === "record") {
+        // The money: one payment row of its own kind, no months.
+        const { error: insErr } = await supabase
+          .from("registration_payments")
+          .insert({
+            registration_id: id,
+            kind: CATCH_UP_KIND,
+            method,
+            amount_lei: CATCH_UP_FEE_LEI,
+            recorded_by: callerEmail!,
+            paid_at: paidAt,
+            month_from: null,
+            month_to: null,
+            note,
+            provider,
+          });
+        if (insErr) {
+          // Without its payment row the fee is not paid: put the mark back.
+          await supabase
+            .from("registrations")
+            .update({ catch_up_fee_status: "owed", catch_up_fee_paid_at: null })
+            .eq("id", id)
+            .eq("catch_up_fee_status", "paid");
+          throw insErr;
+        }
+      }
+      // Paid outside the site, or no longer owed: a card payment the student
+      // opened and did not finish is closed, so it cannot take the money too.
+      const closed =
+        step === "mark" ? 0 : await closeOpenCatchUpPayments(reg.email, id);
+      await supabase.from("audit_logs").insert({
+        actor: callerEmail!,
+        action,
+        registration_id: id,
+        details: {
+          fee_before: reg.catch_up_fee_status ?? "none",
+          fee_after: patch.catch_up_fee_status,
+          ...(step === "record"
+            ? {
+                method,
+                amount_lei: CATCH_UP_FEE_LEI,
+                paid_on: paidOn,
+                note,
+                provider,
+              }
+            : {}),
+          ...(closed ? { card_payments_closed: closed } : {}),
+        },
+      });
+      return jsonResponse({
+        success: true,
+        catch_up_fee_status: patch.catch_up_fee_status,
+      });
+    }
+
     // ============ Requests from "Contul meu" (owner, 17 Nov 2026) ============
     // A withdrawal (14 days), a cancellation or a move the student sent with
     // the buttons in their account (student-cancel). The owner refunds, moves
@@ -6968,6 +7181,10 @@ Deno.serve(async (req) => {
             r.credit_months = (r.credit_months ?? 0) + 1;
             continue;
           }
+          // The catch-up fee is money, but not the course's: it has its own
+          // state (catch_up_fee_status) and is not part of the plan or the
+          // course total.
+          if (p.kind === CATCH_UP_KIND) continue;
           r.offline_paid_lei = (r.offline_paid_lei ?? 0) + Number(p.amount_lei);
           r.payment_plan =
             p.kind === "full" ? "full" : (r.payment_plan ?? "monthly");

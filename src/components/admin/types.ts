@@ -97,6 +97,25 @@ export interface Registration {
   deposit_amount?: number | null;
   /** The free trial's no-show fee, kept apart from payment_status. */
   no_show_fee_status?: "paid" | "failed" | "refunded" | null;
+  /**
+   * The group catch-up fee (owner, 2 Dec 2026), kept apart from
+   * payment_status like the no-show fee: null, owed, paid, waived, refunded
+   * (supabase/functions/_shared/catch-up-fee.ts).
+   */
+  catch_up_fee_status?: "owed" | "paid" | "waived" | "refunded" | null;
+  catch_up_fee_owed_at?: string | null;
+  catch_up_fee_paid_at?: string | null;
+  /** Group course: every payment row, months and catch-up fee alike. */
+  payment_rows?: Array<{
+    kind: string;
+    method: string;
+    amount_lei: number | string;
+    paid_at: string;
+    month_from: number | null;
+    month_to: number | null;
+    note?: string | null;
+    provider?: string | null;
+  }> | null;
   no_show_fee_error?: string | null;
   anonymized_at?: string | null;
   /**
@@ -167,6 +186,11 @@ export const leadStatusLabels: Record<LeadStatus, string> = {
  *               "Gratuită (recuperare)" when booking or "Gratuit" on an unpaid
  *               registration, never by Stripe. Gets the same access as paid.
  *               (Owner's decision, 26 October 2026.)
+ *
+ * Fees that are NOT the sign-up's own money have their own columns and never
+ * touch payment_status: the trial's no-show fee (no_show_fee_status) and the
+ * group catch-up fee (catch_up_fee_status, owner 2 Dec 2026: 200 lei for
+ * lessons missed without a good reason). A catch-up fee is not a tenth value.
  *
  * Two things that are NOT payment states, and must not be folded in here:
  *

@@ -23,7 +23,15 @@ import {
   groupMonthsFor,
 } from "../../supabase/functions/_shared/prices";
 import { planOf } from "../../supabase/functions/_shared/registration-plan";
-import { groupBillingTiming } from "../../supabase/functions/_shared/group-billing-timing";
+import {
+  billingSummary,
+  groupBillingTiming,
+  type BillingSummary,
+} from "../../supabase/functions/_shared/group-billing-timing";
+import {
+  catchUpPaymentCheck,
+  isCatchUpPayment,
+} from "../../supabase/functions/_shared/catch-up-fee";
 import { isLiveSubscription } from "../../supabase/functions/_shared/subscription-status";
 import {
   creditState,
@@ -63,6 +71,8 @@ export interface AccountRegistrationRow {
   paid_at?: string | null;
   refunded_at?: string | null;
   no_show_fee_status?: string | null;
+  /** The catch-up fee (catch-up-fee.ts): null, owed, paid, waived or refunded. */
+  catch_up_fee_status?: string | null;
   registration_payments: AccountPaymentRow[] | null;
 }
 
@@ -129,6 +139,8 @@ export interface AccountPayment {
   amountLei: number;
   /** A month granted for free by the school: no money moved. */
   granted: boolean;
+  /** The catch-up fee, not a month of the course. */
+  catchUp: boolean;
   monthFrom: number | null;
   monthTo: number | null;
 }
@@ -188,13 +200,28 @@ export interface AccountEnrolment {
    */
   firstPayment: {
     amountLei: number;
-    /** Months paid now: 1 (2 when the next starts within 48 hours); all for "full". */
+    /**
+     * Months paid now. Monthly: months 1 to the one under way (a late joiner
+     * pays the months missed too; owner, 2 Dec 2026), plus the next when it
+     * starts within 48 hours. In full: the whole course.
+     */
     months: number;
-    /** The course month the payment starts at: above 1 for a late joiner. */
-    firstMonth: number;
     plan: "monthly" | "full";
     url: string;
+    /**
+     * Monthly plan with a start date: what is paid now and the days of the
+     * monthly charges after it, as /checkout says them (subscriptionTerms.ts,
+     * signupPaymentText). Null for "full" or without a start date.
+     */
+    billing: BillingSummary | null;
+    /** Monthly plan: one month, in lei (what each later charge is). */
+    monthlyLei: number;
   } | null;
+  /**
+   * The catch-up fee is owed and can be paid by card now (owner, 2 Dec 2026:
+   * "Recuperare: 200 lei de plătit"); null otherwise.
+   */
+  catchUp: { amountLei: number } | null;
   /**
    * The group starts inside the 14-day withdrawal period and the student has
    * not asked for the lessons to start in that time yet (needsEarlyStartRequest).
@@ -321,8 +348,9 @@ export function buildEnrolment(
 
     // Nothing paid yet, still in the group: the first payment is the
     // normal checkout, with the link the "finish your payment" email uses
-    // (group-holds.ts, finishPaymentUrl). Monthly: what is paid now (one
-    // month, two when the next starts within 48 hours: group-billing-
+    // (group-holds.ts, finishPaymentUrl). Monthly: what is paid now, months
+    // 1 to the one under way (the months a late joiner missed included),
+    // one more when the next starts within 48 hours (group-billing-
     // timing.ts); in full: the whole course. Only while the money is still
     // to come: unpaid, pending, expired or failed (AGENTS.md), never paid,
     // past_due, free or refunded.
@@ -348,21 +376,25 @@ export function buildEnrolment(
         plan === "full" ? summary.total : timing.ok ? timing.timing.monthsAtSignup : 1;
       const courseOver = !timing.ok && timing.reason === "course_over";
       if (!courseOver) {
+        const monthlyBani =
+          groupMonthlyUnitAmount(level, format, cohort.price_lei) * quantity;
         const bani =
           plan === "full"
             ? groupFullCourseUnitAmount(level, format, cohort.price_lei)
-            : groupMonthlyUnitAmount(level, format, cohort.price_lei) *
-              quantity *
-              months;
+            : monthlyBani * months;
         const params = new URLSearchParams({ courseType: "group" });
         params.set("registrationId", reg.id);
         params.set("plan", plan);
         firstPayment = {
           amountLei: bani / 100,
           months,
-          firstMonth: timing.ok ? timing.timing.firstMonth : 1,
           plan,
           url: `/checkout?${params.toString()}`,
+          billing:
+            plan === "monthly" && timing.ok
+              ? billingSummary(timing.timing)
+              : null,
+          monthlyLei: monthlyBani / 100,
         };
       }
     }
@@ -375,6 +407,15 @@ export function buildEnrolment(
     nextPayment = null;
     noPaymentReason = noPaymentReason ?? "withdrawn";
   }
+
+  // The catch-up fee, when it is owed and payable (catch-up-fee.ts, the
+  // rule create-catch-up-payment applies): never after a withdrawal or
+  // cancellation sent from here, nor once the student has left.
+  const catchUpCheck = catchUpPaymentCheck(reg);
+  const catchUp =
+    catchUpCheck.ok && !withdrawn
+      ? { amountLei: catchUpCheck.amountBani / 100 }
+      : null;
 
   return {
     id: reg.id,
@@ -404,6 +445,7 @@ export function buildEnrolment(
     nextPayment,
     noPaymentReason,
     firstPayment,
+    catchUp,
     earlyStartNeeded:
       isGroup && !request
         ? needsEarlyStartRequest(reg, cohort?.start_date ?? null, now)
@@ -418,6 +460,7 @@ export function buildEnrolment(
         paidAt: r.paid_at,
         amountLei: lei(r.amount_lei),
         granted: r.method === "credit" || r.kind === "credit",
+        catchUp: isCatchUpPayment(r),
         monthFrom: r.month_from,
         monthTo: r.month_to ?? r.month_from,
       }))

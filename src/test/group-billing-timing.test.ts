@@ -14,8 +14,10 @@ import { groupMonths } from "../../supabase/functions/_shared/group-months";
 /**
  * Monthly group billing follows the course start, not the sign-up date
  * (owner, 29 Nov 2026): month 1 at sign-up, then the course start date's
- * monthly anniversaries, nothing after the last month. A late joiner pays
- * the month they join in full and then follows the group.
+ * monthly anniversaries, nothing after the last month. Someone joining a
+ * group already under way pays every month from month 1, the months missed
+ * included (owner, 2 Dec 2026): months 1 to the one under way at sign-up,
+ * then the group's dates.
  */
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 const at = (date: string) => Date.parse(`${date}T07:00:00Z`) / 1000;
@@ -30,6 +32,7 @@ describe("when a monthly group subscription charges", () => {
     const t = plan("2027-01-09", 4, "2026-11-28T21:25:00Z");
     expect(t).toEqual({
       firstMonth: 1,
+      joinedMonth: 1,
       monthsAtSignup: 1,
       trialEnd: at("2027-02-09"),
       cancelAt: at("2027-05-09"),
@@ -50,26 +53,70 @@ describe("when a monthly group subscription charges", () => {
   it("joined during month 1: pays month 1 in full now, then follows the group", () => {
     const t = plan("2027-01-09", 4, "2027-01-20T10:00:00Z");
     expect(t.firstMonth).toBe(1);
+    expect(t.joinedMonth).toBe(1);
     expect(t.monthsAtSignup).toBe(1);
     expect(t.chargeDates).toEqual(["2027-02-09", "2027-03-09", "2027-04-09"]);
     expect(t.cancelAt).toBe(at("2027-05-09"));
     expect(t.charges).toBe(4);
   });
 
-  it("joined after month 1: pays the month joined now, then the months left", () => {
+  it("the owner's example: joining in month 2 pays months 1–2 now, then 9 March and 9 April", () => {
+    // A1 online, 500 lei a month, 4 months from 9 January 2027; 20 February
+    // is in month 2 (9 February – 9 March).
+    const t = plan("2027-01-09", 4, "2027-02-20T10:00:00Z");
+    expect(t).toEqual({
+      firstMonth: 1,
+      joinedMonth: 2,
+      monthsAtSignup: 2,
+      trialEnd: at("2027-03-09"),
+      cancelAt: at("2027-05-09"),
+      recurringCharges: 2,
+      charges: 3,
+      chargeDates: ["2027-03-09", "2027-04-09"],
+    });
+    // 1,000 lei at sign-up (two months at 500), then 500 on each date.
+    expect(500 * t.monthsAtSignup).toBe(1000);
+  });
+
+  it("joined after month 2: pays months 1 to the one under way now, then the months left", () => {
     // 20 March: month 3 (9 March – 9 April) is under way.
     const t = plan("2027-01-09", 4, "2027-03-20T10:00:00Z");
-    expect(t.firstMonth).toBe(3);
-    expect(t.monthsAtSignup).toBe(1);
+    expect(t.firstMonth).toBe(1);
+    expect(t.joinedMonth).toBe(3);
+    expect(t.monthsAtSignup).toBe(3);
     expect(t.chargeDates).toEqual(["2027-04-09"]);
     expect(t.trialEnd).toBe(at("2027-04-09"));
     expect(t.cancelAt).toBe(at("2027-05-09"));
     expect(t.charges).toBe(2);
   });
 
-  it("joined in the last month: one payment, the subscription ends with the course", () => {
+  it("every month of the course is paid once, whenever the sign-up", () => {
+    // Every day from a month before the start to the last month, at two
+    // times of day: the sign-up and the later charges always add up to the
+    // whole course, from month 1, on the group's own dates.
+    const start = "2027-01-09";
+    const plan9 = groupMonths({ total: 9, startDate: start, rows: [] });
+    for (
+      let ms = Date.parse("2026-12-01T00:00:00Z");
+      ms < Date.parse("2027-10-08T00:00:00Z");
+      ms += 11 * 3_600_000
+    ) {
+      const t = plan(start, 9, new Date(ms).toISOString());
+      expect(t.firstMonth).toBe(1);
+      expect(t.monthsAtSignup + t.recurringCharges).toBe(9);
+      expect(t.monthsAtSignup).toBeGreaterThanOrEqual(t.joinedMonth);
+      expect(t.monthsAtSignup).toBeLessThanOrEqual(t.joinedMonth + 1);
+      expect(t.chargeDates).toEqual(
+        plan9.months.slice(t.monthsAtSignup).map((m) => m.dueFrom),
+      );
+    }
+  });
+
+  it("joined in the last month: every month at sign-up, the subscription ends with the course", () => {
     const t = plan("2027-01-09", 4, "2027-04-20T10:00:00Z");
-    expect(t.firstMonth).toBe(4);
+    expect(t.firstMonth).toBe(1);
+    expect(t.joinedMonth).toBe(4);
+    expect(t.monthsAtSignup).toBe(4);
     expect(t.recurringCharges).toBe(0);
     expect(t.charges).toBe(1);
     expect(t.chargeDates).toEqual([]);
@@ -89,6 +136,16 @@ describe("when a monthly group subscription charges", () => {
     // Same money as without the edge: 4 months, in 3 payments.
     expect(t.monthsAtSignup + t.recurringCharges).toBe(4);
     expect(t.charges).toBe(3);
+  });
+
+  it("a late joiner whose next month starts within 48 hours pays it too", () => {
+    // 8 March 12:00: month 2 under way, month 3 starts the next morning.
+    const t = plan("2027-01-09", 4, "2027-03-08T12:00:00Z");
+    expect(t.joinedMonth).toBe(2);
+    expect(t.monthsAtSignup).toBe(3);
+    expect(t.chargeDates).toEqual(["2027-04-09"]);
+    expect(t.trialEnd).toBe(at("2027-04-09"));
+    expect(t.cancelAt).toBe(at("2027-05-09"));
   });
 
   it("48 hours and 10 minutes or more is far enough; the first charge is never sooner", () => {
@@ -125,7 +182,8 @@ describe("when a monthly group subscription charges", () => {
 
   it("the last month, close to its end: one payment, ends no sooner than 48 hours and 10 minutes", () => {
     const t = plan("2027-01-09", 4, "2027-05-08T12:00:00Z");
-    expect(t.firstMonth).toBe(4);
+    expect(t.joinedMonth).toBe(4);
+    expect(t.monthsAtSignup).toBe(4);
     expect(t.charges).toBe(1);
     // 10 May 12:10, rounded up to the hour, so a retry sends the same values.
     expect(t.trialEnd).toBe(Date.parse("2027-05-10T13:00:00Z") / 1000);
@@ -194,6 +252,31 @@ describe("when a monthly group subscription charges", () => {
     expect(billingSummaryFromMetadata(meta)).toEqual(billingSummary(t));
     expect(billingSummaryFromMetadata({})).toBeNull();
     expect(billingSummaryFromMetadata(null)).toBeNull();
+    // A late joiner: from month 1, the month joined beside it.
+    const late = billingMetadata(plan("2027-01-09", 9, "2027-03-20T10:00:00Z"));
+    expect(late).toMatchObject({
+      first_month: "1",
+      joined_month: "3",
+      signup_months: "3",
+    });
+  });
+
+  it("reads an older subscription's metadata (before 2 Dec 2026: paid from the month joined)", () => {
+    expect(
+      billingSummaryFromMetadata({
+        billing: "course_start",
+        first_month: "3",
+        signup_months: "1",
+        charges: "2",
+        charge_dates: "2027-04-09",
+      }),
+    ).toEqual({
+      firstMonth: 3,
+      joinedMonth: 3,
+      monthsAtSignup: 1,
+      charges: 2,
+      chargeDates: ["2027-04-09"],
+    });
   });
 });
 
@@ -248,34 +331,97 @@ describe("the subscriptions are built from it", () => {
   });
 });
 
-describe("what /checkout says about two months at sign-up (review, 30 Nov 2026)", () => {
-  const terms = async (startDate: string, now: string, english: boolean) => {
+describe("what /checkout says (owner, 2 Dec 2026)", () => {
+  const terms = async (
+    startDate: string,
+    now: string,
+    english: boolean,
+    months = 4,
+  ) => {
     const { subscriptionTerms } = await import("@/lib/subscriptionTerms");
     return subscriptionTerms({
       english,
       monthlyBani: 50000,
-      monthsTotal: 4,
-      billing: billingSummary(plan(startDate, 4, now)),
-    }).text;
+      monthsTotal: months,
+      billing: billingSummary(plan(startDate, months, now)),
+    });
   };
 
-  it("in month 1: the first two months", async () => {
-    // 19 hours before month 2.
-    expect(await terms("2027-01-09", "2027-02-08T12:00:00Z", false)).toContain(
-      "Acum plătești primele două luni: 1.000 lei",
+  it("a late joiner in month 2: months 1–2 now, then 500 lei on 9 March and 9 April", async () => {
+    const ro = await terms("2027-01-09", "2027-02-20T10:00:00Z", false);
+    expect(ro.text).toContain(
+      "Acum plătești lunile 1–2 (1.000 lei), apoi 500 lei pe 9 martie și 9 aprilie 2027",
     );
-    expect(await terms("2027-01-09", "2027-02-08T12:00:00Z", true)).toContain(
-      "You pay the first two months now: 1,000 lei",
+    expect(ro.text).toContain("Total 2.000 lei.");
+    expect(ro.title).toBe("Abonament lunar · 4 luni");
+    const en = await terms("2027-01-09", "2027-02-20T10:00:00Z", true);
+    expect(en.text).toContain(
+      "You pay months 1–2 now (1,000 lei), then 500 lei on 9 March and 9 April 2027",
+    );
+    expect(en.text).toContain("Total 2,000 lei.");
+    // Nothing says the months missed are not paid.
+    for (const t of [ro.text, en.text])
+      expect(t).not.toMatch(
+        /luna aceasta și următoarea|this month and the next/,
+      );
+  });
+
+  it("signed up before the start or during month 1: the first month now", async () => {
+    for (const now of ["2026-11-28T21:25:00Z", "2027-01-20T10:00:00Z"]) {
+      const ro = await terms("2027-01-09", now, false);
+      expect(ro.text).toContain(
+        "Acum plătești prima lună (500 lei), apoi 500 lei pe 9 februarie, 9 martie și 9 aprilie 2027",
+      );
+      const en = await terms("2027-01-09", now, true);
+      expect(en.text).toContain(
+        "You pay the first month now (500 lei), then 500 lei on 9 February, 9 March and 9 April 2027",
+      );
+    }
+  });
+
+  it("the next month within 48 hours: included, and said why", async () => {
+    const ro = await terms("2027-01-09", "2027-02-08T12:00:00Z", false);
+    expect(ro.text).toContain("Acum plătești lunile 1–2 (1.000 lei)");
+    expect(ro.text).toContain(
+      "Luna 2 este inclusă pentru că începe în mai puțin de 48 de ore.",
+    );
+    // A late joiner in month 2, month 3 the next morning: months 1–3.
+    const late = await terms("2027-01-09", "2027-03-08T12:00:00Z", true);
+    expect(late.text).toContain(
+      "You pay months 1–3 now (1,500 lei), then 500 lei on 9 April 2027",
+    );
+    expect(late.text).toContain(
+      "Month 3 is included because it starts in less than 48 hours.",
+    );
+    // Joined in month 2 with no month starting soon: no such sentence.
+    expect(
+      (await terms("2027-01-09", "2027-02-20T10:00:00Z", false)).text,
+    ).not.toContain("inclusă");
+  });
+
+  it("joining in the last month: everything now, nothing after", async () => {
+    const ro = await terms("2027-01-09", "2027-04-20T10:00:00Z", false);
+    expect(ro.text).toContain(
+      "Acum plătești lunile 1–4 (2.000 lei). Nu urmează alte plăți.",
+    );
+    const en = await terms("2027-01-09", "2027-04-20T10:00:00Z", true);
+    expect(en.text).toContain(
+      "You pay months 1–4 now (2,000 lei). No further payments follow.",
     );
   });
 
-  it("a late joiner: this month and the next", async () => {
-    // Month 2 under way, month 3 within 48 hours.
-    const ro = await terms("2027-01-09", "2027-03-08T12:00:00Z", false);
-    expect(ro).toContain("Acum plătești luna aceasta și următoarea: 1.000 lei");
-    expect(ro).not.toContain("primele două luni");
-    const en = await terms("2027-01-09", "2027-03-08T12:00:00Z", true);
-    expect(en).toContain("You pay this month and the next now: 1,000 lei");
-    expect(en).not.toContain("first two months");
+  it("a long course names the first and the last date; dates across a new year carry both years", async () => {
+    const ro = await terms("2027-01-09", "2026-11-28T21:25:00Z", false, 9);
+    expect(ro.text).toContain(
+      "apoi câte 500 lei pe lună, automat, în ziua de început a cursului: prima plată pe 9 februarie 2027, ultima pe 9 septembrie 2027.",
+    );
+    const { dayList } = await import("@/lib/subscriptionTerms");
+    expect(dayList(["2026-12-09", "2027-01-09", "2027-02-09"], false)).toBe(
+      "9 decembrie 2026, 9 ianuarie și 9 februarie 2027",
+    );
+    expect(dayList(["2026-12-09", "2027-01-09", "2027-02-09"], true)).toBe(
+      "9 December 2026, 9 January and 9 February 2027",
+    );
+    expect(dayList(["2027-04-09"], true)).toBe("9 April 2027");
   });
 });

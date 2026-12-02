@@ -26,6 +26,7 @@ import { StudentAccountBox } from "@/components/StudentAccount";
 import { supabase } from "@/integrations/supabase/client";
 import { WHATSAPP_CONTACT_URL } from "@/lib/social";
 import { paymentStatusText } from "@/lib/myPayments";
+import { signupPaymentText } from "@/lib/subscriptionTerms";
 import { EARLY_START_BOX, bucharestDay, longDay } from "@/lib/earlyStart";
 import { dateAndTime } from "../../supabase/functions/_shared/cancel-request";
 import {
@@ -163,17 +164,23 @@ const COPY = {
     },
     withdrawnNothing: "Retras: nimic de plătit, nimic de returnat.",
     firstDue: "De plătit acum",
-    // Two months at sign-up are months 1–2 only for someone who joins in
-    // month 1; a late joiner pays the month under way and the next.
-    firstWhat: (months: number, full: boolean, firstMonth: number) =>
-      full
-        ? "tot cursul"
-        : months > 1
-          ? firstMonth > 1
-            ? "luna aceasta și următoarea"
-            : "primele două luni"
-          : "prima lună",
+    // Everyone pays from month 1 (owner, 2 Dec 2026): someone joining a
+    // group under way pays the months missed too.
+    firstWhat: (months: number, full: boolean) =>
+      full ? "tot cursul" : months > 1 ? `lunile 1–${months}` : "prima lună",
     firstPay: "Finalizează plata",
+    catchUpDue: (amount: string) => `Recuperare: ${amount} de plătit`,
+    catchUpPay: "Plătește cu cardul",
+    catchUpOffline: "Sau plătește cash ori prin transfer — spune-i lui Ibra.",
+    catchUpNote: "O singură plată. După ea nu se face nicio plată automată.",
+    catchUpPayment: "recuperare",
+    catchUpReceived:
+      "Plata recuperării a fost deja primită și se înregistrează.",
+    catchUpNothing: "Nu mai este nimic de plătit pentru recuperare.",
+    catchUpWait: "Recuperarea apare ca plătită în câteva secunde.",
+    catchUpDone: "Recuperarea este înregistrată ca plătită. Mulțumim!",
+    catchUpSlow:
+      "Dacă recuperarea nu apare ca plătită în câteva minute, scrie-ne pe WhatsApp.",
     pv: {
       unsure: "Suma o calculăm noi după Termeni și ți-o confirmăm pe email.",
       nothingPaid:
@@ -315,15 +322,25 @@ const COPY = {
     },
     withdrawnNothing: "Withdrawn: nothing to pay, nothing to refund.",
     firstDue: "To pay now",
-    firstWhat: (months: number, full: boolean, firstMonth: number) =>
+    firstWhat: (months: number, full: boolean) =>
       full
         ? "the whole course"
         : months > 1
-          ? firstMonth > 1
-            ? "this month and the next"
-            : "the first two months"
+          ? `months 1–${months}`
           : "the first month",
     firstPay: "Complete payment",
+    catchUpDue: (amount: string) => `Catch-up: ${amount} to pay`,
+    catchUpPay: "Pay by card",
+    catchUpOffline: "Or pay in cash or by bank transfer — just tell Ibra.",
+    catchUpNote: "A single payment. Nothing is charged automatically after it.",
+    catchUpPayment: "catch-up",
+    catchUpReceived:
+      "The catch-up payment has already been received and is being recorded.",
+    catchUpNothing: "There is nothing left to pay for the catch-up.",
+    catchUpWait: "The catch-up will show as paid in a few seconds.",
+    catchUpDone: "The catch-up is recorded as paid. Thank you!",
+    catchUpSlow:
+      "If the catch-up does not show as paid in a few minutes, message us on WhatsApp.",
     pv: {
       unsure:
         "We work out the amount by the Terms and confirm it to you by email.",
@@ -408,12 +425,15 @@ async function fetchAccount(
 const CardForm = ({
   c,
   amount,
+  note,
   returnUrl,
   onPaid,
   onCancel,
 }: {
   c: Copy;
   amount: string;
+  /** The line under the card: what this payment is, and that it is the only one. */
+  note: string;
   returnUrl: string;
   onPaid: () => void;
   onCancel: () => void;
@@ -449,7 +469,7 @@ const CardForm = ({
   return (
     <form onSubmit={submit} className="mt-4 space-y-4">
       <PaymentElement />
-      <p className="text-xs text-muted-foreground">{c.payNote}</p>
+      <p className="text-xs text-muted-foreground">{note}</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Button type="submit" disabled={!stripe || busy}>
           {busy ? <Loader2 className="animate-spin" /> : <CreditCard />}
@@ -552,6 +572,7 @@ const MonthPayment = ({
           <CardForm
             c={c}
             amount={amount}
+            note={c.payNote}
             returnUrl={returnUrl}
             onPaid={() => {
               setPhase("idle");
@@ -580,6 +601,116 @@ const MonthPayment = ({
             : `${c.pay} ${next.month} ${c.byCard} · ${amount}`}
         </Button>
       )}
+    </div>
+  );
+};
+
+/**
+ * The catch-up fee (owner, 2 Dec 2026), when the owner has marked it owed:
+ * "Recuperare: 200 lei de plătit", paid by card here (create-catch-up-
+ * payment) or in cash / by transfer to the owner, who records it.
+ */
+const CatchUpPayment = ({
+  c,
+  lang,
+  enrolment,
+  onPaid,
+}: {
+  c: Copy;
+  lang: Lang;
+  enrolment: AccountEnrolment;
+  onPaid: (registrationId: string) => void;
+}) => {
+  const due = enrolment.catchUp!;
+  const [phase, setPhase] = useState<"idle" | "preparing" | "ready">("idle");
+  const [secret, setSecret] = useState<string | null>(null);
+  const [stripe, setStripe] = useState<Promise<Stripe | null> | null>(null);
+  const amount = formatLei(due.amountLei, lang);
+
+  const start = async () => {
+    setPhase("preparing");
+    const { data, error } = await supabase.functions.invoke(
+      "create-catch-up-payment",
+      { body: { registrationId: enrolment.id, lang } },
+    );
+    if (error || !data?.clientSecret || !data?.publishableKey) {
+      const body = error ? await invokeErrorBody(error) : null;
+      toast.error(
+        body?.code === "processing"
+          ? c.catchUpReceived
+          : body?.code === "not_owed"
+            ? c.catchUpNothing
+            : c.prepareFailed,
+      );
+      setPhase("idle");
+      return;
+    }
+    setSecret(data.clientSecret as string);
+    setStripe(
+      (s) => s ?? loadStripe(data.publishableKey as string, { locale: lang }),
+    );
+    setPhase("ready");
+  };
+
+  // Back from a 3-D Secure page: this page, saying it was the catch-up.
+  const returnUrl = useMemo(() => {
+    if (typeof window === "undefined") return "";
+    const url = new URL(window.location.href.split("#")[0]!);
+    url.search = "";
+    url.searchParams.set("paid", enrolment.id);
+    url.searchParams.set("catchup", "1");
+    return url.toString();
+  }, [enrolment.id]);
+
+  return (
+    <div
+      className="mt-4 rounded-xl border border-primary/40 bg-primary/5 p-4"
+      data-catch-up
+    >
+      <p className="text-sm font-semibold text-foreground">
+        {c.catchUpDue(amount)}
+      </p>
+      {phase === "ready" && secret && stripe ? (
+        <Elements
+          key={secret}
+          stripe={stripe}
+          options={{
+            clientSecret: secret,
+            appearance: { theme: "stripe" },
+            locale: lang,
+          }}
+        >
+          <CardForm
+            c={c}
+            amount={amount}
+            note={c.catchUpNote}
+            returnUrl={returnUrl}
+            onPaid={() => {
+              setPhase("idle");
+              setSecret(null);
+              onPaid(enrolment.id);
+            }}
+            onCancel={() => {
+              setPhase("idle");
+              setSecret(null);
+            }}
+          />
+        </Elements>
+      ) : (
+        <Button
+          className="mt-3"
+          disabled={phase === "preparing"}
+          onClick={() => void start()}
+        >
+          {phase === "preparing" ? (
+            <Loader2 className="animate-spin" />
+          ) : (
+            <CreditCard />
+          )}
+          {phase === "preparing" ? c.preparing : c.catchUpPay}
+        </Button>
+      )}
+      <p className="mt-3 text-sm text-muted-foreground">{c.catchUpOffline}</p>
     </div>
   );
 };
@@ -1002,6 +1133,7 @@ const EnrolmentCard = ({
   enrolment: e,
   token,
   onPaid,
+  onCatchUpPaid,
   onChanged,
 }: {
   c: Copy;
@@ -1009,6 +1141,7 @@ const EnrolmentCard = ({
   enrolment: AccountEnrolment;
   token: string;
   onPaid: (registrationId: string, month: number) => void;
+  onCatchUpPaid: (registrationId: string) => void;
   onChanged: () => Promise<unknown>;
 }) => {
   const schedule = lang === "en" ? e.group?.scheduleEn : e.group?.scheduleRo;
@@ -1114,11 +1247,19 @@ const EnrolmentCard = ({
               {c.firstWhat(
                 e.firstPayment.months,
                 e.firstPayment.plan === "full",
-                e.firstPayment.firstMonth,
               )}
               )
             </span>
           </p>
+          {e.firstPayment.billing && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {signupPaymentText({
+                english: lang === "en",
+                monthlyBani: Math.round(e.firstPayment.monthlyLei * 100),
+                billing: e.firstPayment.billing,
+              })}
+            </p>
+          )}
           <Button asChild className="mt-3">
             <a href={e.firstPayment.url}>
               <CreditCard />
@@ -1135,6 +1276,15 @@ const EnrolmentCard = ({
         </p>
       ) : null}
 
+      {e.catchUp && (
+        <CatchUpPayment
+          c={c}
+          lang={lang}
+          enrolment={e}
+          onPaid={onCatchUpPaid}
+        />
+      )}
+
       {e.payments.length > 0 && (
         <div className="mt-5">
           <p className="text-sm font-semibold text-foreground">{c.payments}</p>
@@ -1146,6 +1296,7 @@ const EnrolmentCard = ({
                   <span className="text-muted-foreground">
                     {formatDay(p.paidAt, lang)}
                     {months ? ` · ${months}` : ""}
+                    {p.catchUp ? ` · ${c.catchUpPayment}` : ""}
                   </span>
                   <span className="font-medium text-foreground">
                     {p.granted ? c.granted : formatLei(p.amountLei, lang)}
@@ -1179,6 +1330,8 @@ const MyAccount = ({ lang }: { lang: Lang }) => {
   const [data, setData] = useState<AccountData | null>(null);
   const [failed, setFailed] = useState(false);
   const [paid, setPaid] = useState<"waiting" | "done" | "slow" | null>(null);
+  // What the banner is about: a month, or the catch-up fee.
+  const [paidWhat, setPaidWhat] = useState<"month" | "catchUp">("month");
   const polling = useRef(false);
 
   useEffect(() => {
@@ -1229,20 +1382,23 @@ const MyAccount = ({ lang }: { lang: Lang }) => {
     void load();
   }, [token, load]);
 
-  // After a payment the webhook writes the month a few seconds later: ask
-  // again until it shows, then say so; if it takes long, say what to do.
-  const waitForMonth = useCallback(
-    async (registrationId: string, month: number) => {
+  // After a payment the webhook writes it a few seconds later: ask again
+  // until it shows, then say so; if it takes long, say what to do.
+  const waitFor = useCallback(
+    async (
+      what: "month" | "catchUp",
+      registrationId: string,
+      recorded: (e: AccountEnrolment) => boolean,
+    ) => {
       if (polling.current) return;
       polling.current = true;
+      setPaidWhat(what);
       setPaid("waiting");
       for (let i = 0; i < 10; i++) {
         await new Promise((r) => setTimeout(r, 2000));
         const fresh = await load();
-        const months = fresh?.enrolments.find(
-          (e) => e.id === registrationId,
-        )?.months;
-        if (months && months[month - 1]?.state !== "unpaid") {
+        const e = fresh?.enrolments.find((x) => x.id === registrationId);
+        if (e && recorded(e)) {
           polling.current = false;
           setPaid("done");
           return;
@@ -1252,6 +1408,21 @@ const MyAccount = ({ lang }: { lang: Lang }) => {
       setPaid("slow");
     },
     [load],
+  );
+  const waitForMonth = useCallback(
+    (registrationId: string, month: number) =>
+      waitFor(
+        "month",
+        registrationId,
+        (e) => !!e.months && e.months[month - 1]?.state !== "unpaid",
+      ),
+    [waitFor],
+  );
+  // The fee is paid once it is no longer owed.
+  const waitForCatchUp = useCallback(
+    (registrationId: string) =>
+      waitFor("catchUp", registrationId, (e) => e.catchUp === null),
+    [waitFor],
   );
 
   // Back from the bank's page (3-D Secure): Stripe adds redirect_status and
@@ -1263,13 +1434,15 @@ const MyAccount = ({ lang }: { lang: Lang }) => {
     const registrationId = url.searchParams.get("paid");
     if (!registrationId) return;
     const month = Number(url.searchParams.get("month")) || 0;
+    const catchUp = url.searchParams.get("catchup") === "1";
     const outcome = url.searchParams.get("redirect_status");
     url.search = "";
     window.history.replaceState(null, "", url.toString());
-    if (outcome === "succeeded" && month > 0)
+    if (outcome === "succeeded" && catchUp) void waitForCatchUp(registrationId);
+    else if (outcome === "succeeded" && month > 0)
       void waitForMonth(registrationId, month);
     else if (outcome === "failed") toast.error(c.payFailed);
-  }, [token, waitForMonth, c.payFailed]);
+  }, [token, waitForMonth, waitForCatchUp, c.payFailed]);
 
   const now = Date.now();
   const upcoming = (data?.bookings ?? [])
@@ -1338,11 +1511,17 @@ const MyAccount = ({ lang }: { lang: Lang }) => {
               {c.paidTitle}
             </p>
             <p className="mt-1 text-sm text-muted-foreground">
-              {paid === "waiting"
-                ? c.paidWait
-                : paid === "done"
-                  ? c.paidDone
-                  : c.paidSlow}
+              {paidWhat === "catchUp"
+                ? paid === "waiting"
+                  ? c.catchUpWait
+                  : paid === "done"
+                    ? c.catchUpDone
+                    : c.catchUpSlow
+                : paid === "waiting"
+                  ? c.paidWait
+                  : paid === "done"
+                    ? c.paidDone
+                    : c.paidSlow}
             </p>
           </div>
         )}
@@ -1378,6 +1557,7 @@ const MyAccount = ({ lang }: { lang: Lang }) => {
                 enrolment={e}
                 token={token}
                 onPaid={(id, month) => void waitForMonth(id, month)}
+                onCatchUpPaid={(id) => void waitForCatchUp(id)}
                 onChanged={load}
               />
             ))}

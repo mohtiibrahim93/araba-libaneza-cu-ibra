@@ -200,9 +200,16 @@ describe("first month not paid yet, still in the group", () => {
     expect(e.firstPayment).toEqual({
       amountLei: 500,
       months: 1,
-      firstMonth: 1,
       plan: "monthly",
       url: "/checkout?courseType=group&registrationId=r1&plan=monthly",
+      billing: {
+        firstMonth: 1,
+        joinedMonth: 1,
+        monthsAtSignup: 1,
+        charges: 4,
+        chargeDates: ["2027-02-09", "2027-03-09", "2027-04-09"],
+      },
+      monthlyLei: 500,
     });
     // The same address as the "finish your payment" email.
     const holds = read("supabase/functions/_shared/group-holds.ts");
@@ -385,33 +392,70 @@ describe("'Finalizează plata' only while the money is still to come (review, 30
   });
 });
 
-describe("two months at sign-up: 'the first two' only from month 1 (review, 30 Nov 2026)", () => {
-  it("a late joiner pays this month and the next", () => {
-    // Course from 29 Sep; on 28 Nov month 2 is under way and month 3 starts
+describe("joining a group under way: every month from month 1 (owner, 2 Dec 2026)", () => {
+  it("the owner's example: joining in month 2 asks 1,000 lei, months 1–2", () => {
+    const e = buildEnrolment(
+      reg({ payment_status: "unpaid", subscription_status: null }),
+      cohort({ status: "in_progress", start_date: "2027-01-09" }),
+      "2027-02-20",
+    );
+    expect(e.firstPayment).toMatchObject({
+      amountLei: 1000,
+      months: 2,
+      plan: "monthly",
+      monthlyLei: 500,
+      billing: {
+        firstMonth: 1,
+        joinedMonth: 2,
+        monthsAtSignup: 2,
+        chargeDates: ["2027-03-09", "2027-04-09"],
+      },
+    });
+  });
+
+  it("in month 3, with month 4 the next morning: months 1–4", () => {
+    // Course from 29 Sep; on 28 Nov month 3 is under way and month 4 starts
     // on 29 Nov, within 48 hours.
     const late = buildEnrolment(
       reg({ payment_status: "unpaid", subscription_status: null }),
-      cohort({ status: "in_progress", start_date: "2026-09-29" }),
+      cohort({ status: "in_progress", start_date: "2026-08-29" }),
       TODAY,
     );
-    expect(late.firstPayment).toMatchObject({ months: 2, firstMonth: 2 });
-    // In month 1, the same two months are the first two.
+    expect(late.firstPayment).toMatchObject({ months: 4, amountLei: 2000 });
+    // In month 1, with month 2 the next morning: the first two.
     const first = buildEnrolment(
       reg({ payment_status: "unpaid", subscription_status: null }),
       cohort({ status: "in_progress", start_date: "2026-10-29" }),
       TODAY,
     );
-    expect(first.firstPayment).toMatchObject({ months: 2, firstMonth: 1 });
+    expect(first.firstPayment).toMatchObject({ months: 2, amountLei: 1000 });
   });
 
-  it("the page says so in both languages", () => {
+  it("paying in full stays the whole course with the 15% off, whenever they join", () => {
+    for (const today of ["2026-11-28", "2027-02-20", "2027-03-20"]) {
+      const e = buildEnrolment(
+        reg({ payment_status: "unpaid", plan: "full", subscription_status: null }),
+        cohort({ status: "in_progress", start_date: "2027-01-09" }),
+        today,
+      );
+      expect(e.firstPayment).toMatchObject({
+        amountLei: 1700,
+        months: 4,
+        plan: "full",
+        billing: null,
+      });
+    }
+  });
+
+  it("the page says the months and the dates, as /checkout does, in both languages", () => {
     const page = read("src/pages/MyAccount.tsx");
     expect(page).toMatch(
-      /firstMonth > 1\s*\?\s*"luna aceasta și următoarea"\s*:\s*"primele două luni"/,
+      /full \? "tot cursul" : months > 1 \? `lunile 1–\$\{months\}` : "prima lună"/,
     );
-    expect(page).toMatch(
-      /firstMonth > 1\s*\?\s*"this month and the next"\s*:\s*"the first two months"/,
-    );
-    expect(page).toContain("e.firstPayment.firstMonth,");
+    expect(page).toContain("? `months 1–${months}`");
+    expect(page).toContain("signupPaymentText({");
+    expect(page).toContain("billing: e.firstPayment.billing,");
+    // Nothing says the months missed are not paid any more.
+    expect(page).not.toMatch(/luna aceasta și următoarea|this month and the next/);
   });
 });

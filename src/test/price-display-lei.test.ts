@@ -60,6 +60,17 @@ describe("thousands follow the page's language", () => {
   });
 });
 
+describe("the private-lesson Pay buttons (review, 2 Dec 2026)", () => {
+  it("write the amount the page's way: Pay 1,700 lei / Plătește 1.700 lei", () => {
+    const src = read("src/components/NativeScheduler.tsx");
+    for (const amount of ["amount / 100", "total"]) {
+      expect(src).toContain(`\`Pay \${formatLei(${amount}, lang)} lei\``);
+      expect(src).toContain(`\`Plătește \${formatLei(${amount}, lang)} lei\``);
+    }
+    expect(src).not.toMatch(/Pay \$\{formatLei\([^,)]*\)\} lei/);
+  });
+});
+
 describe("every price card says lei", () => {
   it("the phone cards on /preturi", () => {
     const src = read("src/pages/Preturi.tsx");

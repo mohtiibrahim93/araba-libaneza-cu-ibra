@@ -45,6 +45,19 @@ export const PRIVATE_LESSON = 150;
 export const TRIAL_NO_SHOW_FEE_BANI = PRIVATE_LESSON * 100;
 
 /**
+ * The catch-up fee (owner, 2 Dec 2026): a student already in a group who
+ * misses lessons without a good reason pays it once, and it covers catching
+ * up all the missed material with the teacher, unlimited hours, until the
+ * course ends. Absences with a good reason ("absență motivată") are made up
+ * free. Whole RON, whatever the group's level, format or own price. Not a
+ * payment_status value: see _shared/catch-up-fee.ts.
+ */
+export const CATCH_UP_FEE_LEI = 200;
+
+/** The catch-up fee in bani, as Stripe charges it. */
+export const CATCH_UP_FEE_BANI = CATCH_UP_FEE_LEI * 100;
+
+/**
  * Private-lesson volume discount. One tier only: -15% from 20 lessons.
  *
  * Mirrors PRIVATE_DISCOUNT_TIERS in src/lib/pricing.ts, which is what the site

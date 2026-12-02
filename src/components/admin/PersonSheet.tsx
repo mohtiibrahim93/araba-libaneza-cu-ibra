@@ -5,6 +5,7 @@ import GroupWithdraw from "./GroupWithdraw";
 import EarlyStartConsent from "./EarlyStartConsent";
 import CancelRequests from "./CancelRequests";
 import LessonExcusals from "./LessonExcusals";
+import CatchUpFee from "./CatchUpFee";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Gamepad2, Loader2, Mail, MessageCircle, Phone, X } from "lucide-react";
 import { invokeAdmin } from "@/lib/adminAuth";
@@ -403,6 +404,11 @@ const PersonSheet = ({
                   )}
                   {person.form_type === "group" && !person.anonymized_at && (
                     <LessonExcusals registrationId={person.id} />
+                  )}
+                  {/* The catch-up fee for absences without a good reason
+                      (owner, 2 Dec 2026); excused ones above are free. */}
+                  {person.form_type === "group" && !person.anonymized_at && (
+                    <CatchUpFee row={person} onDone={onChanged} />
                   )}
                   {person.form_type === "group" && !person.anonymized_at && (
                     <EarlyStartConsent

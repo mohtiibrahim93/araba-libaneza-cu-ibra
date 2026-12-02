@@ -7,6 +7,10 @@
  * failed / free / card_saved with nothing received does not block: there is
  * nothing to lose. Force delete (owner only) overrides this.
  *
+ * A paid catch-up fee (owner, 2 Dec 2026; catch-up-fee.ts) is money
+ * received: its payment row (kind "catch_up") counts like any other, and
+ * catch_up_fee_status "paid" or "refunded" blocks even without the row.
+ *
  * Pure: no Deno or browser imports, like credit.ts.
  */
 
@@ -16,6 +20,8 @@ export interface MoneyRegistration {
   refunded_at?: string | null;
   refunded_amount?: number | string | null;
   no_show_fee_status?: string | null;
+  /** The catch-up fee (catch-up-fee.ts): paid or refunded means money came in. */
+  catch_up_fee_status?: string | null;
   subscription_status?: string | null;
 }
 
@@ -48,11 +54,17 @@ const CHARGING_SUBSCRIPTIONS = ["active", "trialing", "past_due", "unpaid"];
 /**
  * Why a sign-up is blocked, each that applies: "payments" (payment rows with
  * money), "stripe" (paid, but no row holds the amount), "refund" (a refund is
- * recorded), "no_show_fee" (a no-show fee was paid), "subscription" (a Stripe
- * subscription is still charging or about to).
+ * recorded), "no_show_fee" (a no-show fee was paid), "catch_up_fee" (the
+ * catch-up fee was paid), "subscription" (a Stripe subscription is still
+ * charging or about to).
  */
 export type BlockReason =
-  "payments" | "stripe" | "refund" | "no_show_fee" | "subscription";
+  | "payments"
+  | "stripe"
+  | "refund"
+  | "no_show_fee"
+  | "catch_up_fee"
+  | "subscription";
 
 export function moneyReceived(
   reg: MoneyRegistration,
@@ -74,6 +86,11 @@ export function moneyReceived(
   if (stripeWithoutRows) reasons.push("stripe");
   if (!!reg.refunded_at || num(reg.refunded_amount) > 0) reasons.push("refund");
   if (reg.no_show_fee_status === "paid") reasons.push("no_show_fee");
+  if (
+    reg.catch_up_fee_status === "paid" ||
+    reg.catch_up_fee_status === "refunded"
+  )
+    reasons.push("catch_up_fee");
   if (CHARGING_SUBSCRIPTIONS.includes(reg.subscription_status ?? ""))
     reasons.push("subscription");
   return {

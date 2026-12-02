@@ -30,11 +30,13 @@ import {
 // lessons stay one-time (create-payment-intent).
 //
 // The charges follow the course, not the sign-up (owner, 29 Nov 2026): the
-// month joined is paid now (a one-time item on the first invoice), the
-// following months on the course start's monthly anniversaries (trial_end is
-// the first of them), nothing after the last month (cancel_at). The dates
-// come from _shared/group-billing-timing.ts. A sign-up whose group has no
-// start date is billed as before: now, then monthly from the sign-up.
+// months up to the one under way are paid now (a one-time item on the first
+// invoice; someone joining a group already under way pays from month 1, the
+// months missed included: owner, 2 Dec 2026), the following months on the
+// course start's monthly anniversaries (trial_end is the first of them),
+// nothing after the last month (cancel_at). The dates come from
+// _shared/group-billing-timing.ts. A sign-up whose group has no start date is
+// billed as before: now, then monthly from the sign-up.
 
 /** Add whole calendar months to a unix-seconds timestamp (no start date known). */
 function addMonthsUnix(fromSeconds: number, months: number): number {
@@ -295,8 +297,15 @@ serve(async (req) => {
         const existingBilling = billingSummaryFromMetadata(
           existing.metadata as Record<string, string> | undefined,
         );
+        // Reused only when it charges what would be charged now: the same
+        // months at sign-up, from month 1. One made before late joiners paid
+        // from month 1 (first_month above 1), or before the month under way
+        // changed, is closed and replaced.
         const sameKind = plannedTiming
-          ? existingBilling !== null
+          ? existingBilling !== null &&
+            existingBilling.firstMonth === plannedTiming.firstMonth &&
+            existingBilling.monthsAtSignup === plannedTiming.monthsAtSignup &&
+            existingBilling.charges === plannedTiming.charges
           : existingBilling === null;
         if (existing.status === "incomplete" && clientSecret && sameKind) {
           return jsonOk({
@@ -451,7 +460,8 @@ serve(async (req) => {
     return jsonOk({
       clientSecret,
       subscriptionId: subscription.id,
-      // What is paid now: one month, or two when the next starts within 48 h.
+      // What is paid now: months 1 to the one under way (one more when the
+      // next starts within 48 h).
       amount: monthlyUnit * quantity * signupMonths,
       monthlyAmount: monthlyUnit,
       monthsTotal,

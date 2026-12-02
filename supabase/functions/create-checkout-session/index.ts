@@ -429,10 +429,12 @@ serve(async (req) => {
           : `Curs de grup Arabă Libaneză${reg.level ? ` — nivel ${reg.level}` : ""} — abonament lunar`;
 
       // Charges that follow the course (owner, 29 Nov 2026), as
-      // create-subscription does: the month(s) paid now are a one-time line,
-      // the monthly charges start at trial_end (at least 48 hours away, which
-      // Checkout requires), and the webhook ends the subscription at the
-      // cancel_at carried in the metadata. No start date: billed from now.
+      // create-subscription does: the months paid now (from month 1, the
+      // months missed by a late joiner included: owner, 2 Dec 2026) are a
+      // one-time line, the monthly charges start at trial_end (at least 48
+      // hours away, which Checkout requires), and the webhook ends the
+      // subscription at the cancel_at carried in the metadata. No start
+      // date: billed from now.
       let startDate: string | null = null;
       if (reg.cohort_id) {
         const { data: cohortRow, error: cohortErr } = await supabaseAdmin
@@ -483,8 +485,8 @@ serve(async (req) => {
                       product_data: {
                         name:
                           locale === "en"
-                            ? `${productName} — paid at sign-up (${planned.monthsAtSignup} ${planned.monthsAtSignup > 1 ? "months" : "month"})`
-                            : `${productName} — plata la înscriere (${planned.monthsAtSignup} ${planned.monthsAtSignup > 1 ? "luni" : "lună"})`,
+                            ? `${productName} — paid at sign-up (${planned.monthsAtSignup > 1 ? `months 1–${planned.monthsAtSignup}` : "month 1"})`
+                            : `${productName} — plata la înscriere (${planned.monthsAtSignup > 1 ? `lunile 1–${planned.monthsAtSignup}` : "luna 1"})`,
                       },
                       unit_amount: unitAmount,
                     },

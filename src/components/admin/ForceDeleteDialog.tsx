@@ -59,8 +59,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
  * The red warning, one sentence per actual reason: money received, a Stripe
- * payment with no amount on record, a refund, a paid no-show fee, a live
- * subscription (deleting does not cancel it in Stripe), unspent credit.
+ * payment with no amount on record, a refund, a paid no-show fee or catch-up
+ * fee, a live subscription (deleting does not cancel it in Stripe), unspent
+ * credit.
  */
 export function forceDeleteWarnings(previews: DeletePreview[]): string[] {
   const one = previews.length <= 1;
@@ -94,6 +95,12 @@ export function forceDeleteWarnings(previews: DeletePreview[]): string[] {
       one
         ? "A plătit taxa de neprezentare."
         : "Cel puțin una a plătit taxa de neprezentare.",
+    );
+  if (some("catch_up_fee"))
+    out.push(
+      one
+        ? "A plătit taxa de recuperare."
+        : "Cel puțin una a plătit taxa de recuperare.",
     );
   if (some("subscription"))
     out.push(

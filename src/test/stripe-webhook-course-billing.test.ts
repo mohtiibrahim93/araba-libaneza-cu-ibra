@@ -10,6 +10,7 @@ import { loadEdgeHandler } from "./helpers/edge-handler";
  */
 type Write = { table: string; patch: Record<string, unknown>; filters: string[] };
 type Recorded = { registrationId: string; refs: string[]; covers: string };
+type RecordedPayment = { ref: string; months?: number; startsAtMonth?: number };
 
 function run(
   event: Record<string, unknown>,
@@ -22,6 +23,7 @@ function run(
   const writes: Write[] = [];
   const deletes: string[] = [];
   const recorded: Recorded[] = [];
+  const paid: RecordedPayment[] = [];
   const db = {
     from: (table: string) => {
       const filters: string[] = [];
@@ -81,9 +83,10 @@ function run(
         recordOnlineGroupMonths: async (
           _db: unknown,
           registrationId: string,
-          payments: Array<{ ref: string }>,
+          payments: Array<RecordedPayment>,
           covers: string,
         ) => {
+          paid.push(...payments);
           recorded.push({
             registrationId,
             refs: payments.map((p) => p.ref),
@@ -100,7 +103,7 @@ function run(
       headers: { "stripe-signature": "sig" },
       body: "{}",
     }),
-  ).then((res) => ({ status: res.status, writes, deletes, recorded }));
+  ).then((res) => ({ status: res.status, writes, deletes, recorded, paid }));
 }
 
 const signupInvoice = (over: Record<string, unknown> = {}) => ({
@@ -204,6 +207,78 @@ describe("invoice.paid, billing that follows the course", () => {
     expect(paidPatch(unread.writes)).toMatchObject({
       subscription_status: "active",
     });
+  });
+});
+
+describe("a late joiner pays from month 1 (owner, 2 Dec 2026)", () => {
+  const joined = (signupMonths: string, monthsTotal = "4") =>
+    signupInvoice({
+      amount_paid: 50000 * Number(signupMonths),
+      parent: {
+        subscription_details: {
+          subscription: "sub_1",
+          metadata: {
+            billing: "course_start",
+            first_month: "1",
+            joined_month: "2",
+            signup_months: signupMonths,
+            months_total: monthsTotal,
+          },
+        },
+      },
+    });
+
+  it("the sign-up invoice is months 1 to the one joined in: paid months, none granted", async () => {
+    const inv = joined("2");
+    const out = await run(
+      { id: "evt_j1", type: "invoice.paid", data: { object: inv } },
+      stripe("trialing", [inv]),
+      { updated: [{ id: "r1", form_type: "group" }] },
+    );
+    expect(out.status).toBe(200);
+    expect(paidPatch(out.writes)).toMatchObject({ months_paid: 2 });
+    expect(out.paid).toEqual([
+      expect.objectContaining({ ref: "in_signup", months: 2 }),
+    ]);
+    // first_month 1: nothing to grant.
+    expect(out.paid[0]).not.toHaveProperty("startsAtMonth");
+  });
+
+  it("joining in month 3 of 9 pays three months at sign-up", async () => {
+    const inv = joined("3", "9");
+    const out = await run(
+      { id: "evt_j2", type: "invoice.paid", data: { object: inv } },
+      stripe("trialing", [inv]),
+    );
+    expect(paidPatch(out.writes)).toMatchObject({ months_paid: 3 });
+  });
+
+  it("more months than the course has is not believed: one month", async () => {
+    const inv = joined("5", "4");
+    const out = await run(
+      { id: "evt_j3", type: "invoice.paid", data: { object: inv } },
+      stripe("trialing", [inv]),
+    );
+    expect(paidPatch(out.writes)).toMatchObject({ months_paid: 1 });
+  });
+
+  it("an older sign-up (first_month above 1) is recorded as it was sold: from the month joined", async () => {
+    const inv = signupInvoice({
+      parent: {
+        subscription_details: {
+          subscription: "sub_1",
+          metadata: { billing: "course_start", first_month: "3", signup_months: "1" },
+        },
+      },
+    });
+    const out = await run(
+      { id: "evt_j4", type: "invoice.paid", data: { object: inv } },
+      stripe("trialing", [inv]),
+      { updated: [{ id: "r1", form_type: "group" }] },
+    );
+    expect(out.paid).toEqual([
+      expect.objectContaining({ ref: "in_signup", months: 1, startsAtMonth: 3 }),
+    ]);
   });
 });
 
