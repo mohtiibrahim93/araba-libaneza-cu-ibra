@@ -12,6 +12,12 @@ const message = (id: string, handled_at: string | null): ContactMessage => ({
   notify_status: "failed", notify_error: null, confirm_status: "sent", confirm_error: null,
 });
 
+function resolveFirstMessage() {
+  const button = screen.getAllByRole("button", { name: /^Rezolvat$/ })[0];
+  if (!button) throw new Error("Expected an unresolved message action");
+  fireEvent.click(button);
+}
+
 describe("contact message resolution filters", () => {
   let rows: ContactMessage[];
   beforeEach(() => {
@@ -49,7 +55,7 @@ describe("contact message resolution filters", () => {
     api.invoke.mockImplementation(async ({ action }) => action === "set_contact_handled"
       ? { data: { success: true }, error: null }
       : new Promise(() => {}));
-    fireEvent.click(screen.getAllByRole("button", { name: "Rezolvat", exact: true })[0] as HTMLElement);
+    resolveFirstMessage();
     await waitFor(() => expect(screen.queryByText("Body newest")).not.toBeInTheDocument());
     expect(badge).toHaveBeenLastCalledWith(1);
     fireEvent.click(screen.getByRole("button", { name: "Rezolvate (2)" }));
@@ -76,7 +82,7 @@ describe("contact message resolution filters", () => {
     render(<ContactMessagesAdmin />);
     await screen.findByText("Body newest");
     api.invoke.mockResolvedValueOnce({ data: { error: "Save failed" }, error: null });
-    fireEvent.click(screen.getAllByRole("button", { name: "Rezolvat", exact: true })[0] as HTMLElement);
+    resolveFirstMessage();
     await waitFor(() => expect(api.toast).toHaveBeenCalled());
     expect(screen.getByText("Body newest")).toBeInTheDocument();
     expect(screen.getAllByText(/^Body /)).toHaveLength(2);
