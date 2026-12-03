@@ -66,6 +66,18 @@
   --color-top-bar: hsl(var(--top-bar));
   --color-top-bar-gold: hsl(var(--top-bar-gold));
   --color-whatsapp: hsl(var(--whatsapp));
+  /* Exact public UI shades: shared without changing light or dark appearance.
+     WhatsApp's bright brand icon is distinct from the existing button green. */
+  --color-accent-gold: #E9C77B;
+  --color-rating-gold: #B8892E;
+  --color-surface-warm: #FFFDF8;
+  --color-surface-parchment: #EFEAE0;
+  --color-border-warm: #E5DFD3;
+  --color-border-warm-strong: #D8D0C2;
+  --color-game-success: #E6EFEA;
+  --color-game-error: #FBE9E7;
+  --color-game-muted: #CFE0D6;
+  --color-whatsapp-brand: #25D366;
   --color-admin-nav: hsl(var(--admin-nav));
   --color-admin-nav-fg: hsl(var(--admin-nav-fg));
   --color-admin-nav-muted: hsl(var(--admin-nav-muted));

@@ -16,10 +16,10 @@ import { cn } from "@/lib/utils";
 type Tone = "beige" | "green" | "red" | "gold";
 
 const TONE: Record<Tone, string> = {
-  beige: "bg-[#EFEAE0] text-foreground",
+  beige: "bg-surface-parchment text-foreground",
   green: "bg-brand-green text-white",
   red: "bg-primary text-white",
-  gold: "bg-[#E9C77B] text-foreground",
+  gold: "bg-accent-gold text-foreground",
 };
 
 interface Bubble {
@@ -113,7 +113,7 @@ const COFFEE: Bubble[] = [
  */
 const Phone = ({ bubbles, lang }: { bubbles: Bubble[]; lang: "ro" | "en" }) => (
   <div className="flex min-h-[27rem] w-full max-w-[17rem] flex-col rounded-[2.2rem] bg-foreground p-[7px] shadow-[0_14px_32px_rgba(26,26,26,0.18)] sm:min-h-[32rem] sm:max-w-[15.5rem] sm:flex-1">
-    <div className="relative flex grow flex-col overflow-hidden rounded-[1.8rem] bg-[#FFFDF8] text-foreground">
+    <div className="relative flex grow flex-col overflow-hidden rounded-[1.8rem] bg-surface-warm text-foreground">
       {/* Status bar around the camera island. */}
       <div
         aria-hidden="true"
@@ -132,7 +132,7 @@ const Phone = ({ bubbles, lang }: { bubbles: Bubble[]; lang: "ro" | "en" }) => (
           </span>
         </span>
       </div>
-      <div className="mx-2 mt-1.5 flex items-center gap-1.5 border-b border-[#EFEAE0] pb-1.5">
+      <div className="mx-2 mt-1.5 flex items-center gap-1.5 border-b border-surface-parchment pb-1.5">
         <BrandMark className="h-6 w-6 shrink-0" />
         <div className="flex min-w-0 flex-col leading-tight">
           <span className="font-display text-[10px] font-bold">
@@ -179,7 +179,7 @@ const Phone = ({ bubbles, lang }: { bubbles: Bubble[]; lang: "ro" | "en" }) => (
         aria-hidden="true"
         className="mx-2 mb-1.5 mt-2 flex items-center gap-1.5"
       >
-        <span className="flex-1 rounded-full border border-[#E5DFD3] bg-white px-2.5 py-1 text-[9px] text-muted-foreground">
+        <span className="flex-1 rounded-full border border-border-warm bg-white px-2.5 py-1 text-[9px] text-muted-foreground">
           {lang === "en" ? "Message" : "Mesaj"}
         </span>
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-brand-green text-[9px] text-white">
@@ -227,7 +227,7 @@ const HeroConversation = ({ className }: { className?: string }) => {
       <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-border pt-3 text-sm text-muted-foreground">
         <span>
           <b className="text-foreground">5.0</b>{" "}
-          <span className="text-[#B8892E]" aria-hidden="true">
+          <span className="text-rating-gold" aria-hidden="true">
             ★★★★★
           </span>{" "}
           {t.heroStat1}

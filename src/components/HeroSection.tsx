@@ -88,7 +88,7 @@ const HeroSection = () => {
             rel="noopener noreferrer"
             className="tap-target inline-flex min-h-11 items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
-            <MessageCircle className="w-4 h-4 text-[#25D366]" />
+            <MessageCircle className="w-4 h-4 text-whatsapp-brand" />
             {t.heroExplore}
           </a>
         </div>

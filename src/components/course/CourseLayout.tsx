@@ -227,7 +227,7 @@ const CourseLayout = ({
                   rel="noopener noreferrer"
                   className="inline-flex h-12 items-center gap-2 px-6 font-semibold rounded-xl border border-hairline bg-card text-foreground hover:bg-cream transition-colors dark:border-border"
                 >
-                  <MessageCircle className="w-4 h-4 text-[#25D366]" />
+                  <MessageCircle className="w-4 h-4 text-whatsapp-brand" />
                   WhatsApp
                 </a>
               </div>

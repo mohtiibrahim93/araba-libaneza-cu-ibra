@@ -1,4 +1,8 @@
 ## În lucru
+- [x] Finish the explicitly scoped public UI colour cleanup, preserving every shade and leaving admin, SVGs and email templates untouched (2,056 tests; desktop/mobile computed colours and feedback states verified).
+- [x] Verify existing visitor slot selection against live availability and inspect an existing Google Calendar event; do not duplicate the scheduler.
+- [ ] Ensure Zoom survives in visitor calendar invitations end-to-end. Blocked on permission to edit protected booking function files and confirmation of booking type; one existing online event has attendees but no description/location despite a stored Zoom link.
+- [x] Report the remaining agreed roadmap separately from optional improvement ideas.
 - [x] Aplică cele trei titluri și descrieri Google aprobate pentru alfabet, Lebanese vs Syrian și Lebanese vs Egyptian; păstrează conținutul articolelor.
 - [x] Replace the four homepage phrase recordings with the approved existing AI samples; verify playback without changing appearance or words.
 - [x] Revise v5 and both v6 promotional videos to explicitly say “Curs online · 7 noiembrie”; preserve audio and previous files.
@@ -20,3 +24,18 @@
 - [x] 9. Pagina germană ștearsă, adresa veche duce la /cursuri-limba-araba
 - [x] 10. (exista deja, canonical) Redirecționare pagini de curs duplicate
 - [ ] 11. Videoclipuri TikTok cu vocea lui Ibra (mai târziu)
+
+## Remaining agreed work
+- [ ] Confirm Google Ads/GA4 conversion priorities and secondary waitlist/quiz imports (account settings not verified this turn).
+- [ ] Apply the owner's vocabulary corrections across game/books/guide/articles after the corrected workbook is returned.
+- [ ] Finish Arabizi episode 5 “hamze” and episode 6 “yalla wsolet” audio patches; needs recordings or available voice-generation credits.
+
+## Optional improvements from the audit (not implementation commitments)
+- [ ] Website: homepage soundboard placement, short instructor video, before/after student audio, interactive Arabizi decoder and verified Google reviews.
+- [ ] Website: refine English visitor journey and existing course matcher, capacity display and trial/course pathways; these already have implementations and must not be rebuilt as missing features.
+- [ ] Admin (requires freeze lifted): daily action priorities, WhatsApp lesson/homework shortcuts, batch attendance and request badges.
+- [ ] Admin (requires freeze lifted): renewal prompts, unified student journey, teaching tags/notes and package progress.
+- [ ] Admin (requires freeze lifted): cohort health/capacity, graduation/archive flow and improvements to existing calendar resync controls.
+- [ ] Admin (requires freeze lifted): payment recovery, faster manual payment recording and paid-but-unused lesson totals.
+- [ ] Admin (requires freeze lifted): mobile classroom view and improvements to existing global search.
+- [ ] Technical: recheck hrefLang warning and on-demand loading of heavy email/PDF dependencies before deciding fixes.

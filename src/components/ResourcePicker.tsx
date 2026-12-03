@@ -209,7 +209,7 @@ const ResourcePicker = ({
                     "absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full border-2 transition",
                     on
                       ? "border-brand-green bg-brand-green text-white"
-                      : "border-[#D8D0C2] bg-white",
+                      : "border-border-warm-strong bg-white",
                   )}
                   aria-hidden
                 >

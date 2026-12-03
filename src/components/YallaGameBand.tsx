@@ -52,7 +52,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
         )}
       >
         <div className={cn("flex flex-col gap-4", !compact && "lg:col-span-6")}>
-          <span className="text-sm font-bold uppercase tracking-[0.1em] text-[#E9C77B]">
+          <span className="text-sm font-bold uppercase tracking-[0.1em] text-accent-gold">
             {en ? "Free · no account" : "Gratuit · fără cont"}
           </span>
           <Heading
@@ -65,7 +65,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
               ? "Play Yalla. 4,300+ expressions, right in your browser."
               : "Joacă Yalla. 4.300+ expresii, direct în browser."}
           </Heading>
-          <p className="text-[17px] leading-relaxed text-[#CFE0D6]">
+          <p className="text-[17px] leading-relaxed text-game-muted">
             {en
               ? "Scheduled reviews, so you don't forget what you've learned. Two minutes a day is enough."
               : "Recapitulări programate, ca să nu uiți ce ai învățat. Două minute pe zi sunt suficiente."}
@@ -96,7 +96,7 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
             <span>{en ? "Sample question" : "Întrebare de probă"}</span>
             <span className="text-brand-green">{en ? "Try it" : "Încearcă"}</span>
           </div>
-          <div className="h-1.5 rounded-full bg-[#EFEAE0]" aria-hidden="true">
+          <div className="h-1.5 rounded-full bg-surface-parchment" aria-hidden="true">
             <div
               className={cn(
                 "h-1.5 rounded-full bg-brand-green transition-all",
@@ -126,8 +126,8 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
                   onClick={() => setPicked(i)}
                   className={cn(
                     "flex h-[52px] items-center justify-between rounded-xl px-[18px] text-[17px] font-semibold transition-colors",
-                    showRight && "border-2 border-brand-green bg-[#E6EFEA]",
-                    showWrong && "border-2 border-primary bg-[#FBE9E7]",
+                    showRight && "border-2 border-brand-green bg-game-success",
+                    showWrong && "border-2 border-primary bg-game-error",
                     !showRight &&
                       !showWrong &&
                       "border border-hairline bg-white",

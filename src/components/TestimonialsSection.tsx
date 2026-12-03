@@ -31,7 +31,7 @@ const TestimonialsSection = () => {
         <div className="grid gap-6 lg:grid-cols-12">
           <figure className="m-0 flex flex-col justify-center gap-6 rounded-3xl border border-hairline bg-card p-7 sm:p-12 lg:col-span-7 dark:border-border">
             <span
-              className="text-[22px] tracking-[4px] text-[#B8892E]"
+              className="text-[22px] tracking-[4px] text-rating-gold"
               aria-label="5/5"
             >
               ★★★★★
