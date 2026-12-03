@@ -1,7 +1,7 @@
 ## În lucru
 - [x] Finish the explicitly scoped public UI colour cleanup, preserving every shade and leaving admin, SVGs and email templates untouched (2,056 tests; desktop/mobile computed colours and feedback states verified).
 - [x] Verify existing visitor slot selection against live availability and inspect an existing Google Calendar event; do not duplicate the scheduler.
-- [ ] Ensure Zoom survives in visitor calendar invitations end-to-end. Blocked on permission to edit protected booking function files and confirmation of booking type; one existing online event has attendees but no description/location despite a stored Zoom link.
+- [x] Add Zoom to the location and description of new free-trial Google Calendar invitations; deployed `booking-create`, validated online/physical payloads and live function startup (2,056 tests). No real booking or invitation email was created during verification.
 - [x] Report the remaining agreed roadmap separately from optional improvement ideas.
 - [x] Aplică cele trei titluri și descrieri Google aprobate pentru alfabet, Lebanese vs Syrian și Lebanese vs Egyptian; păstrează conținutul articolelor.
 - [x] Replace the four homepage phrase recordings with the approved existing AI samples; verify playback without changing appearance or words.

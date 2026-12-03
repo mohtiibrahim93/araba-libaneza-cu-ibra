@@ -166,6 +166,8 @@ export async function gcalFreebusy(
 export interface GCalEventInput {
   summary: string;
   description?: string;
+  /** Shown as the event location in Google Calendar and its email invitation. */
+  location?: string;
   startISO: string;
   endISO: string;
   attendeeEmail: string;
@@ -209,6 +211,7 @@ export async function gcalCreateEvent(input: GCalEventInput): Promise<{
       : {}),
     summary: input.summary,
     description: input.description,
+    ...(input.location ? { location: input.location } : {}),
     start: { dateTime: input.startISO, timeZone: TZ },
     end: { dateTime: input.endISO, timeZone: TZ },
     attendees: [

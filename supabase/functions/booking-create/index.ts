@@ -576,6 +576,9 @@ Deno.serve(async (req) => {
       bookingId: inserted.id,
       summary,
       description,
+      // Google invitations surface Location prominently; keep Zoom in the
+      // description too, but do not rely on guests opening it to find the link.
+      ...(onlineLink ? { location: onlineLink } : {}),
       startISO,
       endISO,
       attendeeEmail: savedEmail,
