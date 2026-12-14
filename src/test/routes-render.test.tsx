@@ -236,9 +236,10 @@ describe("retired URLs that render instead of redirecting", () => {
  */
 describe("an unfinished trial does not look like a booking", () => {
   it("records the lead as incomplete, not as a new lead", () => {
-    // The insert lives server-side, behind the hook /trial and Programare share.
+    // The insert lives in the trial-registration edge function, behind the
+    // hook /trial and Programare share.
     const trial = readFileSync(
-      resolve(process.cwd(), "src/lib/trialRegistration.server.ts"),
+      resolve(process.cwd(), "supabase/functions/trial-registration/index.ts"),
       "utf8",
     );
     expect(trial).toContain('lead_status: "incomplete"');

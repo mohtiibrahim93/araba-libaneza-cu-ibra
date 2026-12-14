@@ -36,6 +36,10 @@ project_id = "pzouzxgswccyhxhpgfwb"
     verify_jwt = false
   [functions.booking-create]
     verify_jwt = false
+  [functions.trial-registration]
+    # Anonymous trial / level-check form: no account exists yet. The function
+    # validates its input, rate-limits per IP and returns only the row id.
+    verify_jwt = false
   [functions.booking-manage]
     verify_jwt = false
   [functions.booking-reminders]

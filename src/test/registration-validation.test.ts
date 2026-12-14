@@ -185,11 +185,11 @@ describe("GA4 conversions", () => {
     const inserts = [
       "src/components/RegistrationFormSection.tsx",
     ];
-    // The trial hook sends the language to the server, which writes it.
+    // The trial hook sends the language to the edge function, which writes it.
     expect(read("src/hooks/useTrialRegistration.ts")).toMatch(/language:\s*lang\b/);
-    const server = read("src/lib/trialRegistration.server.ts");
+    const server = read("supabase/functions/trial-registration/index.ts");
     expect(server).toContain('from("registrations").insert(');
-    expect(server).toContain("language: d.language");
+    expect(server).toMatch(/\blanguage,\n/);
     for (const f of inserts) {
       const src = read(f);
       expect(src, `${f} does not insert into registrations`).toContain(

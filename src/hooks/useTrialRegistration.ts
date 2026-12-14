@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { toast } from "sonner";
-import { ensureTrialRegistration } from "@/lib/trialRegistration.functions";
+import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -35,25 +35,27 @@ export function useTrialRegistration(
     format?: string;
   }) => {
     if (registrationIdRef.current) return registrationIdRef.current;
-    // Server-side: reuses this person's earlier open trial / level_check row
-    // (same email, no booking, still incomplete/new) instead of inserting a
-    // new one on every visit (trialRegistration.server.ts).
-    const res = await ensureTrialRegistration({
-      data: {
-        // "level_check" for the free level check with Ibra (/verificare-nivel).
-        form_type: formType,
-        name: d.name,
-        email: d.email,
-        phone: d.phone,
-        format: d.format === "fizic" ? "fizic" : "online",
-        // The language the visitor is reading the site in: it decides which
-        // cohorts they can be offered.
-        language: lang,
-      },
-    }).catch((err: unknown) => ({ id: null, error: String(err) }));
-    const id = res.id;
+    // Server-side (edge function trial-registration): reuses this person's
+    // earlier open trial / level_check row (same email, no booking, still
+    // incomplete/new) instead of inserting a new one on every visit.
+    const { data, error } = await supabase.functions
+      .invoke<{ id?: string }>("trial-registration", {
+        body: {
+          // "level_check" for the free level check with Ibra (/verificare-nivel).
+          form_type: formType,
+          name: d.name,
+          email: d.email,
+          phone: d.phone,
+          format: d.format === "fizic" ? "fizic" : "online",
+          // The language the visitor is reading the site in: it decides which
+          // cohorts they can be offered.
+          language: lang,
+        },
+      })
+      .catch((err: unknown) => ({ data: null, error: err }));
+    const id = data?.id ?? null;
     if (!id) {
-      console.error("[trial] registration failed", res.error);
+      console.error("[trial] registration failed", error);
       toast.error(t.schedulerBookingFailed);
       return null;
     }

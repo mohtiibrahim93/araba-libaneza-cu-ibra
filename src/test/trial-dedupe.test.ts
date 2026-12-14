@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import {
   DUPLICATE_CLOSED_STATUS,
   isOpenDuplicate,
   pickReusable,
   type DedupeRow,
-} from "@/lib/trialDedupe";
+} from "../../supabase/functions/_shared/trial-dedupe";
 
 const row = (p: Partial<DedupeRow>): DedupeRow => ({
   id: "a",
@@ -62,9 +63,9 @@ describe("reuse instead of insert", () => {
     expect(isOpenDuplicate(row({ email: "other@example.test" }), e, "trial", [])).toBe(false);
   });
 
-  it("the trial hook goes through the server function, not a browser insert", () => {
+  it("the trial hook goes through the trial-registration edge function, not a browser insert", () => {
     const hook = readFileSync("src/hooks/useTrialRegistration.ts", "utf8");
-    expect(hook).toContain("ensureTrialRegistration(");
+    expect(hook).toContain('invoke<{ id?: string }>("trial-registration"');
     expect(hook).not.toContain('from("registrations")');
     expect(hook).toContain("if (registrationIdRef.current) return registrationIdRef.current;");
   });
@@ -80,7 +81,7 @@ describe("auto-close older duplicates after a booking", () => {
     expect(block).toContain('.eq("form_type", reg.form_type)');
     expect(block).toContain('.lt("created_at", reg.created_at)');
     expect(block).not.toContain('r.payment_status !== "paid"');
-    expect(readFileSync("src/lib/trialDedupe.ts", "utf8")).not.toContain("function isOpenDuplicate");
+
   });
 
   it("uses the closest closed status with the duplicate note", () => {
@@ -89,5 +90,43 @@ describe("auto-close older duplicates after a booking", () => {
     expect(block).toContain(
       "Închis automat: duplicat al înscrierii ${body.registration_id} din ${day}",
     );
+  });
+});
+
+describe("the duplicate-trial rules exist in one place only", () => {
+  const SHARED = "supabase/functions/_shared/trial-dedupe.ts";
+  const files = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) return e.name === "node_modules" ? [] : files(p);
+      return /\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
+    });
+
+  it("no other source file defines them", () => {
+    const offenders = [...files("src"), ...files("supabase/functions")]
+      .filter((f) => f.replaceAll("\\", "/") !== SHARED)
+      .filter((f) =>
+        /function\s+(isOpenDuplicate|pickReusable|ilikeExact)\b|OPEN_LEAD_STATUSES\s*=/.test(
+          readFileSync(f, "utf8"),
+        ),
+      );
+    expect(offenders).toEqual([]);
+  });
+
+  it("both users import the shared file", () => {
+    for (const f of [
+      "supabase/functions/booking-create/index.ts",
+      "supabase/functions/trial-registration/index.ts",
+    ])
+      expect(readFileSync(f, "utf8"), f).toContain('from "../_shared/trial-dedupe.ts"');
+  });
+
+  it("the old website copies are gone", () => {
+    for (const f of [
+      "src/lib/trialDedupe.ts",
+      "src/lib/trialRegistration.server.ts",
+      "src/lib/trialRegistration.functions.ts",
+    ])
+      expect(existsSync(f), f).toBe(false);
   });
 });

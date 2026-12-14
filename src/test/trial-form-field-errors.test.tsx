@@ -35,12 +35,16 @@ const api = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: api,
-    functions: { invoke: api.invoke },
+    functions: {
+      // The trial row comes from the trial-registration edge function; every
+      // other call (booking-create) goes to api.invoke.
+      invoke: (name: string, opts: unknown) =>
+        name === "trial-registration"
+          ? api.ensure(opts)
+          : api.invoke(name, opts),
+    },
     from: () => ({ insert: api.insert }),
   },
-}));
-vi.mock("@/lib/trialRegistration.functions", () => ({
-  ensureTrialRegistration: (...a: unknown[]) => api.ensure(...a),
 }));
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: api.toastError, success: vi.fn() }),
@@ -109,7 +113,7 @@ beforeEach(() => {
   localStorage.clear();
   api.getUser.mockResolvedValue({ data: { user: null } });
   api.insert.mockResolvedValue({ error: null });
-  api.ensure.mockResolvedValue({ id: crypto.randomUUID(), error: null });
+  api.ensure.mockResolvedValue({ data: { id: crypto.randomUUID() }, error: null });
   api.signInWithOtp.mockResolvedValue({ error: null });
   const start = new Date();
   start.setUTCDate(start.getUTCDate() + 2);
