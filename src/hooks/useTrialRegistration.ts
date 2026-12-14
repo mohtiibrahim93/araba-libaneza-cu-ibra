@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { toast } from "sonner";
-import { supabase } from "@/integrations/supabase/client";
+import { ensureTrialRegistration } from "@/lib/trialRegistration.functions";
 import { useI18n } from "@/lib/i18n";
 
 /**
@@ -35,28 +35,25 @@ export function useTrialRegistration(
     format?: string;
   }) => {
     if (registrationIdRef.current) return registrationIdRef.current;
-    const id = crypto.randomUUID();
-    const { error } = await supabase.from("registrations").insert({
-      id,
-      // "level_check" for the free level check with Ibra (/verificare-nivel).
-      form_type: formType,
-      name: d.name,
-      email: d.email,
-      phone: d.phone,
-      format: d.format ?? "online",
-      // The language the visitor is actually reading the site in. Without it a
-      // trial lead arrived with language NULL, so there was no way to tell an
-      // English enquiry from a Romanian one — which is also what decides which
-      // cohorts they can be offered.
-      language: lang,
-      // Still "incomplete" at this point: booking-create promotes it to "new"
-      // the moment the slot is actually taken, and that is what fires
-      // trial_booking_complete. If the slot clashes and the booking fails, the
-      // row correctly stays incomplete rather than counting as a conversion.
-      lead_status: "incomplete",
-    });
-    if (error) {
-      console.error("[trial] registration insert failed", error);
+    // Server-side: reuses this person's earlier open trial / level_check row
+    // (same email, no booking, still incomplete/new) instead of inserting a
+    // new one on every visit (trialRegistration.server.ts).
+    const res = await ensureTrialRegistration({
+      data: {
+        // "level_check" for the free level check with Ibra (/verificare-nivel).
+        form_type: formType,
+        name: d.name,
+        email: d.email,
+        phone: d.phone,
+        format: d.format === "fizic" ? "fizic" : "online",
+        // The language the visitor is reading the site in: it decides which
+        // cohorts they can be offered.
+        language: lang,
+      },
+    }).catch((err: unknown) => ({ id: null, error: String(err) }));
+    const id = res.id;
+    if (!id) {
+      console.error("[trial] registration failed", res.error);
       toast.error(t.schedulerBookingFailed);
       return null;
     }

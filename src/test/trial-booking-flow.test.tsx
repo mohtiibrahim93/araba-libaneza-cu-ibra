@@ -17,6 +17,7 @@ const api = vi.hoisted(() => ({
   verifyOtp: vi.fn(),
   invoke: vi.fn(),
   insert: vi.fn(),
+  ensure: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -24,6 +25,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     functions: { invoke: api.invoke },
     from: () => ({ insert: api.insert }),
   },
+}));
+vi.mock("@/lib/trialRegistration.functions", () => ({
+  ensureTrialRegistration: (...a: unknown[]) => api.ensure(...a),
 }));
 vi.mock("@/hooks/useSiteTexts", () => ({ useSiteTexts: () => [] }));
 vi.mock("@/lib/router-compat", () => ({
@@ -73,6 +77,7 @@ describe("free-trial booking through email verification", () => {
     localStorage.clear();
     api.getUser.mockResolvedValue({ data: { user: null } });
     api.insert.mockResolvedValue({ error: null });
+    api.ensure.mockResolvedValue({ id: crypto.randomUUID(), error: null });
     api.signInWithOtp.mockResolvedValue({ error: null });
     api.verifyOtp.mockResolvedValue({ error: null });
     api.invoke.mockResolvedValue({

@@ -29,6 +29,7 @@ const api = vi.hoisted(() => ({
   verifyOtp: vi.fn(),
   invoke: vi.fn(),
   insert: vi.fn(),
+  ensure: vi.fn(),
   toastError: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -37,6 +38,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     functions: { invoke: api.invoke },
     from: () => ({ insert: api.insert }),
   },
+}));
+vi.mock("@/lib/trialRegistration.functions", () => ({
+  ensureTrialRegistration: (...a: unknown[]) => api.ensure(...a),
 }));
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: api.toastError, success: vi.fn() }),
@@ -105,6 +109,7 @@ beforeEach(() => {
   localStorage.clear();
   api.getUser.mockResolvedValue({ data: { user: null } });
   api.insert.mockResolvedValue({ error: null });
+  api.ensure.mockResolvedValue({ id: crypto.randomUUID(), error: null });
   api.signInWithOtp.mockResolvedValue({ error: null });
   const start = new Date();
   start.setUTCDate(start.getUTCDate() + 2);
@@ -218,7 +223,7 @@ describe("the /trial booking form", () => {
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.click(screen.getByRole("button", { name: L.ro.confirm }));
     expect(await screen.findByLabelText("Codul din email")).toBeInTheDocument();
-    expect(api.insert).toHaveBeenCalledTimes(1);
+    expect(api.ensure).toHaveBeenCalledTimes(1);
   });
 });
 

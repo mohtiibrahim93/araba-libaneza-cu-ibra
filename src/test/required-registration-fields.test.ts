@@ -66,7 +66,7 @@ describe("required registration fields", () => {
 
   it("the trial registration is written with its format", () => {
     const hook = read("src/hooks/useTrialRegistration.ts");
-    expect(hook).toContain('format: d.format ?? "online"');
+    expect(hook).toContain('format: d.format === "fizic" ? "fizic" : "online"');
     const trial = read("src/components/NativeScheduler.tsx");
     expect(trial).toContain(
       'format: format === "physical" ? "fizic" : "online"',

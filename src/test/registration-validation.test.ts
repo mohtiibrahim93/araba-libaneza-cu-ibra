@@ -183,9 +183,13 @@ describe("GA4 conversions", () => {
     // carries a teaching_language and the picker filters on it. The trial form
     // shipped without this, so its leads arrived unattributable.
     const inserts = [
-      "src/hooks/useTrialRegistration.ts",
       "src/components/RegistrationFormSection.tsx",
     ];
+    // The trial hook sends the language to the server, which writes it.
+    expect(read("src/hooks/useTrialRegistration.ts")).toMatch(/language:\s*lang\b/);
+    const server = read("src/lib/trialRegistration.server.ts");
+    expect(server).toContain('from("registrations").insert(');
+    expect(server).toContain("language: d.language");
     for (const f of inserts) {
       const src = read(f);
       expect(src, `${f} does not insert into registrations`).toContain(

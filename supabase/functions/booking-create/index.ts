@@ -188,7 +188,7 @@ Deno.serve(async (req) => {
     const { data: reg } = await supabase
       .from("registrations")
       .select(
-        "id, email, contact_email, payment_status, quantity, form_type, student_id",
+        "id, email, contact_email, payment_status, quantity, form_type, student_id, created_at",
       )
       .eq("id", body.registration_id)
       .maybeSingle();
@@ -545,6 +545,68 @@ Deno.serve(async (req) => {
         .like("notes", "%NEALES%");
       if (legacyErr)
         console.error("[booking-create] clear legacy marker failed", legacyErr);
+    }
+
+    // One person, one trial lead (owner, 14 Dec 2026): close the older open
+    // duplicates of this registration — same email and form_type, no live
+    // booking, still "incomplete"/"new", not paid. Rows the admin set, booked
+    // or paid rows are never touched. Mirrors src/lib/trialDedupe.ts.
+    if (
+      (reg.form_type === "trial" || reg.form_type === "level_check") &&
+      String(reg.email ?? "").trim()
+    ) {
+      try {
+        const regEmail = String(reg.email).trim().toLowerCase();
+        const { data: same } = await supabase
+          .from("registrations")
+          .select("id, email, lead_status, payment_status, created_at, anonymized_at, notes")
+          .eq("form_type", reg.form_type)
+          .ilike("email", regEmail.replace(/[\\%_]/g, (c: string) => `\\${c}`))
+          .in("lead_status", ["incomplete", "new"])
+          .lt("created_at", reg.created_at)
+          .neq("id", body.registration_id)
+          .limit(50);
+        const older = (same ?? []).filter(
+          (r: { email: string | null; payment_status: string | null; anonymized_at: string | null }) =>
+            String(r.email ?? "").trim().toLowerCase() === regEmail &&
+            !r.anonymized_at &&
+            r.payment_status !== "paid" &&
+            r.payment_status !== "past_due",
+        );
+        if (older.length) {
+          const { data: bks } = await supabase
+            .from("bookings")
+            .select("registration_id, status")
+            .in("registration_id", older.map((r: { id: string }) => r.id));
+          const booked = new Set(
+            (bks ?? [])
+              .filter((b: { status: string }) => b.status !== "cancelled")
+              .map((b: { registration_id: string }) => b.registration_id),
+          );
+          // YYYY-MM-DD in Bucharest time.
+          const day = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Europe/Bucharest",
+          }).format(new Date(reg.created_at));
+          const note = `Închis automat: duplicat al înscrierii ${body.registration_id} din ${day}`;
+          for (const r of older as { id: string; notes: string | null }[]) {
+            if (booked.has(r.id)) continue;
+            // No "duplicate" lead status exists; "not_suitable" is the
+            // closest closed one.
+            const { error: dupErr } = await supabase
+              .from("registrations")
+              .update({
+                lead_status: "not_suitable",
+                notes: r.notes ? `${r.notes}\n${note}` : note,
+              })
+              .eq("id", r.id)
+              .in("lead_status", ["incomplete", "new"]);
+            if (dupErr)
+              console.error("[booking-create] close duplicate failed", r.id, dupErr);
+          }
+        }
+      } catch (dupErr) {
+        console.error("[booking-create] duplicate cleanup failed", dupErr);
+      }
     }
 
     // Create GCal event (best-effort)
