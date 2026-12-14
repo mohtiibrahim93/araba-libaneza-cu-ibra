@@ -328,6 +328,7 @@ describe("the migration", () => {
 
   it("lives in supabase/migrations, named by its time, after the ones before it", () => {
     expect(name).toBe("20261202120000_catch_up_fee.sql");
+    if (!name) throw new Error("Catch-up fee migration is missing");
     const all = readdirSync(resolve(process.cwd(), "supabase/migrations"))
       .filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f))
       .sort();
