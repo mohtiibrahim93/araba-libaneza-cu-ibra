@@ -326,12 +326,17 @@ describe("the migration", () => {
     (f) => f.endsWith("_catch_up_fee.sql"),
   );
 
-  it("lives in supabase/migrations, named by its time, after the last one", () => {
+  it("lives in supabase/migrations, named by its time, after the ones before it", () => {
     expect(name).toBe("20261202120000_catch_up_fee.sql");
     const all = readdirSync(resolve(process.cwd(), "supabase/migrations"))
       .filter((f) => /^\d{14}_[a-z0-9_]+\.sql$/.test(f))
       .sort();
-    expect(all[all.length - 1]).toBe(name);
+    // It came after every migration that existed when it was written; later
+    // migrations may follow it.
+    expect(all).toContain(name);
+    expect(all.indexOf(name)).toBeGreaterThan(
+      all.indexOf("20261130120000_rename_january_2027_group_slug.sql"),
+    );
     expect(existsSync(resolve(process.cwd(), "drizzle/migrations"))).toBe(
       false,
     );

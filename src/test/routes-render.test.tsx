@@ -269,7 +269,7 @@ describe("an unfinished trial does not look like a booking", () => {
       "utf8",
     );
     expect(trial).toContain(
-      "if (registrationIdRef.current) return registrationIdRef.current;",
+      "if (registrationIdRef.current?.email === emailKey)",
     );
   });
 

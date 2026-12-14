@@ -24,7 +24,10 @@ export function useTrialRegistration(
   const { t, lang } = useI18n();
   // The registration this visit created, if any. Held in a ref so a retry
   // after a clashing slot reuses the row instead of writing a second one.
-  const registrationIdRef = useRef<string | null>(null);
+  // Keyed on the email: after "Change my email" the next confirm must not
+  // hand back the row made for the old address (the card step would then
+  // refuse it, because the emails no longer match).
+  const registrationIdRef = useRef<{ email: string; id: string } | null>(null);
 
   return async (d: {
     name: string;
@@ -34,7 +37,9 @@ export function useTrialRegistration(
      *  registration is created without one (owner's rule, 27 October 2026). */
     format?: string;
   }) => {
-    if (registrationIdRef.current) return registrationIdRef.current;
+    const emailKey = d.email.trim().toLowerCase();
+    if (registrationIdRef.current?.email === emailKey)
+      return registrationIdRef.current.id;
     // Server-side (edge function trial-registration): reuses this person's
     // earlier open trial / level_check row (same email, no booking, still
     // incomplete/new) instead of inserting a new one on every visit.
@@ -59,7 +64,7 @@ export function useTrialRegistration(
       toast.error(t.schedulerBookingFailed);
       return null;
     }
-    registrationIdRef.current = id;
+    registrationIdRef.current = { email: emailKey, id };
     return id;
   };
 }

@@ -40,6 +40,16 @@ import {
 } from "../_shared/group-billing-timing.ts";
 import { trialCardPageText } from "../_shared/trial-card.ts";
 
+/** Short, stable hash of the booking details, for the idempotency key. */
+function metaHash(meta: Record<string, string>): string {
+  const text = JSON.stringify(
+    Object.keys(meta).sort().map((k) => [k, meta[k]]),
+  );
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
 serve(async (req) => {
   const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") {
@@ -393,7 +403,11 @@ serve(async (req) => {
           },
         },
         {
-          idempotencyKey: `cos_setup_${registrationId}_${Math.floor(Date.now() / 3_600_000)}${replacedSuffix}`,
+          // The booking details are part of the key: the same registration
+          // can come back within the hour with another slot or format (the
+          // trial row is reused across visits), and Stripe rejects a reused
+          // key whose parameters differ.
+          idempotencyKey: `cos_setup_${registrationId}_${Math.floor(Date.now() / 3_600_000)}_${metaHash(bookingMeta)}${replacedSuffix}`,
         },
       );
       // Trace only — a setup session is not a payment, so payment_status is

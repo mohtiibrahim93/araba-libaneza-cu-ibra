@@ -560,7 +560,7 @@ Deno.serve(async (req) => {
     // One person, one trial lead (owner, 14 Dec 2026): close the older open
     // duplicates of this registration. The rules (same email and form_type,
     // no live booking, still "incomplete"/"new", not paid) live in
-    // _shared/trial-dedupe.ts, shared with the website.
+    // _shared/trial-dedupe.ts, shared with the trial-registration function.
     if (
       (DEDUPE_FORM_TYPES as readonly string[]).includes(reg.form_type) &&
       normalizeEmail(reg.email)

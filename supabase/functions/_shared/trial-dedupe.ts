@@ -5,7 +5,7 @@
 // could leave several rows behind. Two rules:
 //   1. Reuse: before a trial / level_check row is created, an earlier row with
 //      the same email and form_type, no live booking, still "incomplete" or
-//      "new", is reused instead (trialRegistration.server.ts).
+//      "new", is reused instead (edge function trial-registration).
 //   2. Close: after a booking succeeds, older such rows are closed
 //      (booking-create imports isOpenDuplicate from this file).
 // Rows with a booking, paid rows, and rows whose status the admin set

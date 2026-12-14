@@ -67,7 +67,7 @@ describe("reuse instead of insert", () => {
     const hook = readFileSync("src/hooks/useTrialRegistration.ts", "utf8");
     expect(hook).toContain('invoke<{ id?: string }>("trial-registration"');
     expect(hook).not.toContain('from("registrations")');
-    expect(hook).toContain("if (registrationIdRef.current) return registrationIdRef.current;");
+    expect(hook).toContain("if (registrationIdRef.current?.email === emailKey)");
   });
 });
 
@@ -128,5 +128,25 @@ describe("the duplicate-trial rules exist in one place only", () => {
       "src/lib/trialRegistration.functions.ts",
     ])
       expect(existsSync(f), f).toBe(false);
+  });
+});
+
+describe("trial-registration never overwrites someone else's lead", () => {
+  const fn = readFileSync("supabase/functions/trial-registration/index.ts", "utf8");
+  it("on reuse it only fills empty fields", () => {
+    expect(fn).not.toContain(".update({ name, phone, format, language })");
+    expect(fn).toContain("if (!cur?.name) fill.name = name;");
+    expect(fn).toContain("if (!cur?.phone) fill.phone = phone;");
+  });
+});
+
+describe("service-role inserts skip the per-IP registration trigger", () => {
+  it("the latest trigger definition lets service_role through", () => {
+    const m = readFileSync(
+      "supabase/migrations/20261214223000_registration_rate_limit_skip_service_role.sql",
+      "utf8",
+    );
+    expect(m).toContain("IF auth.role() = 'service_role' THEN");
+    expect(m).toContain("'registration_insert:' || v_ip, 10, 3600");
   });
 });
