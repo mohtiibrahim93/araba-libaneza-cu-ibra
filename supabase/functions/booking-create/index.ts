@@ -39,6 +39,16 @@ import {
 } from "../_shared/package-lessons.ts";
 import { seriesOf, syncPackageTitles } from "../_shared/package-titles.ts";
 import { TRIAL_NO_SHOW_FEE_BANI } from "../_shared/prices.ts";
+import {
+  DEDUPE_FORM_TYPES,
+  DUPLICATE_CLOSED_STATUS,
+  OPEN_LEAD_STATUSES,
+  ilikeExact,
+  isOpenDuplicate,
+  normalizeEmail,
+  type DedupeBooking,
+  type DedupeRow,
+} from "../_shared/trial-dedupe.ts";
 
 interface CreateBody {
   event_type: string;
@@ -548,58 +558,47 @@ Deno.serve(async (req) => {
     }
 
     // One person, one trial lead (owner, 14 Dec 2026): close the older open
-    // duplicates of this registration — same email and form_type, no live
-    // booking, still "incomplete"/"new", not paid. Rows the admin set, booked
-    // or paid rows are never touched. Mirrors src/lib/trialDedupe.ts.
+    // duplicates of this registration. The rules (same email and form_type,
+    // no live booking, still "incomplete"/"new", not paid) live in
+    // _shared/trial-dedupe.ts, shared with the website.
     if (
-      (reg.form_type === "trial" || reg.form_type === "level_check") &&
-      String(reg.email ?? "").trim()
+      (DEDUPE_FORM_TYPES as readonly string[]).includes(reg.form_type) &&
+      normalizeEmail(reg.email)
     ) {
       try {
-        const regEmail = String(reg.email).trim().toLowerCase();
         const { data: same } = await supabase
           .from("registrations")
-          .select("id, email, lead_status, payment_status, created_at, anonymized_at, notes")
+          .select("id, form_type, email, lead_status, payment_status, created_at, anonymized_at, notes")
           .eq("form_type", reg.form_type)
-          .ilike("email", regEmail.replace(/[\\%_]/g, (c: string) => `\\${c}`))
-          .in("lead_status", ["incomplete", "new"])
+          .ilike("email", ilikeExact(reg.email))
+          .in("lead_status", [...OPEN_LEAD_STATUSES])
           .lt("created_at", reg.created_at)
           .neq("id", body.registration_id)
           .limit(50);
-        const older = (same ?? []).filter(
-          (r: { email: string | null; payment_status: string | null; anonymized_at: string | null }) =>
-            String(r.email ?? "").trim().toLowerCase() === regEmail &&
-            !r.anonymized_at &&
-            r.payment_status !== "paid" &&
-            r.payment_status !== "past_due",
-        );
-        if (older.length) {
+        const candidates = (same ?? []) as (DedupeRow & { notes: string | null })[];
+        if (candidates.length) {
           const { data: bks } = await supabase
             .from("bookings")
             .select("registration_id, status")
-            .in("registration_id", older.map((r: { id: string }) => r.id));
-          const booked = new Set(
-            (bks ?? [])
-              .filter((b: { status: string }) => b.status !== "cancelled")
-              .map((b: { registration_id: string }) => b.registration_id),
+            .in("registration_id", candidates.map((r) => r.id));
+          const bookings = (bks ?? []) as DedupeBooking[];
+          const older = candidates.filter((r) =>
+            isOpenDuplicate(r, reg.email, reg.form_type, bookings),
           );
           // YYYY-MM-DD in Bucharest time.
           const day = new Intl.DateTimeFormat("en-CA", {
             timeZone: "Europe/Bucharest",
           }).format(new Date(reg.created_at));
           const note = `Închis automat: duplicat al înscrierii ${body.registration_id} din ${day}`;
-          for (const r of older as { id: string; notes: string | null }[]) {
-            if (booked.has(r.id)) continue;
-            // No "duplicate" lead status exists; "not_suitable" is the
-            // closest closed one.
+          for (const r of older) {
             const { error: dupErr } = await supabase
               .from("registrations")
               .update({
-                lead_status: "not_suitable",
+                lead_status: DUPLICATE_CLOSED_STATUS,
                 notes: r.notes ? `${r.notes}\n${note}` : note,
               })
               .eq("id", r.id)
-              .in("lead_status", ["incomplete", "new"]);
+              .in("lead_status", [...OPEN_LEAD_STATUSES]);
             if (dupErr)
               console.error("[booking-create] close duplicate failed", r.id, dupErr);
           }

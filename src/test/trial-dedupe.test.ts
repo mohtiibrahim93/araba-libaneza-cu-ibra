@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import {
+  DUPLICATE_CLOSED_STATUS,
   isOpenDuplicate,
   pickReusable,
   type DedupeRow,
@@ -73,17 +74,18 @@ describe("auto-close older duplicates after a booking", () => {
   const src = readFileSync("supabase/functions/booking-create/index.ts", "utf8");
   const block = src.slice(src.indexOf("One person, one trial lead"));
 
-  it("closes only older, open, unbooked, unpaid rows of the same email and form_type", () => {
+  it("uses the one shared copy of the rules, no second copy", () => {
+    expect(src).toContain('from "../_shared/trial-dedupe.ts"');
+    expect(block).toContain("isOpenDuplicate(r, reg.email, reg.form_type, bookings)");
     expect(block).toContain('.eq("form_type", reg.form_type)');
-    expect(block).toContain('.in("lead_status", ["incomplete", "new"])');
     expect(block).toContain('.lt("created_at", reg.created_at)');
-    expect(block).toContain('r.payment_status !== "paid"');
-    expect(block).toContain('b.status !== "cancelled"');
-    expect(block).toContain("if (booked.has(r.id)) continue;");
+    expect(block).not.toContain('r.payment_status !== "paid"');
+    expect(readFileSync("src/lib/trialDedupe.ts", "utf8")).not.toContain("function isOpenDuplicate");
   });
 
   it("uses the closest closed status with the duplicate note", () => {
-    expect(block).toContain('lead_status: "not_suitable"');
+    expect(DUPLICATE_CLOSED_STATUS).toBe("not_suitable");
+    expect(block).toContain("lead_status: DUPLICATE_CLOSED_STATUS");
     expect(block).toContain(
       "Închis automat: duplicat al înscrierii ${body.registration_id} din ${day}",
     );
