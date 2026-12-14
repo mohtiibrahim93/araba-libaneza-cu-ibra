@@ -127,7 +127,6 @@ describe("payment_status stays to its nine values", () => {
 
     for (const fn of [
       "create-checkout-session",
-      "create-checkout",
       "create-payment-intent",
       "create-subscription",
     ]) {

@@ -46,13 +46,11 @@ describe("kids deposit marker", () => {
   });
 
   it("opens a deposit session without marking the course pending", () => {
-    const start = checkout.indexOf(
-      'courseType === "kids_deposit"\n          ? await supabase',
-    );
+    const start = checkout.indexOf("const { error: updateError } = await supabase");
     expect(start).toBeGreaterThan(-1);
     const depositWrite = checkout.slice(
       start,
-      checkout.indexOf("          : await supabase", start),
+      checkout.indexOf("if (updateError)", start),
     );
     expect(depositWrite).toContain("deposit_session_id: session.id");
     expect(depositWrite).not.toContain("payment_status");

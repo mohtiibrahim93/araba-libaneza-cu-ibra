@@ -202,7 +202,6 @@ describe("no payment after a withdrawal (owner, 30 Nov 2026)", () => {
       "create-subscription",
       "create-checkout-session",
       "create-payment-intent",
-      "create-checkout",
     ]) {
       const src = read(`supabase/functions/${fn}/index.ts`);
       expect(src).toMatch(/const groupError = await groupEnrolmentError\(/);

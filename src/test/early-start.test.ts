@@ -148,7 +148,6 @@ describe("every way to pay a group by card asks for it", () => {
     "create-payment-intent",
     "create-subscription",
     "create-checkout-session",
-    "create-checkout",
   ]) {
     it(fn, () => {
       const src = read(`supabase/functions/${fn}/index.ts`);
@@ -175,8 +174,10 @@ describe("every way to pay a group by card asks for it", () => {
   });
 
   it("the kids seat deposit is not a course payment", () => {
+    // create-checkout now takes only the kids deposit (audit A1), so it never
+    // asks for the early-start box.
     const src = read("supabase/functions/create-checkout/index.ts");
-    expect(src).toMatch(/if \(!isDeposit\) \{[\s\S]*?await earlyStartGate\(/);
+    expect(src).not.toContain("earlyStartGate(");
   });
 });
 

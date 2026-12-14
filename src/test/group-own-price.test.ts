@@ -154,12 +154,9 @@ describe("every card payment path uses it", () => {
     );
   });
 
-  it("the older one-off checkout", () => {
+  it("the older one-off checkout no longer prices groups at all (audit A1)", () => {
     const s = src("create-checkout");
-    expect(s).toContain("ownPrice = await groupOwnPrice(adminClient, regRow)");
-    expect(s).not.toContain(
-      "groupMonthlyUnitAmount(existingReg?.level, existingReg?.format)",
-    );
+    expect(s).not.toContain("groupMonthlyUnitAmount");
   });
 
   it("no path prices a group from the table alone any more", () => {
