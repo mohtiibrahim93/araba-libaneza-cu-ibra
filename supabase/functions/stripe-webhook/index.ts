@@ -1166,7 +1166,7 @@ serve(async (req) => {
           paid_at: new Date().toISOString(),
           lead_status: "converted",
         };
-        let { data: paidRows, error: updateError } = await supabase
+        const { data: updatedRows, error: updateError } = await supabase
           .from("registrations")
           .update({
             ...paidPatch,
@@ -1179,6 +1179,7 @@ serve(async (req) => {
           console.error("Failed to record invoice.paid:", updateError);
           throw updateError;
         }
+        let paidRows = updatedRows;
         // No sign-up holds this subscription: one replaced by a newer one
         // (create-subscription) and still paid from a tab left open, or one
         // whose id was never saved. The money is the sign-up's all the same

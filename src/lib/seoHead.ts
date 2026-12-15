@@ -10,8 +10,9 @@ import { PRICE } from "@/lib/pricing";
  * the browser ever sees the page's own.
  *
  * The table below is copied from that script, value for value: no SEO copy was
- * rewritten in the move. src/test/route-heads.test.ts compares this module
- * against the script's own `allRoutes()` on every run, so the two cannot drift.
+ * rewritten in the move. This module is now the only source: the script is no
+ * longer run, and src/test/route-heads.test.ts checks this table on its own
+ * (limits, canonicals, reciprocal hreflang), not against the script.
  *
  * Every tag carries data-rh="true", the attribute react-helmet-async marks its
  * own tags with, and the same stamp scripts/seoPrerender.ts writes — which is
