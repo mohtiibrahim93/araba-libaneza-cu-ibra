@@ -26,7 +26,7 @@ it("returns an empty date map when opening hours produce no candidates", async (
   const handler = loadEdgeHandler(
     "supabase/functions/booking-availability/index.ts",
     {
-      "https://esm.sh/@supabase/supabase-js@2": { createClient: () => db },
+      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       "../_shared/booking.ts": loadEdgeModule(
         "supabase/functions/_shared/booking.ts",

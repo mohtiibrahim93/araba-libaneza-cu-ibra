@@ -8,7 +8,7 @@
 // It is one-way: bookings appear in the calendar, but the calendar's own busy
 // times are NOT read back to block slots. That still requires the API path —
 // see the "Calendar" panel in the admin for whether it is working.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { TZ, SITE_URL } from "../_shared/booking.ts";
 
 const PRODID = "-//Centrul de Araba Libaneza//Bookings//RO";

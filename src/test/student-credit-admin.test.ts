@@ -167,7 +167,7 @@ function admin(
   const handler = loadEdgeHandler(
     "supabase/functions/admin-registrations/index.ts",
     {
-      "https://esm.sh/@supabase/supabase-js@2": { createClient: () => db },
+      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       "../_shared/booking.ts": {},

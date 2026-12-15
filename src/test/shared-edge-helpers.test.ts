@@ -144,3 +144,22 @@ describe("supabase/config.toml (audit F5)", () => {
     }
   });
 });
+
+describe("one supabase-js version (audit F6)", () => {
+  it("every edge import pins @2.57.2", () => {
+    const files: string[] = [];
+    const walk = (d: string) => {
+      for (const e of readdirSync(d, { withFileTypes: true })) {
+        const p = resolve(d, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(e.name)) files.push(p);
+      }
+    };
+    walk(FN_DIR);
+    for (const f of files) {
+      for (const m of readFileSync(f, "utf8").matchAll(/supabase-js@([\d.]+)/g))
+        expect(m[0], f).toBe("supabase-js@2.57.2");
+      expect(readFileSync(f, "utf8"), f).not.toContain("npm:@supabase/supabase-js");
+    }
+  });
+});

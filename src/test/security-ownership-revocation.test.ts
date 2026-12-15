@@ -159,7 +159,7 @@ function icsCase(registration: Row, requests: Row[]) {
     return query;
   };
   const handler = loadEdgeHandler("supabase/functions/registration-ics/index.ts", {
-    "https://esm.sh/@supabase/supabase-js@2": {
+    "https://esm.sh/@supabase/supabase-js@2.57.2": {
       createClient: () => ({ from }),
     },
     "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },

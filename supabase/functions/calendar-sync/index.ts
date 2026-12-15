@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { reconcileCalendar } from "../_shared/calendar-reconciliation.ts";
 import { notifyGoogleCancellations } from "../_shared/calendar-cancel-emails.ts";
 import { hasCronSecret, isServiceRoleCall } from "../_shared/auth.ts";

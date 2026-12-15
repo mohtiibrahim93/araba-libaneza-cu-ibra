@@ -10,7 +10,7 @@ import {
   WebhookError,
   verifyWebhookRequest,
 } from "npm:@lovable.dev/webhooks-js";
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { SignupEmail } from "../_shared/email-templates/signup.tsx";
 import { InviteEmail } from "../_shared/email-templates/invite.tsx";
 import { MagicLinkEmail } from "../_shared/email-templates/magic-link.tsx";
