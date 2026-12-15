@@ -138,9 +138,7 @@ export function groupMonthlyUnitAmount(
  */
 export function privateLessonUnitAmount(format?: string | null): number {
   const ron =
-    format === "fizic"
-      ? physicalPrice(PRIVATE_LESSON)
-      : PRIVATE_LESSON;
+    format === "fizic" ? physicalPrice(PRIVATE_LESSON) : PRIVATE_LESSON;
   return ron * 100;
 }
 
@@ -199,9 +197,7 @@ export const KIDS_GROUP_MONTHS = 3;
  */
 export function kidsGroupMonthlyUnitAmount(format?: string | null): number {
   const ron =
-    format === "fizic"
-      ? physicalPrice(KIDS_GROUP_MONTHLY)
-      : KIDS_GROUP_MONTHLY;
+    format === "fizic" ? physicalPrice(KIDS_GROUP_MONTHLY) : KIDS_GROUP_MONTHLY;
   return ron * 100;
 }
 

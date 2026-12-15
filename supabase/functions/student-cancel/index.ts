@@ -54,7 +54,6 @@ import {
 import { UUID_RE as UUID } from "../_shared/uuid.ts";
 import { ADMIN_RECIPIENT } from "../_shared/admin-recipient.ts";
 
-
 /** Groups a student can move to: open for sign-ups and not full. */
 const JOINABLE = ["forming", "minimum_reached", "confirmed"];
 
@@ -420,10 +419,7 @@ serve(async (req) => {
     // never made (incomplete) is cancelled outright, so it can no longer be
     // paid. Stripe's status as it is now decides. The owner refunds in the
     // admin.
-    const stripe =
-      kind !== "transfer"
-        ? stripeClient()
-        : null;
+    const stripe = kind !== "transfer" ? stripeClient() : null;
     let subscriptionStopped: boolean | null = null;
     if (
       stripe &&

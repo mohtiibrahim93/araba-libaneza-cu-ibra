@@ -42,7 +42,10 @@ describe("one price table (supabase/functions/_shared/prices.ts)", () => {
   const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 
   it("pricing.ts and get-pricing.ts import it and hold no table of their own", () => {
-    for (const p of ["src/lib/pricing.ts", "src/lib/mcp/tools/get-pricing.ts"]) {
+    for (const p of [
+      "src/lib/pricing.ts",
+      "src/lib/mcp/tools/get-pricing.ts",
+    ]) {
       const s = read(p);
       expect(s, p).toMatch(/supabase\/functions\/_shared\/prices"/);
       expect(s, p).not.toMatch(/A1:\s*500/);

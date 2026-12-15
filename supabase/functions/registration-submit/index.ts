@@ -85,7 +85,9 @@ Deno.serve(async (req) => {
         return json({ error: "Choose a group before continuing" }, 400);
       const { data: c, error: cErr } = await supabase
         .from("group_cohorts")
-        .select("id, is_active, form_type, level, format, status, max_seats, start_date")
+        .select(
+          "id, is_active, form_type, level, format, status, max_seats, start_date",
+        )
         .eq("id", row["cohort_id"])
         .maybeSingle();
       if (cErr) throw cErr;

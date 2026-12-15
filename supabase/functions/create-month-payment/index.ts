@@ -63,12 +63,7 @@ serve(async (req) => {
   try {
     const body = await req.json().catch(() => null);
     const registrationId = body?.registrationId;
-    if (
-      typeof registrationId !== "string" ||
-      !UUID_RE.test(
-        registrationId,
-      )
-    ) {
+    if (typeof registrationId !== "string" || !UUID_RE.test(registrationId)) {
       return json({ error: "registrationId is required" }, 400);
     }
 

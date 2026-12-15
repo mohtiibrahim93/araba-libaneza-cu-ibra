@@ -4,7 +4,9 @@ const handler = (env: Record<string, string>) =>
   loadEdgeHandler(
     "supabase/functions/calendar-sync/index.ts",
     {
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => ({}) },
+      "https://esm.sh/@supabase/supabase-js@2.57.2": {
+        createClient: () => ({}),
+      },
       "../_shared/calendar-reconciliation.ts": {
         reconcileCalendar: async () => ({
           errors: [],

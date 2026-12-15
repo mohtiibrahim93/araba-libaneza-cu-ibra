@@ -68,8 +68,12 @@ describe("_shared/auth.ts", () => {
     expect(a.hasCronSecret(req({ "x-cron-secret": "c1" }))).toBe(true);
     expect(a.hasCronSecret(req({ "x-cron-secret": "c2" }))).toBe(false);
     expect(a.hasCronSecret(req({}))).toBe(false);
-    expect(a.hasCronSecret(req({ "x-cron-secret": "b" }), [undefined, "b"])).toBe(true);
-    expect(authModule({}).hasCronSecret(req({ "x-cron-secret": "" }))).toBe(false);
+    expect(
+      a.hasCronSecret(req({ "x-cron-secret": "b" }), [undefined, "b"]),
+    ).toBe(true);
+    expect(authModule({}).hasCronSecret(req({ "x-cron-secret": "" }))).toBe(
+      false,
+    );
   });
 
   it("admin: only a confirmed, non-anonymous address in ADMIN_EMAILS", async () => {
@@ -78,15 +82,28 @@ describe("_shared/auth.ts", () => {
       auth: { getUser: async () => ({ data: { user } }) },
     });
     const r = req({ Authorization: "Bearer t" });
-    const confirmed = { email: "boss@example.test", email_confirmed_at: "2026-01-01" };
-    expect(a.isAdminEmail(await a.confirmedCallerEmail(client(confirmed), r))).toBe(true);
+    const confirmed = {
+      email: "boss@example.test",
+      email_confirmed_at: "2026-01-01",
+    };
     expect(
-      await a.confirmedCallerEmail(client({ ...confirmed, email_confirmed_at: null }), r),
+      a.isAdminEmail(await a.confirmedCallerEmail(client(confirmed), r)),
+    ).toBe(true);
+    expect(
+      await a.confirmedCallerEmail(
+        client({ ...confirmed, email_confirmed_at: null }),
+        r,
+      ),
     ).toBeUndefined();
     expect(
-      await a.confirmedCallerEmail(client({ ...confirmed, is_anonymous: true }), r),
+      await a.confirmedCallerEmail(
+        client({ ...confirmed, is_anonymous: true }),
+        r,
+      ),
     ).toBeUndefined();
-    expect(await a.confirmedCallerEmail(client(confirmed), req({}))).toBeUndefined();
+    expect(
+      await a.confirmedCallerEmail(client(confirmed), req({})),
+    ).toBeUndefined();
     expect(a.isAdminEmail("someone@else.test")).toBe(false);
   });
 });
@@ -103,7 +120,9 @@ describe("shared admin, cron and format rules are not copied", () => {
     for (const fn of functions) {
       const s = src(fn);
       expect(s, fn).not.toMatch(/get\("x-cron-secret"\)\s*[!=]==/);
-      expect(s, fn).not.toMatch(/bearer === serviceRoleKey|bearer === serviceKey/);
+      expect(s, fn).not.toMatch(
+        /bearer === serviceRoleKey|bearer === serviceKey/,
+      );
       expect(s, fn).not.toMatch(/function sameSecret/);
     }
   });
@@ -123,7 +142,10 @@ describe("shared admin, cron and format rules are not copied", () => {
 });
 
 describe("supabase/config.toml (audit F5)", () => {
-  const toml = readFileSync(resolve(process.cwd(), "supabase/config.toml"), "utf8");
+  const toml = readFileSync(
+    resolve(process.cwd(), "supabase/config.toml"),
+    "utf8",
+  );
   it("every function has an explicit entry", () => {
     for (const fn of functions) {
       expect(toml, fn).toContain(`[functions.${fn}]`);
@@ -139,7 +161,9 @@ describe("supabase/config.toml (audit F5)", () => {
       "registration-submit",
     ]) {
       expect(toml, fn).toMatch(
-        new RegExp(`\\[functions\\.${fn}\\]\\n(\\s*#.*\\n)+\\s*verify_jwt = false`),
+        new RegExp(
+          `\\[functions\\.${fn}\\]\\n(\\s*#.*\\n)+\\s*verify_jwt = false`,
+        ),
       );
     }
   });
@@ -159,16 +183,22 @@ describe("one supabase-js version (audit F6)", () => {
     for (const f of files) {
       for (const m of readFileSync(f, "utf8").matchAll(/supabase-js@([\d.]+)/g))
         expect(m[0], f).toBe("supabase-js@2.57.2");
-      expect(readFileSync(f, "utf8"), f).not.toContain("npm:@supabase/supabase-js");
+      expect(readFileSync(f, "utf8"), f).not.toContain(
+        "npm:@supabase/supabase-js",
+      );
     }
   });
 });
 
 describe("no raw error text to the caller (audit F7)", () => {
   it("auth-email-hook, stripe-webhook signature and backlink-snapshot answer generically", () => {
-    expect(src("auth-email-hook")).not.toMatch(/JSON\.stringify\(\{ error: message \}\)/);
+    expect(src("auth-email-hook")).not.toMatch(
+      /JSON\.stringify\(\{ error: message \}\)/,
+    );
     const hook = src("stripe-webhook");
-    const sig = hook.slice(hook.indexOf("Webhook signature verification failed"));
+    const sig = hook.slice(
+      hook.indexOf("Webhook signature verification failed"),
+    );
     expect(sig.slice(0, 300)).toContain('{ error: "Invalid signature" }');
     expect(src("backlink-snapshot")).not.toContain("details: message");
   });

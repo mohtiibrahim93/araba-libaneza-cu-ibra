@@ -9,7 +9,6 @@ import { EMAIL_RE } from "../_shared/email-format.ts";
 // the admin, who can verify identity — an unauthenticated endpoint must never
 // delete data directly, or anyone could erase someone else's registration).
 
-
 Deno.serve(async (req) => {
   const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS") {

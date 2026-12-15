@@ -43,7 +43,10 @@ const PHONE = /^(\+[1-9][0-9]{6,14}|0[27][0-9]{8})$/;
 const POLICY_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/i;
 const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"];
 
-export type PublicRegistration = Record<string, string | number | boolean | null>;
+export type PublicRegistration = Record<
+  string,
+  string | number | boolean | null
+>;
 
 /** A string of at most `max` characters, null when absent, else undefined (refused). */
 function optText(v: unknown, max: number): string | null | undefined {
@@ -102,7 +105,8 @@ export function publicRegistrationRow(
     childAge === undefined ||
     referral === undefined ||
     (plan !== "monthly" && plan !== "full") ||
-    (level !== null && (typeof level !== "string" || !LEVELS.includes(level))) ||
+    (level !== null &&
+      (typeof level !== "string" || !LEVELS.includes(level))) ||
     (cohort !== null && (typeof cohort !== "string" || !UUID.test(cohort))) ||
     (kidsSlot !== null &&
       (typeof kidsSlot !== "string" || !UUID.test(kidsSlot))) ||

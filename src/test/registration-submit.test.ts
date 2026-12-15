@@ -123,9 +123,15 @@ describe("registration-submit", () => {
     expect(Object.keys(body)).toEqual(["id"]);
     expect(body.id).toMatch(/^[0-9a-f-]{36}$/);
     expect(s.recaptcha).toHaveBeenCalledWith(
-      expect.objectContaining({ secret: "secret", token: "tok", minScore: 0.5 }),
+      expect.objectContaining({
+        secret: "secret",
+        token: "tok",
+        minScore: 0.5,
+      }),
     );
-    expect(s.rateCalls).toEqual([["registration_insert:203.0.113.9", 10, 3600]]);
+    expect(s.rateCalls).toEqual([
+      ["registration_insert:203.0.113.9", 10, 3600],
+    ]);
     expect(s.inserts).toHaveLength(1);
     expect(s.inserts[0]).toMatchObject({
       table: "registrations",
@@ -205,7 +211,10 @@ describe("registration-submit", () => {
       lead_status: "incomplete",
     });
     expect(res.status).toBe(200);
-    expect(s.inserts[0]).toMatchObject({ lead_status: "incomplete", quantity: 20 });
+    expect(s.inserts[0]).toMatchObject({
+      lead_status: "incomplete",
+      quantity: 20,
+    });
   });
 
   it("refuses a full, closed or mismatched group with the database's words", async () => {
@@ -214,7 +223,18 @@ describe("registration-submit", () => {
     expect(res.status).toBe(409);
     expect((await res.json()).error).toContain("group_full");
 
-    s = setup({ cohort: { id: COHORT, is_active: false, form_type: "group", level: "A1", format: "online", status: "forming", max_seats: 6, start_date: "2099-01-01" } });
+    s = setup({
+      cohort: {
+        id: COHORT,
+        is_active: false,
+        form_type: "group",
+        level: "A1",
+        format: "online",
+        status: "forming",
+        max_seats: 6,
+        start_date: "2099-01-01",
+      },
+    });
     res = await s.call(valid);
     expect((await res.json()).error).toContain("selected group is unavailable");
 
@@ -226,16 +246,30 @@ describe("registration-submit", () => {
 
   it("needs the early-start request for a group starting inside 14 days", async () => {
     const soon = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
-    const cohort = { id: COHORT, is_active: true, form_type: "group", level: "A1", format: "online", status: "forming", max_seats: 6, start_date: soon };
+    const cohort = {
+      id: COHORT,
+      is_active: true,
+      form_type: "group",
+      level: "A1",
+      format: "online",
+      status: "forming",
+      max_seats: 6,
+      start_date: soon,
+    };
     let s = setup({ cohort });
     let res = await s.call(valid);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toContain("early_start_required");
 
     s = setup({ cohort });
-    res = await s.call({ ...valid, early_start_requested_at: "2000-01-01T00:00:00Z" });
+    res = await s.call({
+      ...valid,
+      early_start_requested_at: "2000-01-01T00:00:00Z",
+    });
     expect(res.status).toBe(200);
-    expect(s.inserts[0]!["early_start_requested_at"]).not.toBe("2000-01-01T00:00:00Z");
+    expect(s.inserts[0]!["early_start_requested_at"]).not.toBe(
+      "2000-01-01T00:00:00Z",
+    );
   });
 
   it("hides the database's error text", async () => {

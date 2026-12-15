@@ -88,7 +88,9 @@ describe("'Publică corecturile' is the owner's alone", () => {
     const gate = fn.indexOf("if (!isAdmin) {");
     expect(gate).toBeGreaterThan(-1);
     // Only a confirmed, non-anonymous mailbox on the ADMIN_EMAILS list.
-    expect(fn).toContain("const callerEmail = await confirmedCallerEmail(supabase, req);");
+    expect(fn).toContain(
+      "const callerEmail = await confirmedCallerEmail(supabase, req);",
+    );
     expect(
       readFileSync("supabase/functions/_shared/auth.ts", "utf8"),
     ).toContain("caller.email_confirmed_at && !caller.is_anonymous");

@@ -246,9 +246,7 @@ Deno.serve(async (req) => {
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     groupHolds = await processGroupHolds(
       supabase,
-      stripeKey
-        ? stripeClient(stripeKey)
-        : null,
+      stripeKey ? stripeClient(stripeKey) : null,
     );
   } catch (e) {
     console.error("[booking-reminders] group holds failed", e);
