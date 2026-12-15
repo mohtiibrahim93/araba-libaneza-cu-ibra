@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useNavigate, useSearchParams } from "@/lib/router-compat";
+import { useRouter } from "@tanstack/react-router";
+import { useSearchParams } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import {
   CheckCircle2,
@@ -35,7 +36,7 @@ const PaymentStatus = () => {
   // English too (audit P1 #7: Checkout and Payment status were Romanian only).
   const english = useI18n().lang === "en";
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const registrationId = params.get("registration_id") || "";
   const courseType = params.get("courseType") || "";
@@ -251,7 +252,7 @@ const PaymentStatus = () => {
                       : "Nu am reușit să procesăm plata. Poți să încerci din nou sau să ne scrii pe WhatsApp la 0763 124 514."}
                   </p>
                   <div className="pt-3 flex flex-col sm:flex-row gap-2 justify-center">
-                    <Button onClick={() => navigate(-1)} size="lg">
+                    <Button onClick={() => router.history.back()} size="lg">
                       <RefreshCcw className="w-4 h-4 mr-1" />
                       {english ? "Try again" : "Încearcă din nou"}
                     </Button>

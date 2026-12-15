@@ -1,5 +1,5 @@
 import { forwardRef } from "react";
-import { useLocation, useNavigate } from "@/lib/router-compat";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { scrollToAnchor, scrollToAnchorWhenReady } from "@/lib/scrollToAnchor";
 import { useI18n } from "@/lib/i18n";
 import { homePathFor, isHomePath } from "@/lib/homePath";
@@ -32,7 +32,7 @@ const AnchorLink = forwardRef<HTMLAnchorElement, Props>(
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
       if (!isHomePath(location.pathname)) {
-        navigate(href);
+        navigate({ href });
         scrollToAnchorWhenReady(id);
         return;
       }

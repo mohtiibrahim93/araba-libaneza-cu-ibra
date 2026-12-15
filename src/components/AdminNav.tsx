@@ -1,4 +1,5 @@
-import { Link, useLocation } from "@/lib/router-compat";
+import { useLocation } from "@tanstack/react-router";
+import { Link } from "@/lib/router-compat";
 import { Button } from "@/components/ui/button";
 import { LayoutDashboard, Send, LogOut, ArrowLeft } from "lucide-react";
 

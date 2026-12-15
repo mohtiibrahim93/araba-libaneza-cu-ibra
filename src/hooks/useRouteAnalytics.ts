@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useLocation } from "@/lib/router-compat";
+import { useLocation } from "@tanstack/react-router";
 import { trackEvent } from "@/lib/tracking";
 import { safeAnalyticsUrl } from "@/lib/analyticsUrl";
 import { readConsent } from "@/lib/cookieConsent";
@@ -20,7 +20,8 @@ export function useRouteAnalytics() {
   const lastLocation = useRef<string>("");
 
   useEffect(() => {
-    const path = location.pathname + location.search;
+    // searchStr carries its own "?" ("" when there is no query).
+    const path = location.pathname + location.searchStr;
 
     if (firstRun.current) {
       firstRun.current = false;
@@ -70,5 +71,5 @@ export function useRouteAnalytics() {
       page_location: url,
       page_referrer: referrer,
     });
-  }, [location.pathname, location.search]);
+  }, [location.pathname, location.searchStr]);
 }

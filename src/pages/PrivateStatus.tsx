@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "@/lib/router-compat";
+import { useParams } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import {
   ArrowLeft,
@@ -56,7 +56,7 @@ const PrivateStatus = () => {
   // English too (audit P1 #7).
   const { lang } = useI18n();
   const english = lang === "en";
-  const { id } = useParams();
+  const { id } = useParams({ strict: false });
   const [lead, setLead] = useState<PrivateStatusData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

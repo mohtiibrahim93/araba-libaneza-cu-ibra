@@ -3,7 +3,8 @@ import GroupStartRule from "@/components/GroupStartRule";
 import FormingGroups from "@/components/courses/FormingGroups";
 import { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
-import { Link, useParams, useSearchParams } from "@/lib/router-compat";
+import { useParams } from "@tanstack/react-router";
+import { Link, useSearchParams } from "@/lib/router-compat";
 import {
   ChevronRight,
   MessageCircle,
@@ -90,7 +91,7 @@ const isAvailable = (level: LevelType) => isOpenLevel(level);
 
 const CursGrupLevel = () => {
   const { t, lang } = useI18n();
-  const { level } = useParams<{ level: string }>();
+  const { level } = useParams({ strict: false });
   const slug = (level || "").toLowerCase();
   const [searchParams, setSearchParams] = useSearchParams();
   const modeParam = searchParams.get("mod");

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { saveCheckoutContact } from "@/lib/checkoutContact";
 import { useI18n } from "@/lib/i18n";
-import { useNavigate } from "@/lib/router-compat";
+import { useNavigate } from "@tanstack/react-router";
 import {
   MessageCircle,
   Banknote,
@@ -65,7 +65,7 @@ const PaymentInstructions = ({
     if (quantity && quantity > 1) params.set("quantity", String(quantity));
     if ((courseType === "group" || courseType === "kids") && plan)
       params.set("plan", plan);
-    navigate(`/checkout?${params.toString()}`);
+    navigate({ href: `/checkout?${params.toString()}` });
   };
 
   return (

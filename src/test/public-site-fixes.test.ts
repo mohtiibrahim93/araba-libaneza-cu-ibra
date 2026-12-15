@@ -33,8 +33,10 @@ describe("D1-D2: in-page links land on the reader's own homepage", () => {
   it("builds the link from the language home, not a hardcoded /", () => {
     const src = read("src/components/AnchorLink.tsx");
     expect(src).toContain("const href = home + hash;");
-    expect(src).toContain("navigate(href)");
-    expect(src).not.toContain('navigate("/" + hash)');
+    expect(src).toContain("navigate({ href })");
+    expect(src).not.toMatch(
+      /navigate\(\{ href: "\/" \+ hash \}\)|navigate\("\/" \+ hash\)/,
+    );
   });
 
   it("the footer points at a section that exists (#why, not #about)", () => {

@@ -1,5 +1,5 @@
 import { Helmet } from "react-helmet-async";
-import { useParams } from "@/lib/router-compat";
+import { useParams } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import {
   ChevronRight,
@@ -60,7 +60,7 @@ const fmtDate = (iso: string | null, lang: "ro" | "en") => {
 };
 
 const CourseDetail = () => {
-  const { slug } = useParams();
+  const { slug } = useParams({ strict: false });
   const { lang } = useI18n();
   const { course, loading } = useCourseBySlug(slug);
   // Open groups, for "the next group at this level" once this one has started

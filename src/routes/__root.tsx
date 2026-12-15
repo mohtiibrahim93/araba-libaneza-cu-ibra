@@ -4,6 +4,7 @@ import {
   HeadContent,
   Outlet,
   Scripts,
+  useLocation,
   useRouter,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
@@ -16,7 +17,6 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { I18nProvider, useI18n } from "@/lib/i18n";
 import { languageCounterpart } from "@/lib/languageRoutes";
 import { useRouteAnalytics } from "@/hooks/useRouteAnalytics";
-import { useLocation } from "@/lib/router-compat";
 import { initContactClickTracking } from "@/lib/tracking";
 import { SAFE_URL_INLINE_JS } from "@/lib/analyticsUrl";
 import { reportLovableError } from "@/lib/lovable-error-reporting";

@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
-import { useNavigate, useParams } from "@/lib/router-compat";
+import { useNavigate, useParams } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import {
   ArrowLeft,
@@ -88,7 +88,7 @@ interface BookingInfo {
 }
 
 const BookingManageInner = () => {
-  const { token } = useParams();
+  const { token } = useParams({ strict: false });
   const { lang, t, setLang } = useI18n();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -262,7 +262,10 @@ const BookingManageInner = () => {
       toast.success(t.manageRescheduledToast);
       setPendingSlot(null);
       setRescheduleOpen(false);
-      navigate(`/booking/manage/${json.manage_token}`);
+      navigate({
+        to: "/booking/manage/$token",
+        params: { token: json.manage_token },
+      });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t.manageGenericError);
     } finally {

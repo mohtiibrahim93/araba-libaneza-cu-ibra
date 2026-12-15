@@ -17,7 +17,7 @@ import {
   MapPin,
   User,
 } from "lucide-react";
-import { useLocation, useNavigate } from "@/lib/router-compat";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import { scrollToAnchor, scrollToAnchorWhenReady } from "@/lib/scrollToAnchor";
 import { languageCounterpart } from "@/lib/languageRoutes";
@@ -101,7 +101,7 @@ const Navbar = () => {
   const changeLang = (next: "ro" | "en") => {
     setLang(next);
     const dest = languageCounterpart(location.pathname, next);
-    if (dest) navigate(dest);
+    if (dest) navigate({ href: dest });
   };
 
   const toggleTheme = () => {
@@ -189,7 +189,7 @@ const Navbar = () => {
     const id = hash.replace(/^#/, "");
     setOpen(false);
     if (location.pathname !== homePath) {
-      navigate(homePath + hash);
+      navigate({ href: homePath + hash });
       scrollToAnchorWhenReady(id);
       return;
     }
@@ -427,7 +427,7 @@ const Navbar = () => {
               if (location.pathname === home) {
                 window.scrollTo({ top: 0, behavior: "smooth" });
               } else {
-                navigate(home);
+                navigate({ href: home });
               }
             }}
             aria-label={

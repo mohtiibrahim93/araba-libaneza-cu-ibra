@@ -1,4 +1,4 @@
-import { useLocation } from "@/lib/router-compat";
+import { useLocation } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";

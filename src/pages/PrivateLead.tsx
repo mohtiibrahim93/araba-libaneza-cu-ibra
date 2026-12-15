@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams } from "@/lib/router-compat";
+import { useParams } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import { supabase } from "@/integrations/supabase/client";
 import { invokeAdmin } from "@/lib/adminAuth";
@@ -57,7 +57,7 @@ const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const PrivateLead = () => {
-  const { id } = useParams();
+  const { id } = useParams({ strict: false });
   const isValidId = !!id && UUID_RE.test(id);
   const [lead, setLead] = useState<Registration | null>(null);
   const [history, setHistory] = useState<StatusHistoryItem[]>([]);

@@ -5,7 +5,8 @@ import {
   saveCheckoutContact,
 } from "@/lib/checkoutContact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "@/lib/router-compat";
+import { useRouter } from "@tanstack/react-router";
+import { useSearchParams } from "@/lib/router-compat";
 import { loadStripe, Stripe } from "@stripe/stripe-js";
 import {
   Elements,
@@ -381,7 +382,7 @@ const PaymentForm = ({
 
 const Checkout = () => {
   const [params] = useSearchParams();
-  const navigate = useNavigate();
+  const router = useRouter();
   const checkoutStartSent = useRef(false);
   const courseType = (params.get("courseType") as CourseType) || "group";
   const registrationId = params.get("registrationId") || "";
@@ -843,7 +844,7 @@ const Checkout = () => {
     <div className="min-h-screen bg-muted/30 py-12 px-gutter">
       <div className="max-w-xl mx-auto">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => router.history.back()}
           className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground mb-6"
         >
           <ArrowLeft className="w-4 h-4" />
