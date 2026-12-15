@@ -448,7 +448,7 @@ describe("the account route", () => {
   it("reads no address from the request", () => {
     const src = read("src/routes/api/public/my-account.ts");
     expect(src).not.toMatch(/searchParams|request\.json\(|request\.formData\(/);
-    expect(src).toContain("supabaseAdmin.auth.getUser(token)");
+    expect(src).toContain("confirmedAuthUser(token, supabaseAdmin.auth)");
   });
 });
 

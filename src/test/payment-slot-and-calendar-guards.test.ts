@@ -57,7 +57,8 @@ describe("Google not answering never reads as a free calendar for visitors", () 
 describe("audit P0-6: the paid AI assistant is rate limited", () => {
   it("checks a per-visitor limit before calling the model, and rejects bad JSON", () => {
     const src = read("src/routes/api/chat.ts");
-    const limit = src.indexOf('rpc("check_and_record_rate_limit"');
+    // The shared fail-closed helper (supabase/functions/_shared/public-route-guards.ts).
+    const limit = src.indexOf("rateLimitClosed(");
     expect(limit).toBeGreaterThan(-1);
     expect(limit).toBeLessThan(src.indexOf("streamText"));
     expect(src).toContain('new Response("Too many requests", { status: 429 })');

@@ -7,6 +7,12 @@ import {
   type AccountRegistrationRow,
   type AccountRequestRow,
 } from "@/lib/myAccount";
+import {
+  bearerToken,
+  escapeIlike,
+  rateLimitClosed,
+} from "../../../../supabase/functions/_shared/public-route-guards";
+import { confirmedAuthUser } from "../../../../supabase/functions/_shared/verified-registration-owner";
 
 /**
  * "Contul meu": the signed-in student's own courses, months, payments and
@@ -19,10 +25,6 @@ import {
  * matched to the stored registration email). No email travels in the URL or
  * the body, so a visitor cannot ask for someone else's account.
  */
-function escapeIlike(value: string): string {
-  return value.replace(/([%_\\])/g, "\\$1");
-}
-
 const noStore = { "Cache-Control": "no-store" };
 const refuse = (status: number, error: string) =>
   Response.json({ error }, { status, headers: noStore });
@@ -31,36 +33,22 @@ export const Route = createFileRoute("/api/public/my-account")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const token = /^Bearer\s+(\S+)$/i.exec(
-          request.headers.get("authorization") ?? "",
-        )?.[1];
+        const token = bearerToken(request);
         if (!token) return refuse(401, "sign in");
 
         const { supabaseAdmin } =
           await import("@/integrations/supabase/client.server");
-        const { data: auth, error: authError } =
-          await supabaseAdmin.auth.getUser(token);
-        const user = auth?.user;
-        const email = user?.email?.trim().toLowerCase();
-        if (
-          authError ||
-          !user ||
-          !email ||
-          !user.email_confirmed_at ||
-          user.is_anonymous
-        )
-          return refuse(401, "sign in");
+        const user = await confirmedAuthUser(token, supabaseAdmin.auth);
+        if (!user) return refuse(401, "sign in");
+        const email = user.email;
 
-        const limit = await supabaseAdmin.rpc("check_and_record_rate_limit", {
-          p_bucket: `my_account:${user.id}`,
-          p_max: 240,
-          p_window_seconds: 3600,
-        });
-        if (limit.error) {
-          console.error("[my-account] rate limit check failed", limit.error);
-          return refuse(503, "service unavailable");
-        }
-        if (!limit.data) return refuse(429, "too many requests");
+        const limit = await rateLimitClosed(
+          supabaseAdmin,
+          [{ bucket: `my_account:${user.id}`, max: 240, windowSeconds: 3600 }],
+          "my-account",
+        );
+        if (limit === "unavailable") return refuse(503, "service unavailable");
+        if (limit === "limited") return refuse(429, "too many requests");
 
         const address = escapeIlike(email);
         const { data: regs, error: regError } = await supabaseAdmin

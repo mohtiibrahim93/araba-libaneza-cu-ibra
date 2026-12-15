@@ -1,6 +1,8 @@
 import { forwardRef } from "react";
 import { useLocation, useNavigate } from "@/lib/router-compat";
 import { scrollToAnchor, scrollToAnchorWhenReady } from "@/lib/scrollToAnchor";
+import { useI18n } from "@/lib/i18n";
+import { homePathFor, isHomePath } from "@/lib/homePath";
 
 type Props = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
   /** In-page anchor like "#courses" (or full path with hash like "/#courses") */
@@ -9,25 +11,28 @@ type Props = React.AnchorHTMLAttributes<HTMLAnchorElement> & {
 
 /**
  * Anchor that always works, even when the user is on a non-root route.
- * - If on "/", smooth-scrolls to the target.
- * - Otherwise, navigates to "/" then scrolls to the target after mount.
+ * - If on a homepage ("/" or "/en"), smooth-scrolls to the target.
+ * - Otherwise, navigates to the homepage of the current language ("/en" for
+ *   English readers, "/" for Romanian) then scrolls after mount.
  */
 const AnchorLink = forwardRef<HTMLAnchorElement, Props>(
   ({ to, onClick, children, ...rest }, ref) => {
     const location = useLocation();
     const navigate = useNavigate();
+    const { lang } = useI18n();
 
     const hash = to.startsWith("#") ? to : to.slice(to.indexOf("#"));
     const id = hash.replace(/^#/, "");
-    const href = "/" + hash;
+    const home = homePathFor(lang);
+    const href = home + hash;
 
     const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
       onClick?.(e);
       if (e.defaultPrevented) return;
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
       e.preventDefault();
-      if (location.pathname !== "/") {
-        navigate("/" + hash);
+      if (!isHomePath(location.pathname)) {
+        navigate(href);
         scrollToAnchorWhenReady(id);
         return;
       }

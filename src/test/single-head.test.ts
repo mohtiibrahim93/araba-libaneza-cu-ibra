@@ -109,7 +109,8 @@ describe("the served head is the only head", () => {
       .filter((r) => /\.tsx$/.test(r.file))
       .filter((r) => !r.source.includes("head:"))
       .map((r) => r.path);
-    // What is left has no indexable head to serve: the admin and auth screens,
+    // What is left has no indexable head to serve: the admin screens (/auth
+    // is a 301 to /contul-meu since audit D10),
     // the two token-guarded private pages, and
     // /joc with its English twin /en/play, which are layouts whose leaves carry
     // the head. (/admin has a head since the October 2026 redesign, but only
@@ -118,7 +119,6 @@ describe("the served head is the only head", () => {
     expect(missing.sort()).toEqual([
       "/admin/notifications",
       "/admin/private-leads/$id",
-      "/auth",
       "/booking/manage/$token",
       "/en/play",
       "/joc",

@@ -1,5 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import {
+  clientIp,
+  escapeIlike,
+  rateLimitClosed,
+  sha256Hex,
+} from "../../../../supabase/functions/_shared/public-route-guards";
 
 const SITE_URL = "https://centruldearabalibaneza.com";
 const TOKEN_LIFETIME_SECONDS = 30 * 60;
@@ -8,6 +14,22 @@ const requestSchema = z.object({
   email: z.string().trim().email().max(255),
   lang: z.enum(["ro", "en"]).default("ro"),
 });
+
+/**
+ * The key that encrypts the private access links. A dedicated secret
+ * (BOOKINGS_ACCESS_SECRET), so rotating the AI gateway key no longer voids
+ * every link and the gateway key is not reused as a cipher key. Until the new
+ * secret is set, LOVABLE_API_KEY keeps the feature working as before.
+ */
+function accessSecret(): string | undefined {
+  return (
+    process.env["BOOKINGS_ACCESS_SECRET"] || process.env["LOVABLE_API_KEY"]
+  );
+}
+
+const noStore = { "Cache-Control": "no-store" };
+const reply = (body: unknown, status = 200) =>
+  Response.json(body, { status, headers: noStore });
 
 interface AccessPayload {
   email: string;
@@ -65,18 +87,6 @@ async function readAccessToken(
   }
 }
 
-async function digest(value: string): Promise<string> {
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-  return Buffer.from(bytes).toString("hex");
-}
-
-function escapeIlike(value: string): string {
-  return value.replace(/([%_\\])/g, "\\$1");
-}
-
 const genericMessage = {
   ok: true,
   message:
@@ -93,7 +103,7 @@ export const Route = createFileRoute("/api/public/bookings-access")({
         if (!parsed.success)
           return Response.json({ error: "invalid request" }, { status: 400 });
 
-        const secret = process.env["LOVABLE_API_KEY"];
+        const secret = accessSecret();
         if (!secret)
           return Response.json(
             { error: "service unavailable" },
@@ -101,39 +111,34 @@ export const Route = createFileRoute("/api/public/bookings-access")({
           );
 
         const email = parsed.data.email.toLowerCase();
-        const ip =
-          request.headers.get("cf-connecting-ip") ??
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-          "unknown";
         const { supabaseAdmin } =
           await import("@/integrations/supabase/client.server");
         const [ipBucket, emailBucket] = await Promise.all([
-          digest(ip),
-          digest(email),
+          sha256Hex(clientIp(request.headers)),
+          sha256Hex(email),
         ]);
-        const [ipLimit, emailLimit] = await Promise.all([
-          supabaseAdmin.rpc("check_and_record_rate_limit", {
-            p_bucket: `bookings_access_ip:${ipBucket}`,
-            p_max: 10,
-            p_window_seconds: 3600,
-          }),
-          supabaseAdmin.rpc("check_and_record_rate_limit", {
-            p_bucket: `bookings_access_email:${emailBucket}`,
-            p_max: 3,
-            p_window_seconds: 3600,
-          }),
-        ]);
-        if (ipLimit.error || emailLimit.error) {
-          console.error(
-            "[bookings-access] rate limit check failed",
-            ipLimit.error ?? emailLimit.error,
-          );
+        const limit = await rateLimitClosed(
+          supabaseAdmin,
+          [
+            {
+              bucket: `bookings_access_ip:${ipBucket}`,
+              max: 10,
+              windowSeconds: 3600,
+            },
+            {
+              bucket: `bookings_access_email:${emailBucket}`,
+              max: 3,
+              windowSeconds: 3600,
+            },
+          ],
+          "bookings-access",
+        );
+        if (limit === "unavailable")
           return Response.json(
             { error: "service unavailable" },
             { status: 503 },
           );
-        }
-        if (!ipLimit.data || !emailLimit.data)
+        if (limit === "limited")
           return Response.json({ error: "too many requests" }, { status: 429 });
 
         const { data: booking } = await supabaseAdmin
@@ -172,24 +177,34 @@ export const Route = createFileRoute("/api/public/bookings-access")({
         return Response.json(genericMessage);
       },
       GET: async ({ request }) => {
-        const secret = process.env["LOVABLE_API_KEY"];
-        if (!secret)
-          return Response.json(
-            { error: "service unavailable" },
-            { status: 503 },
-          );
+        // The answer is one person's bookings and payments: never cached.
+        const secret = accessSecret();
+        if (!secret) return reply({ error: "service unavailable" }, 503);
         const token = new URL(request.url).searchParams.get("token");
-        if (!token)
-          return Response.json({ error: "missing token" }, { status: 400 });
-        const access = await readAccessToken(token, secret);
-        if (!access)
-          return Response.json(
-            { error: "invalid or expired link" },
-            { status: 401 },
-          );
+        if (!token) return reply({ error: "missing token" }, 400);
 
         const { supabaseAdmin } =
           await import("@/integrations/supabase/client.server");
+        // Guessing or replaying links is slowed per connection (fails closed).
+        const limit = await rateLimitClosed(
+          supabaseAdmin,
+          [
+            {
+              bucket: `bookings_access_read_ip:${await sha256Hex(clientIp(request.headers))}`,
+              max: 60,
+              windowSeconds: 3600,
+            },
+          ],
+          "bookings-access",
+        );
+        if (limit === "unavailable")
+          return reply({ error: "service unavailable" }, 503);
+        if (limit === "limited")
+          return reply({ error: "too many requests" }, 429);
+
+        const access = await readAccessToken(token, secret);
+        if (!access) return reply({ error: "invalid or expired link" }, 401);
+
         const { data, error } = await supabaseAdmin
           .from("bookings")
           .select(
@@ -199,20 +214,19 @@ export const Route = createFileRoute("/api/public/bookings-access")({
           .order("start_at", { ascending: false });
         if (error) {
           console.error("[bookings-access] booking lookup failed", error);
-          return Response.json(
-            { error: "service unavailable" },
-            { status: 503 },
-          );
+          return reply({ error: "service unavailable" }, 503);
         }
         // The student's own enrolments and recorded payments. Matched on the
-        // address the private link was sent to, never anything else.
+        // stored registration email only, exactly as "Contul meu" does
+        // (my-account.ts; AGENTS.md ownership rule) — not contact_email, an
+        // address the owner may have typed for someone else.
         const emailFilter = escapeIlike(access.email);
         const { data: regs, error: regError } = await supabaseAdmin
           .from("registrations")
           .select(
             "id,form_type,level,created_at,payment_status,paid_at,months_total,months_paid,subscription_status,refunded_amount,registration_payments(amount_lei,paid_at,kind,method)",
           )
-          .or(`email.ilike.${emailFilter},contact_email.ilike.${emailFilter}`)
+          .ilike("email", emailFilter)
           .is("anonymized_at", null)
           .order("created_at", { ascending: false });
         if (regError)
@@ -223,7 +237,7 @@ export const Route = createFileRoute("/api/public/bookings-access")({
             payments: registration_payments ?? [],
           }),
         );
-        return Response.json({
+        return reply({
           bookings: data ?? [],
           registrations,
           expires_at: new Date(access.exp * 1000).toISOString(),

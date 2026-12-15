@@ -154,7 +154,27 @@ function formatDate(value: string, lang: Lang): string {
 const MyBookings = ({ lang }: { lang: Lang }) => {
   const c = COPY[lang];
   const [params, setParams] = useSearchParams();
-  const token = params.get("token") ?? "";
+  // The private link's token is read once into memory, then removed from the
+  // address bar (a replace, so it is not left in history either): a URL that
+  // grants access should not linger to be copied, shared or sent as Referer.
+  const urlToken = params.get("token") ?? "";
+  const [token, setToken] = useState(urlToken);
+  useEffect(() => {
+    if (!urlToken) return;
+    setToken(urlToken);
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("token");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [urlToken, setParams]);
+  const forgetToken = () => {
+    setToken("");
+    setParams({});
+  };
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
@@ -315,11 +335,7 @@ const MyBookings = ({ lang }: { lang: Lang }) => {
         {token && !loading && invalid && (
           <div className="mt-10 max-w-xl rounded-lg border border-destructive/30 bg-destructive/5 p-6">
             <p className="text-sm text-destructive">{c.invalid}</p>
-            <Button
-              variant="outline"
-              className="mt-4"
-              onClick={() => setParams({})}
-            >
+            <Button variant="outline" className="mt-4" onClick={forgetToken}>
               {c.requestAgain}
             </Button>
           </div>
@@ -329,7 +345,7 @@ const MyBookings = ({ lang }: { lang: Lang }) => {
           <section className="mt-10 space-y-5">
             <div className="flex items-center justify-between gap-4">
               <p className="text-sm text-muted-foreground">{c.expires}</p>
-              <Button variant="outline" size="sm" onClick={() => setParams({})}>
+              <Button variant="outline" size="sm" onClick={forgetToken}>
                 {c.requestAgain}
               </Button>
             </div>

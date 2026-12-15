@@ -9,6 +9,20 @@ import {
 } from "@/lib/ai-gateway.server";
 import { ASK_SYSTEM_PROMPT } from "@/lib/askKnowledge.server";
 import { faqAnswer } from "@/lib/askFaq";
+import { MAX_STORED } from "@/components/ask/copy";
+import {
+  clientIp,
+  rateLimitClosed,
+  sha256Hex,
+} from "../../../supabase/functions/_shared/public-route-guards";
+import { verifyRecaptchaToken } from "../../../supabase/functions/_shared/recaptcha-verify";
+
+/** Text parts kept per message, characters per part, and in the whole prompt. */
+const MAX_PARTS_PER_MESSAGE = 8;
+const MAX_PART_CHARS = 4000;
+// The newest message alone always fits (8 x 4000), so a valid question is
+// never dropped; older turns go first.
+const MAX_TOTAL_CHARS = MAX_PARTS_PER_MESSAGE * MAX_PART_CHARS;
 
 type ChatRequestBody = { messages?: unknown };
 
@@ -30,16 +44,15 @@ export const Route = createFileRoute("/api/chat")({
         if (!Array.isArray(messages) || messages.length === 0) {
           return new Response("Messages are required", { status: 400 });
         }
-        // A marketing-site widget has no reason to carry a long transcript;
-        // cap it so one visitor cannot push an unbounded prompt through.
-        if (messages.length > 40) {
-          return new Response("Conversation too long", { status: 400 });
-        }
+        // A marketing-site widget has no reason to carry a long transcript.
+        // The browser keeps MAX_STORED turns and sends fewer; anything longer
+        // is cut to its most recent turns rather than refused.
+        const recent = messages.slice(-MAX_STORED);
 
         // Never trust caller-supplied roles or part types: only plain-text
         // user/assistant turns reach the model, so a visitor cannot inject
         // "system" instructions or tool results into the conversation.
-        const sanitizedMessages = (messages as UIMessage[])
+        const cleaned = (recent as UIMessage[])
           .filter(
             (m) =>
               m &&
@@ -56,14 +69,24 @@ export const Route = createFileRoute("/api/chat")({
               .filter(
                 (p) => p && p.type === "text" && typeof p.text === "string",
               )
+              .slice(0, MAX_PARTS_PER_MESSAGE)
               .map((p) => ({
                 type: "text" as const,
-                text: (p as { text: string }).text.slice(0, 4000),
+                text: (p as { text: string }).text.slice(0, MAX_PART_CHARS),
               })),
           }))
           .filter((m) => m.parts.length > 0) as UIMessage[];
+        // Total prompt budget: keep the newest turns that fit.
+        const sanitizedMessages: UIMessage[] = [];
+        let budget = MAX_TOTAL_CHARS;
+        for (let i = cleaned.length - 1; i >= 0; i--) {
+          const size = textLength(cleaned[i]!);
+          if (size > budget) break;
+          budget -= size;
+          sanitizedMessages.unshift(cleaned[i]!);
+        }
         if (
-          (messages.at(-1) as UIMessage | undefined)?.role !== "user" ||
+          (recent.at(-1) as UIMessage | undefined)?.role !== "user" ||
           sanitizedMessages.length === 0
         ) {
           return new Response("Invalid messages", { status: 400 });
@@ -72,29 +95,18 @@ export const Route = createFileRoute("/api/chat")({
         // Invisible bot check: the visitor's browser sends a reCAPTCHA token
         // with every question. Scripts without a real browser are refused
         // before any paid AI call. No sign-in, no puzzle for real visitors.
-        const recaptchaSecret = process.env["RECAPTCHA_SECRET_KEY"];
-        const recaptchaToken = request.headers.get("x-recaptcha-token");
-        if (!recaptchaSecret) {
-          return new Response("Service unavailable", { status: 503 });
-        }
-        if (!recaptchaToken || recaptchaToken.length > 4000) {
-          return new Response("Verification required", { status: 403 });
-        }
-        const verify = await fetch(
-          "https://www.google.com/recaptcha/api/siteverify",
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: new URLSearchParams({
-              secret: recaptchaSecret,
-              response: recaptchaToken,
-            }).toString(),
-          },
-        )
-          .then((r) => r.json() as Promise<{ success?: boolean; score?: number }>)
-          .catch(() => null);
-        if (!verify?.success || (verify.score ?? 0) < 0.3) {
-          return new Response("Verification failed", { status: 403 });
+        const human = await verifyRecaptchaToken({
+          secret: process.env["RECAPTCHA_SECRET_KEY"],
+          token: request.headers.get("x-recaptcha-token"),
+          minScore: 0.3,
+        });
+        if (!human.ok) {
+          return new Response(
+            human.status === 503
+              ? "Service unavailable"
+              : "Verification failed",
+            { status: human.status },
+          );
         }
 
         // Suggested questions get an instant fixed answer: no AI credits.
@@ -121,25 +133,19 @@ export const Route = createFileRoute("/api/chat")({
         // Every turn spends paid AI credits, so a visitor gets 30 an hour
         // (audit P0-6), the same guard as the contact form. If the guard
         // cannot be checked, the assistant declines rather than spends.
-        const ip =
-          request.headers.get("cf-connecting-ip") ??
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-          "unknown";
-        const bucket = Buffer.from(
-          await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip)),
-        ).toString("hex");
+        const bucket = await sha256Hex(clientIp(request.headers));
         const { supabaseAdmin } =
           await import("@/integrations/supabase/client.server");
-        const limit = await supabaseAdmin.rpc("check_and_record_rate_limit", {
-          p_bucket: `chat_ip:${bucket}`,
-          p_max: 30,
-          p_window_seconds: 3600,
-        });
-        if (limit.error) {
-          console.error("[chat] rate limit check failed", limit.error);
+        // check_and_record_rate_limit, failing closed (public-route-guards.ts).
+        const limit = await rateLimitClosed(
+          supabaseAdmin,
+          [{ bucket: `chat_ip:${bucket}`, max: 30, windowSeconds: 3600 }],
+          "chat",
+        );
+        if (limit === "unavailable") {
           return new Response("Service unavailable", { status: 503 });
         }
-        if (!limit.data) {
+        if (limit === "limited") {
           return new Response("Too many requests", { status: 429 });
         }
 
@@ -184,7 +190,9 @@ export const Route = createFileRoute("/api/chat")({
 
         return withLovableAiGatewayRunIdHeader(
           result.toUIMessageStreamResponse({
-            originalMessages: messages as UIMessage[],
+            // Only the sanitized transcript is echoed back, never the raw
+            // caller-supplied one.
+            originalMessages: sanitizedMessages,
             headers: getLovableAiGatewayResponseHeaders(undefined, {
               ...(initialRunId ? { "X-Lovable-AIG-Run-ID": initialRunId } : {}),
             }),
@@ -203,4 +211,11 @@ function textOfLast(messages: UIMessage[]): string {
     .map((p) => (p.type === "text" ? p.text : ""))
     .join("")
     .trim();
+}
+
+function textLength(message: UIMessage): number {
+  return message.parts.reduce(
+    (n, p) => n + (p.type === "text" ? p.text.length : 0),
+    0,
+  );
 }
