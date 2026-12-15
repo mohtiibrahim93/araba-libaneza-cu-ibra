@@ -7,21 +7,31 @@ import { defineMcp } from "npm:@lovable.dev/mcp-js@0.26.2";
 
 // src/lib/mcp/tools/get-pricing.ts
 import { defineTool } from "npm:@lovable.dev/mcp-js@0.26.2";
-var ONLINE_PRICES = {
-  groupMonthly: {
-    A1: 500,
-    A2: 600,
-    B1: 700,
-    B2: 800,
-    C1: 900,
-    C2: 1e3
-  },
-  privateLesson: 150,
-  kidsPrivateLesson: 150,
-  kidsGroupMonthly: 500
+
+// supabase/functions/_shared/prices.ts
+var GROUP_MONTHLY_ONLINE = {
+  A1: 500,
+  A2: 600,
+  B1: 700,
+  B2: 800,
+  C1: 900,
+  C2: 1e3
 };
-var round10 = (n = 0) => Math.round(n / 10) * 10;
-var physicalPrice = (online = 0) => round10(online * 1.4);
+var PRIVATE_LESSON = 150;
+var TRIAL_NO_SHOW_FEE_BANI = PRIVATE_LESSON * 100;
+var CATCH_UP_FEE_LEI = 200;
+var CATCH_UP_FEE_BANI = CATCH_UP_FEE_LEI * 100;
+var PHYSICAL_MULTIPLIER = 1.4;
+var physicalPrice = (online = 0) => Math.round(online * PHYSICAL_MULTIPLIER / 10) * 10;
+var KIDS_GROUP_MONTHLY = 500;
+
+// src/lib/mcp/tools/get-pricing.ts
+var ONLINE_PRICES = {
+  groupMonthly: GROUP_MONTHLY_ONLINE,
+  privateLesson: PRIVATE_LESSON,
+  kidsPrivateLesson: PRIVATE_LESSON,
+  kidsGroupMonthly: KIDS_GROUP_MONTHLY
+};
 var get_pricing_default = defineTool({
   name: "get_pricing",
   title: "Get course pricing",
