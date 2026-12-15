@@ -1,7 +1,7 @@
+import { useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { Link } from "@/components/LocalizedLink";
-import { useSearchParams } from "@/lib/router-compat";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import Navbar from "@/components/Navbar";
@@ -95,9 +95,9 @@ const Joaca = () => {
   // of /quiz hands a visitor to the real placement test instead of asking them
   // to guess. Checked against the two modes this page offers rather than passed
   // through, because the value ends up in the iframe's src.
-  const [searchParams] = useSearchParams();
+  const search = useSearch({ strict: false });
   const [mode, setMode] = useState<"journey" | "placement">(
-    searchParams.get("view") === "placement" ? "placement" : "journey",
+    search.view === "placement" ? "placement" : "journey",
   );
   const frameRef = useRef<HTMLDivElement>(null);
   const toggleMode = () => {

@@ -1,5 +1,5 @@
+import { useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import {
   AlertTriangle,
@@ -35,15 +35,15 @@ const TZ = "Europe/Bucharest";
 const TrialConfirmed = () => {
   const { lang } = useI18n();
   const en = lang === "en";
-  const [params] = useSearchParams();
-  const startRaw = params.get("start");
+  const search = useSearch({ strict: false });
+  const startRaw = search.start ?? null;
   const start =
     startRaw && Number.isFinite(Date.parse(startRaw))
       ? new Date(startRaw)
       : null;
-  const online = params.get("format") !== "physical";
-  const minutes = Number.parseInt(params.get("min") || "", 10);
-  const sessionId = params.get("session_id");
+  const online = search.format !== "physical";
+  const minutes = Number.parseInt(search.min || "", 10);
+  const sessionId = search.session_id ?? null;
 
   // The booking is made by stripe-webhook a few seconds after the card is
   // saved, and can be refused there: the time may have been taken while the

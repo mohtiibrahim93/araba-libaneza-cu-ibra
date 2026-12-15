@@ -1,15 +1,15 @@
+import { useSearch } from "@tanstack/react-router";
 import CourseLayout from "@/components/course/CourseLayout";
 import RegistrationFormSection from "@/components/RegistrationFormSection";
 import { useI18n } from "@/lib/i18n";
-import { useSearchParams } from "@/lib/router-compat";
 import { ONLINE_PRICES, physicalPrice, formatLei } from "@/lib/pricing";
 import privateImg from "@/assets/private-course.jpg";
 import { courseInstances, PRIVATE_LESSON_WORKLOAD } from "@/lib/courseSchema";
 
 const CursPrivate = () => {
   const { t, lang } = useI18n();
-  const [params] = useSearchParams();
-  const cancelled = params.get("plata") === "anulata";
+  const search = useSearch({ strict: false });
+  const cancelled = search.plata === "anulata";
   const online = ONLINE_PRICES.privateLesson;
   const fizic = physicalPrice(online);
 

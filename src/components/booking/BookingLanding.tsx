@@ -1,6 +1,6 @@
+import { useSearch } from "@tanstack/react-router";
 import { useState } from "react";
 import { CalendarDays, Check, Gift, UserRound, Users } from "lucide-react";
-import { useSearchParams } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import Footer from "@/components/Footer";
 import Navbar from "@/components/Navbar";
@@ -35,8 +35,8 @@ const CHOICES: Choice[] = ["proba", "grup", "privat"];
 const BookingLanding = () => {
   const { t, lang } = useI18n();
   const en = lang === "en";
-  const [params] = useSearchParams();
-  const initial = params.get("curs");
+  const search = useSearch({ strict: false });
+  const initial = search.curs ?? null;
   const [choice, setChoice] = useState<Choice | null>(
     CHOICES.includes(initial as Choice) ? (initial as Choice) : null,
   );

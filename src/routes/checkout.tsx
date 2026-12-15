@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import Checkout from "@/pages/Checkout";
+import { checkoutSearch } from "@/lib/searchSchemas";
 
 // The head is served here rather than from the component: a <Helmet> title in
 // the page renders a *second* <title> next to the one the server already sent
@@ -8,6 +9,7 @@ import Checkout from "@/pages/Checkout";
 // that table mirrors the prerender script's indexable routes, and a payment
 // step is not one of them.
 export const Route = createFileRoute("/checkout")({
+  validateSearch: checkoutSearch,
   head: () => ({
     meta: [
       { title: "Finalizează plata — Centrul de Arabă Libaneză" },

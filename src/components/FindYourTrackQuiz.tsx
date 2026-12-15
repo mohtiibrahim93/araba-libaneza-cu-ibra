@@ -1,7 +1,7 @@
+import { useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { Link } from "@/components/LocalizedLink";
-import { useSearchParams } from "@/lib/router-compat";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Users, User, Baby, GraduationCap, ChevronRight } from "lucide-react";
@@ -69,7 +69,7 @@ const FindYourTrackQuiz = () => {
   const [level, setLevel] = useState<Level | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [showComparison, setShowComparison] = useState(false);
-  const [searchParams] = useSearchParams();
+  const search = useSearch({ strict: false });
 
   // Remember the answers before handing off, so the test's result can drop them
   // back on their recommendation rather than at the start.
@@ -86,7 +86,7 @@ const FindYourTrackQuiz = () => {
   // agree — this page is server-rendered, and a hydration mismatch here is the
   // class of bug the migration already had to fix once.
   useEffect(() => {
-    const tested = searchParams.get("level");
+    const tested = search.level ?? null;
     if (!tested || !LEVELS.includes(tested as Level)) return;
     let saved: { audience?: Audience; format?: Format } = {};
     try {
@@ -100,7 +100,7 @@ const FindYourTrackQuiz = () => {
     setFormat(saved.format ?? "group");
     setLevel(tested as Level);
     setStep(4);
-  }, [searchParams]);
+  }, [search.level]);
 
   // Compute total/current steps for the dots
   const isKidsPath = audience === "kids";

@@ -1,7 +1,7 @@
+import { useSearch } from "@tanstack/react-router";
 import { Helmet } from "react-helmet-async";
 import { Link } from "@/components/LocalizedLink";
 import { Link as CrossLanguageLink } from "@/lib/router-compat";
-import { useSearchParams } from "@/lib/router-compat";
 import { ChevronRight } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -95,9 +95,9 @@ const BlogIndex = () => {
   // each article. Both halves render from the same component; only the URL
   // differs, and it is the URL that decides which language a crawler sees.
   const base = lang === "en" ? "/en/blog" : "/blog";
-  const [searchParams] = useSearchParams();
+  const search = useSearch({ strict: false });
   const totalPages = blogTotalPages();
-  const page = blogPageFrom(searchParams.get("page"));
+  const page = blogPageFrom(search.page);
   const start = (page - 1) * BLOG_PER_PAGE;
   const visible = blogPostsNewestFirst.slice(start, start + BLOG_PER_PAGE);
   const hrefFor = (n: number) => blogPageHref(base, n);

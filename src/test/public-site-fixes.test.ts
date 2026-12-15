@@ -169,8 +169,8 @@ describe("D5: private bookings link", () => {
 
   it("the page drops ?token from the address after reading it", () => {
     const page = read("src/pages/MyBookings.tsx");
-    expect(page).toContain('next.delete("token")');
-    expect(page).toContain("{ replace: true }");
+    expect(page).toContain("search: ({ token: _drop, ...rest }) => rest");
+    expect(page).toContain("replace: true");
     expect(page).toContain("const [token, setToken] = useState(urlToken);");
   });
 });

@@ -1,5 +1,5 @@
+import { getRouteApi } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import {
   CheckCircle2,
@@ -19,6 +19,8 @@ import { toast } from "sonner";
 import { trackPurchase } from "@/lib/tracking";
 import { supabase } from "@/integrations/supabase/client";
 
+const routeApi = getRouteApi("/thank-you");
+
 type CourseType = "group" | "private" | "kids_deposit";
 
 interface SessionDetails {
@@ -31,11 +33,11 @@ interface SessionDetails {
 
 const ThankYou = () => {
   const { t, lang } = useI18n();
-  const [params] = useSearchParams();
-  const sessionId = params.get("session_id");
-  const fallbackType = params.get("type") as CourseType | null;
-  const fallbackAmount = Number.parseInt(params.get("amount") || "0", 10);
-  const fallbackCurrency = params.get("currency") || "ron";
+  const search = routeApi.useSearch();
+  const sessionId = search.session_id ?? null;
+  const fallbackType = (search.type ?? null) as CourseType | null;
+  const fallbackAmount = Number.parseInt(search.amount || "0", 10);
+  const fallbackCurrency = search.currency || "ron";
 
   const [loading, setLoading] = useState(!!sessionId);
   const [details, setDetails] = useState<SessionDetails>({
@@ -43,7 +45,7 @@ const ThankYou = () => {
     currency: fallbackCurrency,
     customerEmail: null,
     courseType: fallbackType,
-    registrationId: params.get("registration_id"),
+    registrationId: search.registration_id ?? null,
   });
   const [errored, setErrored] = useState(false);
   /** True only once Stripe has said this session is paid. Opening the page

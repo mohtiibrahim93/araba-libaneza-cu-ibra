@@ -1,3 +1,4 @@
+import { useSearch } from "@tanstack/react-router";
 import {
   CalendarDays,
   Clock,
@@ -11,7 +12,6 @@ import Footer from "@/components/Footer";
 import NativeScheduler from "@/components/NativeScheduler";
 import { useI18n } from "@/lib/i18n";
 import { useTrialRegistration } from "@/hooks/useTrialRegistration";
-import { useSearchParams } from "@/lib/router-compat";
 import instructorPhotoJpg from "@/assets/instructor-photo.jpg";
 import instructorPhotoWebp from "@/assets/instructor-photo.webp";
 
@@ -22,11 +22,11 @@ const TrialPage = () => {
   // Back from Stripe's card page without saving the card
   // (create-checkout-session's cancel_url): say that nothing was reserved,
   // and offer the same time and format again if they are still free.
-  const [params] = useSearchParams();
-  const cardCanceled = params.get("trial_card") === "canceled";
-  const canceledSlot = cardCanceled ? params.get("start") : null;
+  const search = useSearch({ strict: false });
+  const cardCanceled = search.trial_card === "canceled";
+  const canceledSlot = cardCanceled ? (search.start ?? null) : null;
   const canceledFormat =
-    cardCanceled && params.get("format") === "physical" ? "physical" : "online";
+    cardCanceled && search.format === "physical" ? "physical" : "online";
 
   // No <head> written here: the route serves the title, description and
   // canonical from src/lib/seoHead.ts. A second copy in the component is how

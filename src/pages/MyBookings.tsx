@@ -1,5 +1,5 @@
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import {
   Calendar,
@@ -153,27 +153,25 @@ function formatDate(value: string, lang: Lang): string {
 
 const MyBookings = ({ lang }: { lang: Lang }) => {
   const c = COPY[lang];
-  const [params, setParams] = useSearchParams();
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
   // The private link's token is read once into memory, then removed from the
   // address bar (a replace, so it is not left in history either): a URL that
   // grants access should not linger to be copied, shared or sent as Referer.
-  const urlToken = params.get("token") ?? "";
+  const urlToken = search.token ?? "";
   const [token, setToken] = useState(urlToken);
   useEffect(() => {
     if (!urlToken) return;
     setToken(urlToken);
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("token");
-        return next;
-      },
-      { replace: true },
-    );
-  }, [urlToken, setParams]);
+    navigate({
+      to: ".",
+      search: ({ token: _drop, ...rest }) => rest,
+      replace: true,
+    });
+  }, [urlToken, navigate]);
   const forgetToken = () => {
     setToken("");
-    setParams({});
+    navigate({ to: ".", search: {} });
   };
   const [email, setEmail] = useState("");
   const [sending, setSending] = useState(false);

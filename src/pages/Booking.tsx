@@ -1,7 +1,7 @@
+import { useSearch } from "@tanstack/react-router";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useEffect } from "react";
-import { useSearchParams } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import { ArrowLeft } from "lucide-react";
 import NativeScheduler from "@/components/NativeScheduler";
@@ -10,10 +10,9 @@ import BookingLanding from "@/components/booking/BookingLanding";
 
 const BookingInner = () => {
   const { t } = useI18n();
-  const [params] = useSearchParams();
-  const type = (params.get("type") === "paid" ? "paid" : "trial") as
-    "trial" | "paid";
-  const registrationId = params.get("registration_id");
+  const search = useSearch({ strict: false });
+  const type = (search.type === "paid" ? "paid" : "trial") as "trial" | "paid";
+  const registrationId = search.registration_id ?? null;
   const hasValidRegistration =
     !!registrationId && /^[0-9a-f-]{36}$/i.test(registrationId);
 

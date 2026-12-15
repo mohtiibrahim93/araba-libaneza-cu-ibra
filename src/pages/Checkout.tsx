@@ -5,8 +5,7 @@ import {
   saveCheckoutContact,
 } from "@/lib/checkoutContact";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "@tanstack/react-router";
-import { useSearchParams } from "@/lib/router-compat";
+import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { loadStripe, Stripe } from "@stripe/stripe-js";
 import {
   Elements,
@@ -31,6 +30,8 @@ import {
   WITHDRAWAL_NOTE,
   newRefundRulesInForce,
 } from "@/lib/refundRules";
+
+const routeApi = getRouteApi("/checkout");
 
 type CourseType = "group" | "private" | "kids";
 
@@ -381,17 +382,17 @@ const PaymentForm = ({
 };
 
 const Checkout = () => {
-  const [params] = useSearchParams();
+  const search = routeApi.useSearch();
   const router = useRouter();
   const checkoutStartSent = useRef(false);
-  const courseType = (params.get("courseType") as CourseType) || "group";
-  const registrationId = params.get("registrationId") || "";
+  const courseType = (search.courseType as CourseType) || "group";
+  const registrationId = search.registrationId || "";
   // The email and name arrive through this tab's sessionStorage, not the
   // address (src/lib/checkoutContact.ts). An older link that still carries
   // them is read once, stored, and the address is cleaned. A visitor with
   // nothing stored types the email in the verification step.
-  const urlEmail = params.get("email") || "";
-  const urlName = params.get("name") || "";
+  const urlEmail = search.email || "";
+  const urlName = search.name || "";
   const [contact, setContact] = useState<{ email: string; name: string }>({
     email: urlEmail,
     name: urlName,
@@ -421,7 +422,7 @@ const Checkout = () => {
   );
   const quantity = Math.max(
     1,
-    Math.min(100, Number.parseInt(params.get("quantity") || "1", 10) || 1),
+    Math.min(100, Number.parseInt(search.quantity || "1", 10) || 1),
   );
   // Group / kids: "monthly" (subscription) vs "full" (whole course upfront,
   // −15%). The registration row holds the plan; the `plan` URL parameter is
@@ -430,7 +431,7 @@ const Checkout = () => {
   // follow the row. Private ignores this.
   const hasPlan = courseType === "group" || courseType === "kids";
   const [plan, setPlan] = useState<Plan>(
-    params.get("plan") === "full" ? "full" : "monthly",
+    search.plan === "full" ? "full" : "monthly",
   );
   const [planOptions, setPlanOptions] = useState<PlanOptions | null>(null);
   // A switch the buyer made on this page, sent once as `changePlan` so the
@@ -439,7 +440,7 @@ const Checkout = () => {
   // Force the hosted-Stripe-Checkout fallback: set via `?fallback=1` when the
   // user returns from cancel_url, or auto-flipped below if js.stripe.com fails
   // to load / times out in this browser.
-  const forceFallback = params.get("fallback") === "1";
+  const forceFallback = search.fallback === "1";
 
   const { lang, t } = useI18n();
   const english = lang === "en";

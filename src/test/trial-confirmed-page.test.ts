@@ -37,7 +37,7 @@ describe("trial confirmation screen", () => {
     expect(fn).toContain('trial_card: "canceled"');
     expect(fn).toContain("start: bookingMeta.booking_start_at");
     const page = read("src/pages/Trial.tsx");
-    expect(page).toContain('params.get("trial_card") === "canceled"');
+    expect(page).toContain('search.trial_card === "canceled"');
     expect(page).toContain("initialSlot={canceledSlot}");
     expect(page).toContain("No card, no booking");
     expect(page).toContain("Fără card, fără rezervare");

@@ -3,8 +3,8 @@ import GroupStartRule from "@/components/GroupStartRule";
 import FormingGroups from "@/components/courses/FormingGroups";
 import { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
-import { useParams } from "@tanstack/react-router";
-import { Link, useSearchParams } from "@/lib/router-compat";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link } from "@/lib/router-compat";
 import {
   ChevronRight,
   MessageCircle,
@@ -93,8 +93,9 @@ const CursGrupLevel = () => {
   const { t, lang } = useI18n();
   const { level } = useParams({ strict: false });
   const slug = (level || "").toLowerCase();
-  const [searchParams, setSearchParams] = useSearchParams();
-  const modeParam = searchParams.get("mod");
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
+  const modeParam = search.mod ?? null;
   const paramFormat: PosterFormat | null =
     modeParam === "online" || modeParam === "fizic" ? modeParam : null;
 
@@ -145,9 +146,11 @@ const CursGrupLevel = () => {
   const canEnrol = available && hasOpenGroup;
 
   const pickFormat = (fmt: PosterFormat) => {
-    const next = new URLSearchParams(searchParams);
-    next.set("mod", fmt);
-    setSearchParams(next, { replace: true });
+    navigate({
+      to: ".",
+      search: (prev) => ({ ...prev, mod: fmt }),
+      replace: true,
+    });
   };
 
   // Still needed below, for the breadcrumb's last step.

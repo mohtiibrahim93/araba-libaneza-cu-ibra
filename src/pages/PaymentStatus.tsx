@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { useRouter } from "@tanstack/react-router";
-import { useSearchParams } from "@/lib/router-compat";
+import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import {
   CheckCircle2,
@@ -15,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { sessionEmail, trackPurchase } from "@/lib/tracking";
 import { useI18n } from "@/lib/i18n";
+
+const routeApi = getRouteApi("/payment-status");
 
 type Status = "pending" | "succeeded" | "failed" | "canceled";
 
@@ -35,15 +36,15 @@ function mapRegistrationPaymentStatus(
 const PaymentStatus = () => {
   // English too (audit P1 #7: Checkout and Payment status were Romanian only).
   const english = useI18n().lang === "en";
-  const [params] = useSearchParams();
+  const search = routeApi.useSearch();
   const router = useRouter();
 
-  const registrationId = params.get("registration_id") || "";
-  const courseType = params.get("courseType") || "";
-  const amountParam = Number.parseInt(params.get("amount") || "0", 10);
-  const currency = (params.get("currency") || "ron").toUpperCase();
-  const piClientSecret = params.get("payment_intent_client_secret");
-  const redirectStatus = params.get("redirect_status"); // succeeded | failed | ...
+  const registrationId = search.registration_id || "";
+  const courseType = search.courseType || "";
+  const amountParam = Number.parseInt(search.amount || "0", 10);
+  const currency = (search.currency || "ron").toUpperCase();
+  const piClientSecret = search.payment_intent_client_secret ?? null;
+  const redirectStatus = search.redirect_status ?? null; // succeeded | failed | ...
 
   const [status, setStatus] = useState<Status>("pending");
   const [amount, setAmount] = useState<number>(amountParam || 0);
@@ -82,7 +83,7 @@ const PaymentStatus = () => {
             "VITE_SUPABASE_PUBLISHABLE_KEY"
           ] as string;
           const res = await fetch(
-            `${base}/functions/v1/get-payment-status?registration_id=${encodeURIComponent(registrationId)}&sig=${encodeURIComponent(params.get("sig") || "")}&email=${encodeURIComponent(params.get("email") || "")}`,
+            `${base}/functions/v1/get-payment-status?registration_id=${encodeURIComponent(registrationId)}&sig=${encodeURIComponent(search.sig || "")}&email=${encodeURIComponent(search.email || "")}`,
             {
               headers: { apikey: anon, Authorization: `Bearer ${anon}` },
             },

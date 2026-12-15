@@ -1,4 +1,4 @@
-import { useSearchParams } from "@/lib/router-compat";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Link } from "@/components/LocalizedLink";
 import {
   ChevronRight,
@@ -101,22 +101,28 @@ const TYPES: Choice[] = [
 
 const Cursuri = () => {
   const { t, lang } = useI18n();
-  const [params, setParams] = useSearchParams();
+  const search = useSearch({ strict: false });
+  const navigate = useNavigate();
   // Head served by the route (src/lib/seoHead.ts). Written here as well, it
   // put a second title and description in the same HTML.
   const L = (o: { ro: string; en: string }) => (lang === "en" ? o.en : o.ro);
 
-  const age = params.get("varsta");
-  const mode = params.get("mod");
-  const type = params.get("tip");
+  const age = search.varsta ?? null;
+  const mode = search.mod ?? null;
+  const type = search.tip ?? null;
 
   const set = (patch: Record<string, string | null>) => {
-    const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries(patch)) {
-      if (v === null) next.delete(k);
-      else next.set(k, v);
-    }
-    setParams(next);
+    navigate({
+      to: ".",
+      search: (prev) => {
+        const next: Record<string, unknown> = { ...prev };
+        for (const [k, v] of Object.entries(patch)) {
+          if (v === null) delete next[k];
+          else next[k] = v;
+        }
+        return next;
+      },
+    });
   };
 
   const step = !age ? 1 : !mode ? 2 : !type ? 3 : 4;

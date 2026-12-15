@@ -3,6 +3,7 @@ import {
   RouterProvider,
   createMemoryHistory,
   createRouter,
+  parseSearchWith,
   stringifySearchWith,
 } from "@tanstack/react-router";
 import { QueryClient } from "@tanstack/react-query";
@@ -44,6 +45,7 @@ export function renderRoute(path: string) {
     history: createMemoryHistory({ initialEntries: [path] }),
     // Same search serialisation as src/router.tsx, or the tests would exercise
     // a router the site does not ship.
+    parseSearch: parseSearchWith((value) => value),
     stringifySearch: stringifySearchWith(JSON.stringify),
   });
   // HelmetProvider also lives inside the root route; a second one here would
