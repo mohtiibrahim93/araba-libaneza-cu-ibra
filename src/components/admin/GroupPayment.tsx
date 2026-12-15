@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { invokeAdmin } from "@/lib/adminAuth";
+import { adminErrorText, invokeAdmin } from "@/lib/adminAuth";
 import { toast } from "@/hooks/use-toast";
 import {
   GROUP_COURSE_MONTHS,
@@ -205,8 +205,8 @@ export default function GroupPayment({
         provider:
           kind !== "credit" && takesProvider ? provider.trim() || null : null,
       });
-      if (error || data?.error)
-        throw new Error(data?.error || "Plata nu a putut fi salvată.");
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       const range =
         data.month_from === data.month_to
           ? `luna ${data.month_from}`
@@ -224,8 +224,7 @@ export default function GroupPayment({
       onDone?.();
     } catch (err) {
       toast({
-        title:
-          err instanceof Error ? err.message : "Plata nu a putut fi salvată.",
+        title: (await adminErrorText(err)) || "Plata nu a putut fi salvată.",
         variant: "destructive",
       });
     } finally {

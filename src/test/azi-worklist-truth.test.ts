@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { code } from "./helpers/sourceText";
 
 /**
  * Three complaints from the live panel on 2026-10-08, all of them the screen
@@ -60,8 +61,14 @@ describe("Azi only asks for work that is still outstanding", () => {
 
 describe("the Înscrieri count matches what the list can show", () => {
   it("counts the same universe above and below the line", () => {
-    // stats.total already excludes the abandoned trials the list hides.
-    expect(admin).toContain("{filteredRegistrations.length}/{stats.total}");
+    // stats.total already excludes the abandoned trials the list hides;
+    // when the list shows them (status "Incomplet" or one group), so does
+    // the total (audit E, 15 Dec 2026).
+    expect(code(admin)).toContain(
+      code(
+        '{filteredRegistrations.length}/{leadStatusFilter === "incomplete" || selectedGroup ? registrations.length : stats.total}',
+      ),
+    );
     expect(admin).not.toContain(
       "{filteredRegistrations.length}/{registrations.length}",
     );

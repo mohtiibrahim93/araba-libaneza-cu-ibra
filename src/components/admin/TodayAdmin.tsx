@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Video,
 } from "lucide-react";
-import { invokeAdmin } from "@/lib/adminAuth";
+import { adminErrorText, invokeAdmin } from "@/lib/adminAuth";
 import { toast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { buildWhatsAppUrl } from "@/lib/whatsapp";
@@ -214,6 +214,8 @@ interface Props {
   /** Registrations in the last seven days (not counting abandoned trial forms). */
   newLast7?: { total: number; trials: number };
   onLoaded?: (s: TodaySummary) => void;
+  /** A row was changed here (status, paid, free, snoozed): reload the lists. */
+  onChanged?: () => void;
 }
 
 const card = "rounded-[20px] border border-border bg-card";
@@ -235,6 +237,7 @@ const TodayAdmin = ({
   onGo,
   newLast7,
   onLoaded,
+  onChanged,
 }: Props) => {
   const [data, setData] = useState<Today | null>(null);
   const [loading, setLoading] = useState(true);
@@ -264,15 +267,17 @@ const TodayAdmin = ({
         success?: boolean;
         data?: unknown;
       }>({ ...body, id });
-      if (err || res?.error)
-        throw new Error(res?.error || err?.message || "Nu s-a salvat.");
+      if (err) throw err;
+      if (res?.error) throw new Error(res.error);
       setData((d) =>
         d ? { ...d, [list]: d[list].filter((r) => r.id !== id) } : d,
       );
+      // Înscrieri and the badges read the same rows.
+      onChanged?.();
     } catch (e) {
       setRowError({
         id,
-        message: e instanceof Error ? e.message : "Nu s-a salvat.",
+        message: (await adminErrorText(e)) || "Nu s-a salvat.",
       });
     } finally {
       setBusyRow(null);

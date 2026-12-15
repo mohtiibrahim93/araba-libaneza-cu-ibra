@@ -24,7 +24,12 @@ describe("Înscrieri tabs", () => {
     expect(
       leadSegment({ lead_status: "not_suitable", payment_status: null }),
     ).toBe("closed");
-    for (const s of ["new", "contacted", "qualified", "no_response"])
+    // "Nu mai răspunde" is a lead the owner gave up on: closed, the same
+    // rule Acasă uses (_shared/lead-segment.ts, audit E, 15 Dec 2026).
+    expect(
+      leadSegment({ lead_status: "no_response", payment_status: "unpaid" }),
+    ).toBe("closed");
+    for (const s of ["new", "contacted", "qualified", "incomplete"])
       expect(leadSegment({ lead_status: s, payment_status: "unpaid" })).toBe(
         "leads",
       );
@@ -68,7 +73,7 @@ describe("Acasă quick actions", () => {
     );
     const action = admin.slice(
       admin.indexOf('if (action === "snooze_followup")'),
-      admin.indexOf("// Money received outside Stripe"),
+      admin.indexOf("// A group course paid to the owner outside Stripe"),
     );
     expect(action).toContain(".update({ followup_snoozed_until: until })");
     expect(action).not.toContain("payment_status");

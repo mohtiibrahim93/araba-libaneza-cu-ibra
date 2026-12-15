@@ -12,32 +12,23 @@ import { code } from "./helpers/sourceText";
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
 
 describe("the admin does not raise alarms it cannot justify", () => {
-  it("waits until bookings are known before saying a trial has no slot", () => {
-    // The set fills in asynchronously, so an empty set meant both "no booking"
-    // and "not asked yet". For the first moment after the tab opened, every
-    // trial was accused of never picking a slot -- six false alarms at once.
+  it("says a trial has no slot only when the server looked and found none", () => {
+    // The browser used to fetch the latest 500 bookings once; an older trial
+    // whose booking fell out of that window was accused of never picking a
+    // slot. The list now carries has_booking per row (audit E, 15 Dec 2026),
+    // and a missing value (unknown) never shows the badge.
     const src = read("src/components/admin/RegistrationsTable.tsx");
-    expect(src).toContain("bookingsKnown");
     expect(code(src)).toContain(
-      code(
-        'r.form_type === "trial" && bookingsKnown && !bookedRegIds.has(r.id)',
-      ),
+      code('r.form_type === "trial" && r.has_booking === false'),
     );
-  });
-
-  it("leaves the flag off when bookings cannot be loaded at all", () => {
-    // Failure must read as "unknown", never as "nobody booked".
-    const src = read("src/components/admin/RegistrationsTable.tsx");
-    // Scope to the bookings effect; the file has several try/catch blocks.
-    const start = src.indexOf('action: "list_bookings"');
-    expect(start, "the bookings fetch is gone").toBeGreaterThan(-1);
-    const block = src.slice(start, start + 900);
-    const set = block.indexOf("setBookingsKnown(true)");
-    const cat = block.indexOf("} catch {");
-    expect(set, "the flag is never set in this effect").toBeGreaterThan(-1);
-    expect(cat, "the catch is gone").toBeGreaterThan(-1);
-    expect(set, "it must be set on success, before the catch").toBeLessThan(
-      cat,
+    expect(src).not.toContain('action: "list_bookings"');
+    expect(src).toContain(
+      'title="Probă fără interval orar ales — necesită contactare"',
+    );
+    const fn = read("supabase/functions/admin-registrations/index.ts");
+    expect(fn).toContain(".has_booking = booked.has(r.id)");
+    expect(code(fn)).toContain(
+      code('if (b.registration_id && b.status !== "cancelled")'),
     );
   });
 });

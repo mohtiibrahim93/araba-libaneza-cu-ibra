@@ -41,7 +41,8 @@ describe("minimum reached", () => {
       ),
     );
     expect(fn).toContain("idempotencyKey: `group-confirmed-${cId}-${r.id}`");
-    expect(fn).toContain('.in("lead_status", ["qualified", "converted"])');
+    // Only the students who hold a seat: the shared seat rule.
+    expect(code(fn)).toContain(code("(regs ?? []).filter(holdsSeat)"));
     const registry = read(
       "supabase/functions/_shared/transactional-email-templates/registry.ts",
     );

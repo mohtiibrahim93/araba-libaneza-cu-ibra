@@ -47,6 +47,8 @@ export interface RegistrationCohort {
 
 export interface Registration {
   id: string;
+  /** Set by the admin list: the registration has a booking that was not cancelled. */
+  has_booking?: boolean;
   /** Set by the admin list: a trial from someone who already used one under another email (same name or phone). */
   trial_duplicate_hint?: string;
   created_at: string;
@@ -252,32 +254,20 @@ export function partialRefundNote(r: {
 }
 
 /**
- * The three tabs of Înscrieri (owner's request, 13 October 2026). A student is
- * someone who became a paying student: "Convertit" (set automatically on
- * payment) or money that arrived. The course they took is already on the
- * registration, so no extra status per course type is needed.
+ * The three tabs of Înscrieri (owner's request, 13 October 2026). The rule
+ * lives once in supabase/functions/_shared/lead-segment.ts, shared with the
+ * admin function: a student is someone who became a paying student and has
+ * not withdrawn or been refunded; closed is a lead the owner gave up on
+ * ("Nu mai răspunde", "Nepotrivit", spam) or a student who left.
  */
-export type LeadSegment = "leads" | "students" | "closed";
+export type { LeadSegment } from "../../../supabase/functions/_shared/lead-segment";
+export { leadSegment } from "../../../supabase/functions/_shared/lead-segment";
+import type { LeadSegment } from "../../../supabase/functions/_shared/lead-segment";
 export const leadSegmentLabels: Record<LeadSegment, string> = {
   leads: "Lead-uri",
   students: "Cursanți",
   closed: "Închise",
 };
-export function leadSegment(r: {
-  lead_status?: string | null;
-  payment_status?: string | null;
-}): LeadSegment {
-  if (
-    r.lead_status === "converted" ||
-    r.payment_status === "paid" ||
-    r.payment_status === "past_due" ||
-    r.payment_status === "free"
-  )
-    return "students";
-  if (r.lead_status === "not_suitable" || r.lead_status === "spam")
-    return "closed";
-  return "leads";
-}
 /** "Cursant · Grupă A1", "Cursant · Privat", "Cursant · Copii". */
 export function studentLabel(r: {
   form_type: string;

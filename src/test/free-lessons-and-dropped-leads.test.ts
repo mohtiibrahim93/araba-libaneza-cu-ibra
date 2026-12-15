@@ -84,7 +84,9 @@ describe("a lesson given for free", () => {
       ),
     );
     expect(code(read("supabase/functions/booking-create/index.ts"))).toContain(
-      code('reg.payment_status !== "paid" && !(reg.payment_status === "free" && reg.form_type !== "trial")'),
+      code(
+        'reg.payment_status !== "paid" && !(reg.payment_status === "free" && reg.form_type !== "trial")',
+      ),
     );
     for (const [fn, row] of [
       ["create-checkout", "regRow"],
@@ -120,8 +122,11 @@ describe("a lead who stopped answering", () => {
   });
 
   it("stays dropped: the unpaid list leaves out leads the owner gave up on", () => {
+    // One rule, shared with the Închise tab (_shared/lead-segment.ts).
     expect(code(admin)).toContain(
-      code('const DROPPED_LEADS = ["no_response", "not_suitable", "spam"];'),
+      code(
+        ".filter((r) => !isClosedLeadStatus(r.lead_status as string | null))",
+      ),
     );
     expect(code(admin)).toContain(code("unpaid: owing.map((r) => ({"));
     // lead_status has to be selected for the filter to see it.
