@@ -21,7 +21,7 @@ import {
 } from "../_shared/booking-emails.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { syncPackageTitles } from "../_shared/package-titles.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { stripeClient } from "../_shared/stripe.ts";
 import {
   isFreeTrialCancellation,
   removeTrialCardIfUnneeded,
@@ -338,7 +338,7 @@ Deno.serve(async (req) => {
         card = await removeTrialCardIfUnneeded(
           supabase,
           key
-            ? new Stripe(key, { apiVersion: "2025-08-27.basil" })
+            ? stripeClient(key)
             : null,
           booking,
         );

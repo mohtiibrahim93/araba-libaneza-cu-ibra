@@ -18,7 +18,7 @@ import {
 // embedded flow exactly.
 
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { Stripe, stripeClient } from "../_shared/stripe.ts";
 import { offeredSlot } from "../_shared/booking.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { closeOtherStripePayments } from "../_shared/stripe-close.ts";
@@ -164,9 +164,7 @@ serve(async (req) => {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
 
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-      apiVersion: "2025-08-27.basil",
-    });
+    const stripe = stripeClient();
 
     // Allowlisted origins only — a forged Origin header must not be able to
     // bounce the customer to an arbitrary site after paying.

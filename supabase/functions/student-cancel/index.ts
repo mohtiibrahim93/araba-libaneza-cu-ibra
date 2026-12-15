@@ -29,7 +29,7 @@
 // Only the student: the session's confirmed address must be the sign-up's
 // (verified-registration-owner.ts, as for paying a month).
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { stripeClient } from "../_shared/stripe.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
@@ -423,9 +423,7 @@ serve(async (req) => {
     // admin.
     const stripe =
       kind !== "transfer"
-        ? new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-            apiVersion: "2025-08-27.basil",
-          })
+        ? stripeClient()
         : null;
     let subscriptionStopped: boolean | null = null;
     if (

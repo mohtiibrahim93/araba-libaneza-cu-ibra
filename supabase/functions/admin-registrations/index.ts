@@ -4,7 +4,7 @@ import {
   repairBookingCalendar,
 } from "../_shared/calendar-reconciliation.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { Stripe, stripeClient } from "../_shared/stripe.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import {
   GCAL_GATEWAY,
@@ -441,7 +441,7 @@ async function catchUpCardPayments(
   const key = Deno.env.get("STRIPE_SECRET_KEY") || "";
   const address = (email ?? "").trim();
   if (!key || !address) return { stripe: null, intents: [] };
-  const stripe = new Stripe(key, { apiVersion: "2025-08-27.basil" });
+  const stripe = stripeClient(key);
   const customers = await stripe.customers.list({ email: address, limit: 1 });
   const customerId = customers.data[0]?.id;
   if (!customerId) return { stripe, intents: [] };
@@ -2520,9 +2520,7 @@ Deno.serve(async (req) => {
           },
         });
 
-      const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-        apiVersion: "2025-08-27.basil",
-      });
+      const stripe = stripeClient();
       // The card saved by the trial's 0-lei setup session.
       const setupSessionId = String(reg.stripe_session_id ?? "");
       if (!setupSessionId.startsWith("cs_"))
@@ -5941,9 +5939,7 @@ Deno.serve(async (req) => {
         reg.no_show_fee_status === "paid" &&
         reg.no_show_fee_intent_id
       ) {
-        const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-          apiVersion: "2025-08-27.basil",
-        });
+        const stripe = stripeClient();
         const fee = await noShowFeeRefundFor(stripe, reg.no_show_fee_intent_id);
         if ("error" in fee) return jsonResponse({ error: fee.error });
         return jsonResponse({
@@ -5961,9 +5957,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-        apiVersion: "2025-08-27.basil",
-      });
+      const stripe = stripeClient();
       const inputs = await refundInputsFor(
         supabase,
         stripe,
@@ -6015,9 +6009,7 @@ Deno.serve(async (req) => {
         reg.no_show_fee_status === "paid" &&
         reg.no_show_fee_intent_id
       ) {
-        const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-          apiVersion: "2025-08-27.basil",
-        });
+        const stripe = stripeClient();
         const fee = await noShowFeeRefundFor(stripe, reg.no_show_fee_intent_id);
         if ("error" in fee) return jsonResponse({ error: fee.error });
         let feeRefund;
@@ -6083,9 +6075,7 @@ Deno.serve(async (req) => {
         });
       }
 
-      const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-        apiVersion: "2025-08-27.basil",
-      });
+      const stripe = stripeClient();
 
       // The published refund policy, applied. This button used to call
       // stripe.refunds.create with no amount, which refunds the charge in
@@ -6245,9 +6235,7 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: "Abonamentul este deja anulat" });
       }
 
-      const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-        apiVersion: "2025-08-27.basil",
-      });
+      const stripe = stripeClient();
 
       const sub = await stripe.subscriptions.retrieve(
         reg.stripe_subscription_id,
@@ -7153,9 +7141,7 @@ Deno.serve(async (req) => {
       let refundableBani = Number.POSITIVE_INFINITY;
       const stripe = byHand
         ? null
-        : new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-            apiVersion: "2025-08-27.basil",
-          });
+        : stripeClient();
       if (stripe) {
         const intent = await stripe.paymentIntents.retrieve(
           credit.stripe_payment_id,

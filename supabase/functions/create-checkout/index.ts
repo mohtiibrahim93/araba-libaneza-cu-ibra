@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { stripeClient } from "../_shared/stripe.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders, resolveReturnOrigin } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
@@ -146,9 +146,7 @@ serve(async (req) => {
       existingReg = regRow;
     }
 
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-      apiVersion: "2025-08-27.basil",
-    });
+    const stripe = stripeClient();
 
     // The Stripe customer is the registration's own, verified email (audit
     // P1: it was matched by whatever email the browser sent, so one person's

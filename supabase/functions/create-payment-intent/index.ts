@@ -7,7 +7,7 @@ import {
   planOptions,
 } from "../_shared/registration-plan.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { stripeClient } from "../_shared/stripe.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { offeredSlot } from "../_shared/booking.ts";
 import { closeOtherStripePayments } from "../_shared/stripe-close.ts";
@@ -230,9 +230,7 @@ serve(async (req) => {
       );
     }
 
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-      apiVersion: "2025-08-27.basil",
-    });
+    const stripe = stripeClient();
 
     // Unit amount comes from the server-side price table, keyed by the
     // level + format persisted on the registration row — the old fixed

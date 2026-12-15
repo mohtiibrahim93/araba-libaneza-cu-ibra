@@ -11,7 +11,7 @@
 // belong to the first payment and its seat hold, and a month payment that is
 // started and abandoned must not make an enrolled student look unpaid.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { Stripe, stripeClient } from "../_shared/stripe.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
@@ -138,9 +138,7 @@ serve(async (req) => {
     if (!stripePublishableKey.startsWith("pk_")) {
       throw new Error("Stripe publishable key is invalid.");
     }
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-      apiVersion: "2025-08-27.basil",
-    });
+    const stripe = stripeClient();
 
     // The Stripe customer is the sign-up's own, verified email.
     const customerEmail: string = reg.email || "";

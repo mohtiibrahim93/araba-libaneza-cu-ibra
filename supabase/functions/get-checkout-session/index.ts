@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { stripeClient } from "../_shared/stripe.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
@@ -73,9 +73,7 @@ serve(async (req) => {
 
     // No outbound Stripe request happens until mailbox-backed ownership has
     // been established from the registration stored above.
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-      apiVersion: "2025-08-27.basil",
-    });
+    const stripe = stripeClient();
     const session = await stripe.checkout.sessions.retrieve(sessionId, {
       expand: ["line_items"],
     });

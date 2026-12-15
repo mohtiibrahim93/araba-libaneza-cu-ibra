@@ -6,7 +6,7 @@ import {
   manageUrl,
 } from "../_shared/booking-emails.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { stripeClient } from "../_shared/stripe.ts";
 import { processGroupHolds } from "../_shared/group-holds.ts";
 import { processCreditReminders } from "../_shared/credit-reminders.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
     groupHolds = await processGroupHolds(
       supabase,
       stripeKey
-        ? new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" })
+        ? stripeClient(stripeKey)
         : null,
     );
   } catch (e) {

@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
-import Stripe from "https://esm.sh/stripe@18.5.0";
+import { Stripe, stripeClient } from "../_shared/stripe.ts";
 import { flagOverCapacity } from "../_shared/group-holds.ts";
 import { recordOnlineGroupMonths } from "../_shared/group-online-months.ts";
 import { GROUP_MONTH_PURPOSE } from "../_shared/month-payment.ts";
@@ -287,9 +287,7 @@ serve(async (req) => {
     });
   }
 
-  const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-    apiVersion: "2025-08-27.basil",
-  });
+  const stripe = stripeClient();
 
   const webhookSecret = Deno.env.get("STRIPE_WEBHOOK_SECRET") || "";
   const signature = req.headers.get("stripe-signature");
