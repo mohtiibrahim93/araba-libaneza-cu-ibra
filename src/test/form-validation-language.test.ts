@@ -57,7 +57,7 @@ describe("the contact form", () => {
     ).toEqual({});
   });
 
-  it("marks the field, describes it and keeps the reCAPTCHA soft check", () => {
+  it("marks the field, describes it and sends the reCAPTCHA token to the server", () => {
     const src = read("src/pages/Contact.tsx");
     expect(src).toContain(
       '"aria-invalid": fieldErrors[field] ? true : undefined',
@@ -66,8 +66,8 @@ describe("the contact form", () => {
     expect(src).toContain("document.getElementById(FIELD_IDS[first])?.focus()");
     expect(src).not.toContain("toast.error(c.errName)");
     expect(src).toContain('getRecaptchaToken("contact")');
-    expect(src).toContain('"verify-recaptcha"');
-    expect(src).toContain("[contact] recaptcha unavailable, proceeding");
+    // Audit D4: the route verifies the token; the page only forwards it.
+    expect(src).toContain("recaptchaToken ? { recaptchaToken }");
   });
 });
 
