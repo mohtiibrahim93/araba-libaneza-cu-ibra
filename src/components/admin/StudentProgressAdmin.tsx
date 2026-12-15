@@ -4,10 +4,10 @@ import { invokeAdmin } from "@/lib/adminAuth";
 import { formTypeLabels } from "@/components/admin/types";
 
 /**
- * Students with an account (October 2026): their level test result, Yalla
- * progress and any registration under the same email. Read through
- * admin-registrations (list_student_progress); students only ever see their
- * own row.
+ * Students with an account (October 2026) and registrations under the same
+ * email. Browser-supplied game results are not staff-facing assessments.
+ * Read through admin-registrations (list_student_progress); students only
+ * ever see their own row.
  */
 interface Reg {
   id: string;
@@ -21,16 +21,6 @@ interface Reg {
 interface StudentRow {
   user_id: string;
   email: string | null;
-  placement: {
-    level?: string;
-    title?: string;
-    scores?: number[];
-    date?: string;
-  } | null;
-  xp: number;
-  rounds: number;
-  items_seen: number;
-  last_played_at: string | null;
   created_at: string;
   registrations: Reg[];
 }
@@ -78,9 +68,9 @@ const StudentProgressAdmin = () => {
       <div>
         <h2 className="text-lg font-semibold text-foreground">Elevi cu cont</h2>
         <p className="text-sm text-muted-foreground">
-          Cei care și-au salvat progresul din Jocul Yalla într-un cont:
-          rezultatul testului de nivel, progresul din joc și înscrierile cu
-          același email.
+          Conturile create și înscrierile cu același email. Progresul din joc
+          sincronizează dispozitivele elevului; scorurile auto-raportate nu
+          sunt folosite ca evaluări de către profesor.
         </p>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}
@@ -101,32 +91,10 @@ const StudentProgressAdmin = () => {
                   {r.email ?? "—"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Cont din {fmt(r.created_at)} · ultima dată în joc:{" "}
-                  {fmt(r.last_played_at)}
+                  Cont din {fmt(r.created_at)}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">
-                  Test: {r.placement?.level ?? "nefăcut"}
-                  {r.placement?.date ? ` · ${fmt(r.placement.date)}` : ""}
-                </span>
-                <span className="rounded-full bg-muted px-2.5 py-1">
-                  {r.xp} XP
-                </span>
-                <span className="rounded-full bg-muted px-2.5 py-1">
-                  {r.rounds} runde
-                </span>
-                <span className="rounded-full bg-muted px-2.5 py-1">
-                  {r.items_seen} expresii exersate
-                </span>
-              </div>
             </div>
-            {r.placement?.scores?.length ? (
-              <p className="mt-2 text-xs text-muted-foreground">
-                Scor pe secțiuni: {r.placement.scores.join(" · ")}
-                {r.placement.title ? ` — ${r.placement.title}` : ""}
-              </p>
-            ) : null}
             {r.registrations.length > 0 ? (
               <ul className="mt-3 space-y-1 border-t border-border pt-3 text-xs">
                 {r.registrations.map((g) => (

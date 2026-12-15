@@ -11,7 +11,6 @@ import {
   mergeStates,
   readLocalState,
   sameState,
-  summarize,
   writeLocalState,
   type GameState,
 } from "@/lib/studentSync";
@@ -20,8 +19,9 @@ import {
  * Optional student accounts (October 2026, the owner's option B).
  *
  * Playing never needs an account. Signing in (email link or Google) saves the
- * Yalla progress to student_progress, so it follows the student to any device
- * and shows in admin. See src/lib/studentSync.ts for the merge rules.
+ * Yalla progress to student_progress, so it follows the student to any device.
+ * Staff do not treat this browser-supplied state as a verified assessment.
+ * See src/lib/studentSync.ts for the merge rules.
  *
  * The table is not in the generated Supabase types yet, hence the narrow
  * untyped handle below; RLS limits every call to the student's own row.
@@ -46,11 +46,13 @@ const progressTable = () =>
   ).from("student_progress");
 
 async function upload(user: User, state: GameState) {
+  // The saved state is only a convenience sync between this student's devices.
+  // Staff-facing score and placement columns are server-controlled and are not
+  // accepted from a browser, where a student could edit them arbitrarily.
   const { error } = await progressTable().upsert({
     user_id: user.id,
     email: user.email ?? null,
     state,
-    ...summarize(state),
     updated_at: new Date().toISOString(),
   });
   if (error) console.error("[student-sync] upload failed", error);
@@ -146,7 +148,7 @@ export function useStudentSync() {
 const COPY = {
   ro: {
     title: "Salvează progresul în cont",
-    text: "Opțional. Cu un cont, scorul și progresul din joc te urmează pe orice dispozitiv, iar Ibra îți vede nivelul.",
+    text: "Opțional. Cu un cont, scorul și progresul din joc te urmează pe orice dispozitiv.",
     email: "Emailul tău",
     send: "Trimite-mi linkul",
     sending: "Se trimite…",
@@ -164,7 +166,7 @@ const COPY = {
   },
   en: {
     title: "Save your progress to an account",
-    text: "Optional. With an account, your game score and progress follow you to any device, and Ibra can see your level.",
+    text: "Optional. With an account, your game score and progress follow you to any device.",
     email: "Your email",
     send: "Send me the link",
     sending: "Sending…",

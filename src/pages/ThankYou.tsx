@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { toast } from "sonner";
 import { trackPurchase } from "@/lib/tracking";
+import { supabase } from "@/integrations/supabase/client";
 
 type CourseType = "group" | "private" | "kids_deposit";
 
@@ -64,10 +65,14 @@ const ThankYou = () => {
     (async () => {
       try {
         const url = `${import.meta.env["VITE_SUPABASE_URL"]}/functions/v1/get-checkout-session?session_id=${encodeURIComponent(sessionId)}`;
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session?.access_token) throw new Error("sign in required");
         const res = await fetch(url, {
           headers: {
             apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
-            Authorization: `Bearer ${import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]}`,
+            Authorization: `Bearer ${session.access_token}`,
           },
         });
         if (!res.ok) throw new Error("session fetch failed");

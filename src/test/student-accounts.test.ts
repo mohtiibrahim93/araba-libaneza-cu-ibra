@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { mergeStates, sameState, summarize } from "@/lib/studentSync";
+import { mergeStates, sameState } from "@/lib/studentSync";
 import { code } from "./helpers/sourceText";
 
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
@@ -44,20 +44,6 @@ describe("merging the device's progress with the account's", () => {
     const s = { xp: 1, progress: { a: { last: 1, seen: 1 } } };
     expect(sameState(s, mergeStates(s, s))).toBe(true);
   });
-
-  it("summarises for the admin list", () => {
-    const s = summarize({
-      xp: 10.4,
-      rounds: 2,
-      progress: { a: { last: Date.UTC(2026, 9, 7), seen: 1 }, b: { seen: 0 } },
-    });
-    expect(s).toMatchObject({
-      xp: 10,
-      rounds: 2,
-      items_seen: 1,
-      last_played_at: "2026-10-07T00:00:00.000Z",
-    });
-  });
 });
 
 describe("accounts are safe", () => {
@@ -67,6 +53,29 @@ describe("accounts are safe", () => {
     expect(
       mig.match(/auth\.uid\(\) = user_id/g)?.length,
     ).toBeGreaterThanOrEqual(4);
+  });
+
+  it("accepts only device-sync state from the browser, never staff-facing scores", () => {
+    const mig = read(
+      "supabase/migrations/20261215093559_student_progress_server_owned_summaries.sql",
+    );
+    expect(mig).toContain(
+      "revoke insert, update on public.student_progress from authenticated",
+    );
+    expect(mig).toContain(
+      "grant insert (user_id, email, state, updated_at)",
+    );
+    expect(mig).toContain("grant update (email, state, updated_at)");
+    const account = read("src/components/StudentAccount.tsx");
+    expect(account).not.toContain("...summarize(state)");
+    expect(account).not.toContain("placement:");
+    const admin = read("supabase/functions/admin-registrations/index.ts");
+    const list = admin.slice(
+      admin.indexOf('if (action === "list_student_progress")'),
+      admin.indexOf('if (action === "list_capacities")'),
+    );
+    expect(list).not.toContain("placement");
+    expect(list).not.toContain("items_seen");
   });
 
   it("teacher controls in the game need a real admin, not just a session", () => {

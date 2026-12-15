@@ -86,6 +86,18 @@ describe("verified registration ownership", () => {
     expect(src.indexOf(operation)).toBeGreaterThan(gate);
     expect(src).not.toContain("callerOwnsRegistration(");
   });
+  it("verifies session ownership before any Stripe lookup", () => {
+    const src = readFileSync(
+      "supabase/functions/get-checkout-session/index.ts",
+      "utf8",
+    );
+    const gate = src.indexOf("verifiedRegistrationOwner(req,");
+    expect(gate).toBeGreaterThan(-1);
+    expect(src.indexOf("stripe.checkout.sessions.retrieve(")).toBeGreaterThan(
+      gate,
+    );
+    expect(src.indexOf('from("registrations")')).toBeLessThan(gate);
+  });
   it("keeps only the trusted booking bypass", () => {
     const src = readFileSync(
       "supabase/functions/booking-create/index.ts",

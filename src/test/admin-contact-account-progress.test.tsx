@@ -38,5 +38,6 @@ it("keeps student account progress tied to the original login after a contact em
       onShowInTable={() => {}}
     />,
   );
-  expect(await screen.findByText("42 XP")).toBeInTheDocument();
+  expect(await screen.findByText(/Are cont Yalla/)).toBeInTheDocument();
+  expect(screen.queryByText("42 XP")).not.toBeInTheDocument();
 });
