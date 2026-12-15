@@ -716,6 +716,8 @@ async function autoImportLesson(
       language: "ro",
       google_event_id: event.id,
       google_contact_email: guest.email,
+      // Taken from the owner's calendar as it is, overlaps included.
+      allow_overlap: true,
       meet_link: lessonMeetingLink(
         event,
         registration.format !== "fizic",
@@ -857,6 +859,8 @@ export async function importCalendarEvent(
       language: "ro",
       google_event_id: input.eventId,
       google_contact_email: input.email,
+      // The owner's own calendar event, overlaps included.
+      allow_overlap: true,
       meet_link: lessonMeetingLink(
         event,
         input.format === "online",

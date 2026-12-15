@@ -95,21 +95,29 @@ describe("days off", () => {
 
 describe("enforced everywhere a time is offered or taken", () => {
   it("availability, booking and reschedule read the same rules", () => {
-    for (const f of [
-      "booking-availability",
-      "booking-create",
-      "booking-manage",
-    ]) {
+    // booking-availability lists the slots; booking-create and
+    // booking-manage take one through the single shared check, offeredSlot,
+    // which reads the same rules and days off (audit, 15 Dec 2026).
+    const avail = read("supabase/functions/booking-availability/index.ts");
+    expect(avail).toContain("rulesForEventType(");
+    expect(avail).toContain('from("availability_blackouts")');
+    for (const f of ["booking-create", "booking-manage"]) {
       const src = read(`supabase/functions/${f}/index.ts`);
-      expect(src, f).toContain("rulesForEventType(");
-      expect(src, f).toContain('from("availability_blackouts")');
+      expect(src, f).toContain("await offeredSlot(");
+      expect(src, f).not.toContain("candidateSlotsForDays(");
     }
+    const shared = read("supabase/functions/_shared/booking.ts");
+    const offered = shared.slice(
+      shared.indexOf("export async function offeredSlot"),
+    );
+    expect(offered).toContain("rulesForEventType(");
+    expect(offered).toContain('from("availability_blackouts")');
+    expect(offered).toContain("!inBlackout(iso, blackouts ?? [])");
+    // The owner's own bookings are bound only by a type's own hours.
     expect(read("supabase/functions/booking-create/index.ts")).toContain(
-      "!internalCall && inBlackout(startISO, daysOff ?? [])",
+      "onlyOwnHours: internalCall",
     );
-    expect(read("supabase/functions/_shared/booking.ts")).toContain(
-      "return physicalDayAllowed(et, format, iso);",
-    );
+    expect(shared).toContain("return physicalDayAllowed(et, format, iso);");
   });
   it("migration moves the fixed rules into editable data", () => {
     const sql = read(

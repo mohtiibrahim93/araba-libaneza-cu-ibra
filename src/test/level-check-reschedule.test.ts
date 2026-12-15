@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as scheduleRules from "../../supabase/functions/_shared/schedule-rules";
 import { loadEdgeHandler, loadEdgeModule } from "./helpers/edge-handler";
 
-function setup(pendingContact = false) {
+function setup(
+  pendingContact = false,
+  busy: Array<{ start: string; end: string }> | null = [],
+) {
   const updates: Array<Record<string, unknown>> = [];
   const moves: Array<Record<string, unknown>> = [];
   const writes: string[] = [];
@@ -67,7 +70,14 @@ function setup(pendingContact = false) {
           writes.push("insert");
           return query;
         },
-        maybeSingle: async () => ({ data: booking, error: null }),
+        // offeredSlot (_shared/booking.ts) reads the lesson type itself.
+        maybeSingle: async () => ({
+          data:
+            table === "booking_event_types"
+              ? booking.booking_event_types
+              : booking,
+          error: null,
+        }),
         single: async () => ({
           data: { ...booking, id: "new-booking" },
           error: null,
@@ -95,7 +105,7 @@ function setup(pendingContact = false) {
         ...loadEdgeModule("supabase/functions/_shared/booking.ts", {
           "./schedule-rules.ts": scheduleRules,
         }),
-        gcalFreebusy: async () => [],
+        gcalBusyOrNull: async () => busy,
         gcalPatchEvent: async () => true,
         gcalDeleteEvent: async () => true,
       },
@@ -141,6 +151,7 @@ describe("level-check rescheduling uses its offered hours", () => {
         p_expected_event: null,
         p_start: "2026-11-02T10:00:00.000Z",
         p_end: "2026-11-02T10:30:00.000Z",
+        p_allow_overlap: false,
       },
     ]);
   });
@@ -161,6 +172,16 @@ describe("level-check rescheduling uses its offered hours", () => {
     const response = await move("2026-11-02T16:00:00Z");
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ code: "invalid_slot" });
+    expect(writes).toEqual([]);
+  });
+  it("refuses a student's move with 503 when Google does not answer", async () => {
+    // gcalFreebusy answered [] on a failure, which let any time through.
+    const { move, writes } = setup(false, null);
+    const response = await move("2026-11-02T10:00:00Z");
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({
+      code: "calendar_unavailable",
+    });
     expect(writes).toEqual([]);
   });
 });

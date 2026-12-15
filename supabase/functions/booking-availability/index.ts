@@ -9,6 +9,7 @@ import {
   slotStepFor,
   passesTimingRules,
   cohortBusyForDays,
+  parseAvailabilityRange,
   ACTIVE_COHORT_SELECT,
   ACTIVE_COHORT_STATUSES,
 } from "../_shared/booking.ts";
@@ -55,6 +56,13 @@ Deno.serve(async (req) => {
       .maybeSingle();
     if (etErr || !et) return json({ error: "event type not found" }, 404);
 
+    // Real YYYY-MM-DD days, in order, at most max_advance_days (≤ 62) apart:
+    // anything else is refused before any slot is generated.
+    const range = parseAvailabilityRange(dateFrom, dateTo, et.max_advance_days);
+    if ("error" in range)
+      return json({ error: "invalid date range", code: range.error }, 400);
+    const days = range.days;
+
     // Weekly hours (general, or this lesson type's own) and the owner's days
     // off, both edited in Admin › Program › Disponibilitate.
     const [{ data: rules }, { data: blackouts }] = await Promise.all([
@@ -69,20 +77,6 @@ Deno.serve(async (req) => {
         .lte("start_date", dateTo),
     ]);
 
-    // Iterate dates in local tz between dateFrom and dateTo.
-    const [fy, fm, fd] = dateFrom.split("-").map(Number);
-    const [ty, tm, td] = dateTo.split("-").map(Number);
-    const fromUtc = Date.UTC(fy, fm - 1, fd);
-    const toUtc = Date.UTC(ty, tm - 1, td);
-    const days: Array<{ y: number; m: number; d: number }> = [];
-    for (let t = fromUtc; t <= toUtc; t += 86400000) {
-      const dt = new Date(t);
-      days.push({
-        y: dt.getUTCFullYear(),
-        m: dt.getUTCMonth() + 1,
-        d: dt.getUTCDate(),
-      });
-    }
 
     // Raw candidates, then min-notice / max-advance / in-person-trial rules.
     // Both helpers are shared with booking-manage's reschedule check.
@@ -119,12 +113,26 @@ Deno.serve(async (req) => {
 
     const [busy, { data: existing }, { data: cohorts }] = await Promise.all([
       gcalBusyOrNull(windowStart, windowEnd),
+      // Every booking that reaches into the window, including one that
+      // started before it and is still running (or in its buffer) at its
+      // first slot: filtering on start_at missed those.
       supabase
         .from("bookings")
         .select("start_at,end_at")
         .eq("status", "confirmed")
-        .gte("start_at", windowStart)
-        .lte("start_at", windowEnd),
+        .gt(
+          "end_at",
+          new Date(
+            Date.parse(windowStart) -
+              (et.buffer_before_min + et.buffer_after_min) * 60_000,
+          ).toISOString(),
+        )
+        .lt(
+          "start_at",
+          new Date(
+            Date.parse(windowEnd) + et.buffer_before_min * 60_000,
+          ).toISOString(),
+        ),
       // Group classes are not bookings, so nothing here knew the teacher was
       // already in a lesson. Google Calendar freebusy would have caught it,
       // but it is only active once the calendar connector is configured —

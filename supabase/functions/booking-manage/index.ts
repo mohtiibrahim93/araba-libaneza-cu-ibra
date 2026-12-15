@@ -4,12 +4,10 @@ import {
   json as _json,
   gcalDeleteEvent,
   gcalPatchEvent,
-  gcalFreebusy,
+  gcalBusyOrNull,
   overlaps,
   utcToZonedParts,
-  candidateSlotsForDays,
-  slotStepFor,
-  passesTimingRules,
+  offeredSlot,
   cohortBusyForDays,
   ACTIVE_COHORT_SELECT,
   ACTIVE_COHORT_STATUSES,
@@ -22,12 +20,6 @@ import {
   sendAdminBookingEmail,
 } from "../_shared/booking-emails.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
-import {
-  LEVEL_CHECK_RULES,
-  LEVEL_CHECK_SLUG,
-  inBlackout,
-  rulesForEventType,
-} from "../_shared/schedule-rules.ts";
 import { syncPackageTitles } from "../_shared/package-titles.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import {
@@ -418,37 +410,17 @@ Deno.serve(async (req) => {
 
       // The new time must be one booking-availability would offer: generated
       // from the availability rules, and inside notice / advance / format
-      // rules. Same helpers as that function, so the rules cannot drift.
+      // rules and off the days off. One shared check (_shared/booking.ts
+      // offeredSlot), the same booking-create and the payment functions use,
+      // so the rules cannot drift.
       const p = utcToZonedParts(new Date(startMs));
       const day = { y: p.year, m: p.month, d: p.day };
-      const dayKey = `${p.year}-${String(p.month).padStart(2, "0")}-${String(p.day).padStart(2, "0")}`;
-      const [{ data: rules }, { data: blackouts }] = await Promise.all([
-        supabase
-          .from("availability_rules")
-          .select("weekday,start_time,end_time,event_type_slug")
-          .eq("is_active", true),
-        supabase
-          .from("availability_blackouts")
-          .select("start_date,end_date")
-          .lte("start_date", dayKey)
-          .gte("end_date", dayKey),
-      ]);
-      const offered = candidateSlotsForDays(
-        [day],
-        rulesForEventType(
-          rules ?? [],
-          booking.event_type_slug,
-          booking.event_type_slug === LEVEL_CHECK_SLUG
-            ? LEVEL_CHECK_RULES
-            : undefined,
-        ),
-        et.duration_min,
-        slotStepFor(et),
-      );
-      const outsideAvailability =
-        !offered.includes(startISO) ||
-        !passesTimingRules(et, booking.format, startISO) ||
-        inBlackout(startISO, blackouts ?? []);
+      const outsideAvailability = !(await offeredSlot(
+        supabase,
+        booking.event_type_slug,
+        booking.format,
+        startISO,
+      ));
       // A student may only move a booking to a slot this site would have
       // offered them: inside the published hours, and inside the notice and
       // advance windows. The owner is not bound by his own opening hours --
@@ -468,7 +440,7 @@ Deno.serve(async (req) => {
         endMs + et.buffer_after_min * 60_000,
       ).toISOString();
       const [busy, { data: clashes }, { data: cohorts }] = await Promise.all([
-        gcalFreebusy(checkStart, checkEnd),
+        gcalBusyOrNull(checkStart, checkEnd),
         supabase
           .from("bookings")
           .select("id,start_at,end_at")
@@ -495,7 +467,18 @@ Deno.serve(async (req) => {
           break;
         }
       }
-      for (const b of busy) {
+      // Google did not answer: a student is refused, as in booking-create
+      // (an empty answer used to let any time through); the owner is told in
+      // the logs and goes on, as he can override a clash anyway.
+      if (busy === null) {
+        if (!admin)
+          return json(
+            { error: "calendar unavailable", code: "calendar_unavailable" },
+            503,
+          );
+        console.warn("[booking-manage] calendar unknown for an owner move");
+      }
+      for (const b of busy ?? []) {
         if (overlaps(s, e, Date.parse(b.start), Date.parse(b.end))) {
           found.push("calendar");
           break;
@@ -552,10 +535,13 @@ Deno.serve(async (req) => {
           p_expected_event: booking.google_event_id,
           p_start: startISO,
           p_end: endISO,
+          // The owner's deliberate override; the database refuses any other
+          // overlap (20261215030000_booking_overlap_guard.sql).
+          p_allow_overlap: admin && body.force === true,
         },
       );
       if (moveError || !created) {
-        if (moveError?.code === "23505")
+        if (moveError?.code === "23505" || moveError?.code === "23P01")
           return json({ error: "slot taken", code: "conflict" }, 409);
         if (moveError?.code === "40001")
           return json(

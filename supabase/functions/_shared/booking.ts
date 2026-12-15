@@ -626,6 +626,14 @@ export async function offeredSlot(
   slug: string,
   format: string,
   startISO: string,
+  opts: {
+    /**
+     * The owner's own bookings (internal calls): he is not bound by the
+     * general hours, the notice or the days off, only by the hours of a lesson
+     * type that has its own (the level check). True when the type has none.
+     */
+    onlyOwnHours?: boolean;
+  } = {},
 ): Promise<boolean> {
   const startMs = Date.parse(startISO);
   if (!Number.isFinite(startMs)) return false;
@@ -651,6 +659,13 @@ export async function offeredSlot(
       .lte("start_date", dayKey)
       .gte("end_date", dayKey),
   ]);
+  if (
+    opts.onlyOwnHours &&
+    slug !== LEVEL_CHECK_SLUG &&
+    // deno-lint-ignore no-explicit-any
+    !(rules ?? []).some((r: any) => r.event_type_slug === slug)
+  )
+    return true;
   const offered = candidateSlotsForDays(
     [{ y: p.year, m: p.month, d: p.day }],
     rulesForEventType(
@@ -661,9 +676,57 @@ export async function offeredSlot(
     et.duration_min,
     slotStepFor(et),
   );
+  if (opts.onlyOwnHours) return offered.includes(iso);
   return (
     offered.includes(iso) &&
     passesTimingRules(et, format, iso) &&
     !inBlackout(iso, blackouts ?? [])
   );
+}
+
+/** Longest date range booking-availability answers, whatever the type says. */
+export const MAX_AVAILABILITY_DAYS = 62;
+
+/**
+ * The requested days of booking-availability, or why they are refused: both
+ * dates must be real YYYY-MM-DD days, in order, and at most 62 days apart — a
+ * public endpoint otherwise generates and checks slots for any span a caller
+ * asks for. Within that, the days are trimmed to the lesson type's
+ * max_advance_days (nothing later could be booked anyway) rather than
+ * refused: the owner can lower that number in the panel, and the scheduler's
+ * fixed 30-day request must not start failing when he does.
+ */
+export function parseAvailabilityRange(
+  dateFrom: string | null,
+  dateTo: string | null,
+  maxAdvanceDays: number | null | undefined,
+): { days: LocalDay[] } | { error: string } {
+  const parse = (v: string | null) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v ?? "");
+    if (!m) return null;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const t = Date.UTC(y, mo - 1, d);
+    const back = new Date(t);
+    if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d)
+      return null;
+    return t;
+  };
+  const from = parse(dateFrom);
+  const to = parse(dateTo);
+  if (from === null || to === null) return { error: "invalid_date" };
+  if (to < from) return { error: "invalid_range" };
+  if ((to - from) / 86_400_000 > MAX_AVAILABILITY_DAYS)
+    return { error: "range_too_long" };
+  const cap = Math.min(
+    Math.max(1, Number(maxAdvanceDays) || 30),
+    MAX_AVAILABILITY_DAYS,
+  );
+  // Inclusive: today .. today + max_advance_days is cap + 1 days.
+  const last = Math.min(to, from + cap * 86_400_000);
+  const days: LocalDay[] = [];
+  for (let t = from; t <= last; t += 86_400_000) {
+    const dt = new Date(t);
+    days.push({ y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() });
+  }
+  return { days };
 }

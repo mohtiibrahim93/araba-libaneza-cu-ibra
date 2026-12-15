@@ -81,11 +81,16 @@ describe("slot_step_min", () => {
   it("every function that lists or validates slots passes the step", () => {
     for (const f of [
       "supabase/functions/booking-availability/index.ts",
-      "supabase/functions/booking-create/index.ts",
-      "supabase/functions/booking-manage/index.ts",
       "supabase/functions/_shared/booking.ts",
     ])
       expect(read(f)).toContain("slotStepFor(et)");
+    // booking-create and booking-manage validate through offeredSlot (in
+    // _shared/booking.ts), so they pass the step through it.
+    for (const f of [
+      "supabase/functions/booking-create/index.ts",
+      "supabase/functions/booking-manage/index.ts",
+    ])
+      expect(read(f)).toContain("await offeredSlot(");
     expect(read("supabase/functions/_shared/booking.ts")).toContain(
       "slot_step_min,min_notice_hours",
     );
