@@ -86,9 +86,10 @@ export function loadEdgeHandler(
       // rule (`trial-card.ts`, its Stripe calls go through the stubbed SDK),
       // the catch-up fee rules (`catch-up-fee.ts`), the per-charge refund
       // ledger (`refund-ledger.ts`) and closing open Stripe payments
-      // (`stripe-close.ts`, through the stubbed SDK).
+      // (`stripe-close.ts`, through the stubbed SDK), the Înscrieri tab and
+      // seat rules (`lead-segment.ts`, `cohort-seat.ts`).
       if (
-        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months|billing-timing)|month-payment|credit|early-start|money-received|subscription-status|trial-card|catch-up-fee|refund-ledger|stripe-close)\.ts$/.test(
+        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months|billing-timing)|month-payment|credit|early-start|money-received|subscription-status|trial-card|catch-up-fee|refund-ledger|stripe-close|lead-segment|cohort-seat)\.ts$/.test(
           name,
         )
       )

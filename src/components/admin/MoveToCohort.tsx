@@ -31,7 +31,8 @@ export default function MoveToCohort({
   person,
 }: {
   /** Set for a non-group student (trial, private…): enrols them in a group as a new sign-up. */
-  person?: { name: string; phone: string | null; email: string | null } | undefined;
+  person?:
+    { name: string; phone: string | null; email: string | null } | undefined;
   registrationId: string;
   currentCohortId: string | null | undefined;
   onDone?: (() => void) | undefined;
@@ -76,6 +77,7 @@ export default function MoveToCohort({
               source: "direct",
               paid: false,
               notes: "Asociat din fișa cursantului",
+              ...(force ? { force: true } : {}),
             }
           : {
               action: "move_to_cohort",

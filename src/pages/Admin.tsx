@@ -185,6 +185,8 @@ const Admin = () => {
 
   useEffect(() => {
     let cancelled = false;
+    // The user the lists were last loaded for (null: signed out or failed).
+    let loadedFor: string | null = null;
     const checkSession = async (hasSession: boolean) => {
       if (!hasSession) {
         if (!cancelled) {
@@ -224,6 +226,8 @@ const Admin = () => {
           .then(() => (!cancelled ? loadData() : undefined))
           .catch(() => undefined);
       } catch (err) {
+        // A failed load may be tried again by the next sign-in.
+        loadedFor = null;
         if (!cancelled) {
           setAuthenticated(false);
           const msg = err instanceof Error ? err.message : String(err);
@@ -247,13 +251,24 @@ const Admin = () => {
       }
     };
 
-    supabase.auth.getSession().then(({ data }) => {
-      setAdminEmail(data.session?.user?.email ?? "");
-      checkSession(!!data.session);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => {
+    // Load once per signed-in user. getSession answers on opening; the auth
+    // listener only reports a sign-in or sign-out after that. INITIAL_SESSION
+    // repeats what getSession said and TOKEN_REFRESHED (hourly) changes
+    // nothing on screen, so neither reloads the lists or re-syncs Google
+    // Calendar.
+    const handleSession = (
+      session: { user?: { id?: string; email?: string } } | null,
+    ) => {
       setAdminEmail(session?.user?.email ?? "");
+      const user = session?.user?.id ?? null;
+      if (user && user === loadedFor) return;
+      loadedFor = user;
       checkSession(!!session);
+    };
+    supabase.auth.getSession().then(({ data }) => handleSession(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
+      handleSession(session);
     });
     return () => {
       cancelled = true;
@@ -349,7 +364,9 @@ const Admin = () => {
     return registrations.reduce((counts, r) => {
       if (r.form_type !== "private") return counts;
       const status = (r.lead_status || "new") as LeadStatus;
-      counts.total += 1;
+      // The total is what "Lead-uri private" shows when clicked: every
+      // status but incomplete, which the list hides unless chosen.
+      if (status !== "incomplete") counts.total += 1;
       if (status in counts) counts[status] += 1;
       return counts;
     }, initial);
@@ -376,6 +393,9 @@ const Admin = () => {
   // Waiting-list requests nobody has looked at yet, status 'new' (badge on
   // "Cereri de curs").
   const [unreadRequests, setUnreadRequests] = useState(0);
+  const reloadRegistrations = useCallback(() => {
+    void loadData().catch(() => undefined);
+  }, [loadData]);
   const onTodayLoaded = useCallback((s: TodaySummary) => {
     setCalendarOk(s.calendarOk);
     setPeopleToDo(s.peopleToDo);
@@ -399,20 +419,7 @@ const Admin = () => {
       (r) => (r.lead_status || "new") === "incomplete",
     ).length;
     const total = registrations.length - incomplete;
-    const paid = registrations.filter(
-      (r) => r.payment_status === "paid",
-    ).length;
-    // "trialing" is a live, paid subscription too: the month paid at
-    // sign-up is running and the monthly charges follow the course start.
-    const activeSubs = registrations.filter(
-      (r) =>
-        r.subscription_status === "active" ||
-        r.subscription_status === "trialing",
-    ).length;
-    const newLeads = registrations.filter(
-      (r) => (r.lead_status || "new") === "new",
-    ).length;
-    return { total, paid, activeSubs, newLeads, incomplete };
+    return { total, incomplete };
   }, [registrations]);
 
   const handleGoogleSignIn = async () => {
@@ -516,8 +523,12 @@ const Admin = () => {
           "Datele personale au fost șterse; plățile și istoricul rămân.",
       });
       setSelected(new Set());
-    } catch {
-      toast({ title: "Eroare la anonimizare", variant: "destructive" });
+    } catch (err) {
+      toast({
+        title: "Eroare la anonimizare",
+        description: (await adminErrorText(err)) ?? undefined,
+        variant: "destructive",
+      });
     } finally {
       setAnonymizing(false);
     }
@@ -569,7 +580,7 @@ const Admin = () => {
     } catch (err) {
       toast({
         title: "Rambursare eșuată",
-        description: err instanceof Error ? err.message : undefined,
+        description: (await adminErrorText(err)) ?? undefined,
         variant: "destructive",
       });
     } finally {
@@ -613,7 +624,7 @@ const Admin = () => {
     } catch (err) {
       toast({
         title: "Anulare eșuată",
-        description: err instanceof Error ? err.message : undefined,
+        description: (await adminErrorText(err)) ?? undefined,
         variant: "destructive",
       });
     } finally {
@@ -697,10 +708,11 @@ const Admin = () => {
         undoToast.dismiss();
         undoTimeoutRef.current = null;
       }, 6000);
-    } catch {
+    } catch (err) {
       setRegistrations(previous);
       toast({
         title: "Statusul nu a putut fi actualizat",
+        description: (await adminErrorText(err)) ?? undefined,
         variant: "destructive",
       });
     } finally {
@@ -808,9 +820,10 @@ const Admin = () => {
   }
 
   /**
-   * The seven places (October 2026 redesign, drawn in Claude Design). The
-   * twenty-one screens are all still here; they are grouped by what you are
-   * doing — people, the week, groups, numbers, the site, settings — and each
+   * The eight places (October 2026 redesign, drawn in Claude Design; "Lecții
+   * private" added since). Twenty-five screens, grouped by what you are
+   * doing — people, the week, groups, private lessons, numbers, the site,
+   * settings — and each
    * place shows its screens as tabs along the top. Acasă (was "Azi") is the
    * home screen: a worklist rather than all-time totals, which Rapoarte has.
    *
@@ -1095,7 +1108,7 @@ const Admin = () => {
         }}
       />
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        {/* ── Panou general: cifrele zilei + funnel-uri ────────────────── */}
+        {/* ── Acasă: lista de lucru (cine așteaptă un răspuns sau o plată) ── */}
         <TabsContent value="today" className="mt-0 space-y-6">
           <TodayAdmin
             onGoToLeads={() => setActiveTab("leads")}
@@ -1103,6 +1116,7 @@ const Admin = () => {
             onGo={setActiveTab}
             newLast7={newLast7}
             onLoaded={onTodayLoaded}
+            onChanged={reloadRegistrations}
           />
         </TabsContent>
 
@@ -1112,10 +1126,11 @@ const Admin = () => {
           <TrialFunnelAdmin />
         </TabsContent>
 
-        {/* ── Elevi cu cont: test de nivel + progres din joc ─────────────── */}
+        {/* ── Credite: lecții rămase de la anulări ─────────────────────── */}
         <TabsContent value="credits" className="mt-0 space-y-6">
           <CreditsAdmin />
         </TabsContent>
+        {/* ── Elevi cu cont: test de nivel + progres din joc ─────────────── */}
         <TabsContent value="student-progress" className="mt-0 space-y-6">
           <StudentProgressAdmin />
         </TabsContent>
@@ -1137,6 +1152,8 @@ const Admin = () => {
               setSelectedGroup(null);
               setCourseTypeFilter("private");
               setLeadStatusFilter(status === "all" ? "all" : status);
+              // Every tab, so the list holds exactly the rows the card counts.
+              setSegment("all");
             }}
           />
           <div
@@ -1174,7 +1191,11 @@ const Admin = () => {
             <h2 className="text-lg font-bold text-foreground">
               Înscrieri{" "}
               <span className="text-muted-foreground font-normal">
-                ({filteredRegistrations.length}/{stats.total})
+                ({filteredRegistrations.length}/
+                {leadStatusFilter === "incomplete" || selectedGroup
+                  ? registrations.length
+                  : stats.total}
+                )
               </span>
               {leadStatusFilter === "all" &&
                 !selectedGroup &&
@@ -1441,7 +1462,7 @@ const Admin = () => {
         </TabsContent>
 
         <TabsContent value="manual-signups" className="mt-0 space-y-6">
-          <ManualStudentForm />
+          <ManualStudentForm onAdded={reloadRegistrations} />
           <ManualSignupsAdmin />
         </TabsContent>
 
@@ -1452,7 +1473,7 @@ const Admin = () => {
           </Suspense>
         </TabsContent>
 
-        {/* ── SEO: backlink-uri și sănătate domeniu ─────────────────────── */}
+        {/* ── Resurse gratuite (lead magnets) ─────────────────────────── */}
         <TabsContent value="resources" className="mt-0">
           <Suspense fallback={<TabLoading />}>
             <ResourcesAdmin />
@@ -1483,7 +1504,7 @@ const Admin = () => {
           </Suspense>
         </TabsContent>
 
-        {/* ── Setări: email, notificări, servicii, cont ────────────────── */}
+        {/* ── Jurnal: cine a făcut ce în panou ─────────────────────────── */}
         <TabsContent value="audit-log" className="mt-0">
           <Suspense fallback={<TabLoading />}>
             <AuditLogAdmin />

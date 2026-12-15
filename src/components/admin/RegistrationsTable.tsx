@@ -1,7 +1,6 @@
 import { Pager, usePaged } from "./Pager";
 import { useEffect, useState } from "react";
 import { Link } from "@/lib/router-compat";
-import { invokeAdmin } from "@/lib/adminAuth";
 import { ExternalLink, Loader2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -596,43 +595,6 @@ const RegistrationsTable = ({
   onOpen,
 }: Props) => {
   const paged = usePaged(rows, 50);
-  // Registration ids that already have a (non-cancelled) booking, so trial
-  // leads who never picked a slot can be flagged for follow-up.
-  const [bookedRegIds, setBookedRegIds] = useState<Set<string>>(new Set());
-  // The set starts empty and fills in asynchronously, so "has no booking" and
-  // "we have not looked yet" were the same thing to the badge below: for the
-  // first second after the tab opened, every trial was accused of never
-  // picking a slot. Six false alarms at once, on the screen the owner opens
-  // most. The flag stays false until the answer is actually known, and stays
-  // false if the fetch fails -- which is what the catch below always intended.
-  const [bookingsKnown, setBookingsKnown] = useState(false);
-  useEffect(() => {
-    let active = true;
-    (async () => {
-      try {
-        const { data } = await invokeAdmin<{
-          data?: { registration_id: string | null; status: string }[];
-        }>({
-          action: "list_bookings",
-        });
-        const ids = new Set<string>();
-        (data?.data || []).forEach((b) => {
-          if (b.registration_id && b.status !== "cancelled")
-            ids.add(b.registration_id);
-        });
-        if (active) {
-          setBookedRegIds(ids);
-          setBookingsKnown(true);
-        }
-      } catch {
-        /* non-blocking: the flag just won't show if bookings can't load */
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, []);
-
   return (
     <div className="border border-border rounded-lg overflow-hidden">
       <Table aria-label="Înscrieri">
@@ -751,16 +713,16 @@ const RegistrationsTable = ({
                 <span className="inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-primary/10 text-primary">
                   {formTypeLabels[r.form_type] || r.form_type}
                 </span>
-                {r.form_type === "trial" &&
-                  bookingsKnown &&
-                  !bookedRegIds.has(r.id) && (
-                    <span
-                      className="ml-1 inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                      title="Probă rezervată, dar fără interval orar ales — necesită contactare"
-                    >
-                      Fără interval
-                    </span>
-                  )}
+                {/* has_booking comes with the list (admin-registrations):
+                    false only when the server looked and found no booking. */}
+                {r.form_type === "trial" && r.has_booking === false && (
+                  <span
+                    className="ml-1 inline-flex px-2 py-0.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                    title="Probă fără interval orar ales — necesită contactare"
+                  >
+                    Fără interval
+                  </span>
+                )}
                 <p className="text-xs text-muted-foreground mt-1.5 space-x-1">
                   {[
                     registrationFormatLabel(r),

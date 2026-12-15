@@ -88,10 +88,13 @@ const ManualStudentForm = ({ onAdded }: { onAdded?: () => void }) => {
       c.teaching_language === "en" ? "engleză" : "română"
     } · start ${c.start_date}`;
 
-  const save = async () => {
+  const save = async (force = false) => {
     setSaving(true);
     try {
-      const { data, error } = await invokeAdmin<{ error?: string }>({
+      const { data, error } = await invokeAdmin<{
+        error?: string;
+        code?: string;
+      }>({
         action: "add_manual_registration",
         name: f.name,
         phone: f.phone,
@@ -101,8 +104,19 @@ const ManualStudentForm = ({ onAdded }: { onAdded?: () => void }) => {
         paid: f.paid === "yes",
         payment_method: f.paid === "yes" ? f.payment_method : null,
         notes: f.notes,
+        ...(force ? { force: true } : {}),
       });
       if (error) throw error;
+      // A full group: the owner may still add them (over capacity).
+      if (data?.code === "cohort_full" && !force) {
+        if (
+          window.confirm(
+            `${data.error} Îl adaugi oricum? Grupa va fi peste capacitate.`,
+          )
+        )
+          await save(true);
+        return;
+      }
       if (data?.error) throw new Error(data.error);
       toast({ title: `${f.name} a fost adăugat(ă) în grupă` });
       setF(empty);
@@ -284,7 +298,7 @@ const ManualStudentForm = ({ onAdded }: { onAdded?: () => void }) => {
           </div>
           <Button
             className="mt-4"
-            onClick={save}
+            onClick={() => void save()}
             disabled={
               saving ||
               !f.name.trim() ||
