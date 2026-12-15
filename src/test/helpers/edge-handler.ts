@@ -84,9 +84,11 @@ export function loadEdgeHandler(
       // the billing dates (`group-billing-timing.ts`), which subscription
       // statuses are live (`subscription-status.ts`) and the trial card
       // rule (`trial-card.ts`, its Stripe calls go through the stubbed SDK),
-      // and the catch-up fee rules (`catch-up-fee.ts`).
+      // the catch-up fee rules (`catch-up-fee.ts`), the per-charge refund
+      // ledger (`refund-ledger.ts`) and closing open Stripe payments
+      // (`stripe-close.ts`, through the stubbed SDK).
       if (
-        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months|billing-timing)|month-payment|credit|early-start|money-received|subscription-status|trial-card|catch-up-fee)\.ts$/.test(
+        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months|billing-timing)|month-payment|credit|early-start|money-received|subscription-status|trial-card|catch-up-fee|refund-ledger|stripe-close)\.ts$/.test(
           name,
         )
       )

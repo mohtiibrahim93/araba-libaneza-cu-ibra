@@ -115,7 +115,9 @@ describe("late failure events never overwrite settled money", () => {
     });
     const w = out.writes.find((x) => x.table === "registrations")!;
     expect(w.patch).toEqual({ payment_status: "failed" });
-    expect(w.filters).toContain('payment_status not in ("paid","refunded")');
+    expect(w.filters).toContain(
+      'payment_status not in ("paid","refunded","free","card_saved")',
+    );
   });
 
   it("an expired or failed Checkout session does the same", async () => {
@@ -130,7 +132,7 @@ describe("late failure events never overwrite settled money", () => {
       });
       expect(
         out.writes.find((x) => x.table === "registrations")!.filters,
-      ).toContain('payment_status not in ("paid","refunded")');
+      ).toContain('payment_status not in ("paid","refunded","free","card_saved")');
     }
   });
 });
@@ -157,9 +159,15 @@ describe("invoice.payment_failed checks the invoice as it is now", () => {
       },
       { invoices: { retrieve: async () => ({ id: "in_1", status: "open" }) } },
     );
-    const w = out.writes.find((x) => x.table === "registrations")!;
-    expect(w.patch).toEqual({ payment_status: "past_due" });
-    expect(w.filters).toContain("payment_status!=refunded");
+    const regs = out.writes.filter((x) => x.table === "registrations");
+    // A paying student lapses into past_due; a first invoice never paid
+    // (default_incomplete, declined at sign-up) is a failed attempt (A6).
+    expect(regs[0]!.patch).toEqual({ payment_status: "past_due" });
+    expect(regs[0]!.filters).toContain("payment_status=paid");
+    expect(regs[1]!.patch).toEqual({ payment_status: "failed" });
+    expect(regs[1]!.filters).toContain(
+      'payment_status not in ("paid","past_due","refunded","free","card_saved")',
+    );
   });
 });
 
