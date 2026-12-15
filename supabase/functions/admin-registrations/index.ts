@@ -76,6 +76,8 @@ import {
   type CatchUpAction,
 } from "../_shared/catch-up-fee.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
+import { isClosedLeadStatus } from "../_shared/lead-segment.ts";
+import { holdsSeat } from "../_shared/cohort-seat.ts";
 import {
   bucharestToday,
   groupMonths,
@@ -940,75 +942,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ data });
     }
 
-    if (action === "upsert_manual_signup") {
-      const { id: msId, form_type, level, format, source, count, note } = body;
-      if (form_type !== "group" && form_type !== "kids") {
-        return jsonResponse({ error: "Tip curs invalid" });
-      }
-      if (format != null && format !== "fizic" && format !== "online") {
-        return jsonResponse({ error: "Format invalid" });
-      }
-      const n = Number(count);
-      if (!Number.isInteger(n) || n < 0 || n > 1000) {
-        return jsonResponse({ error: "Număr invalid (0–1000)" });
-      }
-      if (
-        typeof source !== "string" ||
-        source.trim().length === 0 ||
-        source.length > 40
-      ) {
-        return jsonResponse({ error: "Sursă invalidă" });
-      }
-      // Auto-attach group manual signups to the level+format's single active
-      // cohort so they count on the cohort card too, not just the level badge.
-      // Ambiguous (0 or 2+ matching cohorts) → left unattached; counts at level.
-      let cohortId: string | null = null;
-      const rowLevel = form_type === "kids" ? null : level || null;
-      const rowFormat = form_type === "kids" ? null : format || null;
-      if (form_type === "group" && rowLevel && rowFormat) {
-        const { data: matching } = await supabase
-          .from("group_cohorts")
-          .select("id")
-          .eq("form_type", "group")
-          .eq("level", rowLevel)
-          .eq("format", rowFormat)
-          .eq("is_active", true);
-        if (matching && matching.length === 1) cohortId = matching[0].id;
-      }
-      const row = {
-        form_type,
-        level: rowLevel,
-        format: rowFormat,
-        cohort_id: cohortId,
-        source: source.trim(),
-        count: n,
-        note:
-          note != null && typeof note === "string" ? note.slice(0, 500) : null,
-        updated_at: new Date().toISOString(),
-      };
-      let result;
-      if (typeof msId === "string" && msId) {
-        result = await supabase
-          .from("manual_signups")
-          .update(row)
-          .eq("id", msId)
-          .select(
-            "id, form_type, level, format, source, count, note, updated_at",
-          )
-          .single();
-      } else {
-        result = await supabase
-          .from("manual_signups")
-          .insert(row)
-          .select(
-            "id, form_type, level, format, source, count, note, updated_at",
-          )
-          .single();
-      }
-      if (result.error) throw result.error;
-      return jsonResponse({ success: true, data: result.data });
-    }
-
     if (action === "delete_manual_signup") {
       const { id: msId } = body;
       if (typeof msId !== "string" || !msId)
@@ -1482,9 +1415,8 @@ Deno.serve(async (req) => {
             // A student who left the group ("Retras") owes nothing more.
             if (r.canceled_at) continue;
             if (
-              ["incomplete", "no_response", "not_suitable", "spam"].includes(
-                r.lead_status as string,
-              )
+              r.lead_status === "incomplete" ||
+              isClosedLeadStatus(r.lead_status as string | null)
             )
               continue;
             const level = String(c.level ?? r.level ?? "A1").toUpperCase();
@@ -1557,13 +1489,8 @@ Deno.serve(async (req) => {
       if (cErr) throw cErr;
       if (!target || target.form_type !== "group")
         return jsonResponse({ error: "Grupa nu a fost găsită." }, 404);
-      const takesSeat =
-        !reg.canceled_at &&
-        reg.payment_status !== "refunded" &&
-        (reg.payment_status === "paid" ||
-          reg.payment_status === "free" ||
-          reg.lead_status === "qualified" ||
-          reg.lead_status === "converted");
+      // One seat rule (_shared/cohort-seat.ts), the SQL count's.
+      const takesSeat = holdsSeat(reg);
       if (takesSeat && target.max_seats && body.force !== true) {
         const { data: taken, error: tErr } = await supabase.rpc(
           "cohort_seats_taken",
@@ -1615,10 +1542,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ data });
     }
 
-    // A student added by hand (WhatsApp, TikTok, a phone call…): a real
-    // registration in the exact group, so they take a seat, show in the list
-    // and get the group's emails. Paid → converted; not paid yet → qualified
-    // (both hold a place — see get_cohort_signup_counts).
     // "Retras" (owner, 13 Nov 2026): a student who left a group. The seat is
     // freed (cohort_seats_taken skips canceled_at) and nothing more is owed.
     // No refund is made and no email is sent; undoing it puts the student
@@ -1675,6 +1598,11 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true });
     }
 
+    // A student added by hand (WhatsApp, TikTok, a phone call…): a real
+    // registration in the exact group, so they take a seat, show in the list
+    // and get the group's emails. Paid → converted; not paid yet → qualified
+    // (both hold a place — _shared/cohort-seat.ts). A full group is refused
+    // unless the owner confirms (force), like move_to_cohort.
     if (action === "add_manual_registration") {
       const MANUAL_SOURCES = [
         "whatsapp",
@@ -1720,10 +1648,24 @@ Deno.serve(async (req) => {
       }
       const { data: cohort } = await supabase
         .from("group_cohorts")
-        .select("id, form_type, level, format, teaching_language")
+        .select("id, form_type, level, format, teaching_language, max_seats")
         .eq("id", mCohort)
         .maybeSingle();
       if (!cohort) return jsonResponse({ error: "Grupa nu există" });
+      // Paid → converted, unpaid → qualified: either way the new row holds a
+      // seat, so check the group has one first.
+      if (cohort.max_seats && body.force !== true) {
+        const { data: taken, error: tErr } = await supabase.rpc(
+          "cohort_seats_taken",
+          { p_cohort: cohort.id },
+        );
+        if (tErr) throw tErr;
+        if (Number(taken ?? 0) >= cohort.max_seats)
+          return jsonResponse({
+            error: `Grupa e plină (${taken}/${cohort.max_seats}).`,
+            code: "cohort_full",
+          });
+      }
       const now = new Date().toISOString();
       const { data, error } = await supabase
         .from("registrations")
@@ -1755,6 +1697,18 @@ Deno.serve(async (req) => {
         .select("id")
         .single();
       if (error) throw error;
+      await supabase.from("audit_logs").insert({
+        actor: callerEmail!,
+        action: "add_manual_registration",
+        registration_id: data.id,
+        details: {
+          cohort_id: cohort.id,
+          source: mSource,
+          paid: isPaid,
+          ...(isPaid ? { method } : {}),
+          forced: body.force === true,
+        },
+      });
       return jsonResponse({ success: true, data });
     }
 
@@ -1934,14 +1888,14 @@ Deno.serve(async (req) => {
         ) {
           const { data: regs } = await supabase
             .from("registrations")
-            .select("id, name, email, language, teaching_language")
+            .select(
+              "id, name, email, language, teaching_language, lead_status, payment_status, canceled_at",
+            )
             .eq("cohort_id", cId)
-            .not("email", "is", null)
-            // The students who hold a place — the same rule as the seat count
-            // (get_cohort_signup_counts): qualified or converted, not refunded.
-            .in("lead_status", ["qualified", "converted"])
-            .is("refunded_at", null);
-          for (const r of regs ?? []) {
+            .not("email", "is", null);
+          // The students who hold a place — the seat count's rule
+          // (_shared/cohort-seat.ts, as cohort_seats_taken).
+          for (const r of (regs ?? []).filter(holdsSeat)) {
             const lang =
               (r.teaching_language || r.language) === "en" ? "en" : "ro";
             const startDateLabel = data.start_date
@@ -4042,7 +3996,7 @@ Deno.serve(async (req) => {
       // spam) is not chased for money either. Their registration stays where it
       // is, so a later request from them can be read against it. Filtered here
       // rather than in SQL: lead_status may be NULL, and NOT IN drops NULLs.
-      const DROPPED_LEADS = ["no_response", "not_suitable", "spam"];
+      // The rule is the Închise tab's (_shared/lead-segment.ts).
       // Group students: owing when a month due so far is neither paid nor
       // granted (_shared/group-months.ts), the rule the student sheet and the
       // group cards use. A paid first month no longer hides an unpaid third.
@@ -4051,7 +4005,7 @@ Deno.serve(async (req) => {
         staleAfter,
       });
       const owing = [...(unpaid ?? []), ...groupOwing]
-        .filter((r) => !DROPPED_LEADS.includes(r.lead_status as string))
+        .filter((r) => !isClosedLeadStatus(r.lead_status as string | null))
         .sort(
           (x, y) =>
             Date.parse(x.created_at as string) -
@@ -5203,8 +5157,10 @@ Deno.serve(async (req) => {
         .update({ whatsapp_sent_at: clear ? null : new Date().toISOString() })
         .eq("id", id)
         .select("id, whatsapp_sent_at")
-        .single();
+        .maybeSingle();
       if (error) throw error;
+      if (!data)
+        return jsonResponse({ error: "Înscrierea nu a fost găsită" }, 404);
       return jsonResponse({ success: true, data });
     }
 
@@ -5214,8 +5170,10 @@ Deno.serve(async (req) => {
         .from("registrations")
         .select("id, name, email, form_type")
         .eq("id", id)
-        .single();
+        .maybeSingle();
       if (regError) throw regError;
+      if (!reg)
+        return jsonResponse({ error: "Înscrierea nu a fost găsită" }, 404);
       if (!reg.email) return jsonResponse({ error: "Lead-ul nu are email" });
 
       const templateByForm: Record<string, string> = {
@@ -5613,15 +5571,12 @@ Deno.serve(async (req) => {
       return jsonResponse({ success: true, until });
     }
 
-    // Money received outside Stripe (cash or bank transfer), marked by the
-    // owner from Acasă. payment_status tracks the money, and the money has
-    // arrived, so it becomes "paid", with how it was paid. Never over a
-    // registration already paid or refunded.
-    // A group course paid to the owner in cash or by transfer (owner, 1 Nov
-    // 2026): one month, or the whole course with its -15%, and the amount
-    // received. One row in registration_payments per payment; months_paid
-    // advances like a Stripe subscription's would. The amount is what the
-    // owner typed, prefilled from the price table by the panel.
+    // A group course paid to the owner outside Stripe (owner, 1 Nov 2026):
+    // one or more months ("month"), or the whole course ("full"), and the
+    // amount received. One row in registration_payments per payment;
+    // months_paid becomes the months covered (_shared/group-months.ts). The
+    // amount is what the owner typed, prefilled from the price table by the
+    // panel.
     // kind "credit" (owner, 2 Nov 2026): a month given by private agreement,
     // e.g. carried over from a previous course. It covers one month and no
     // money moves: amount 0, method "credit", and payment_status is left as it
@@ -5811,6 +5766,11 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Money received outside Stripe (cash or bank transfer), marked by the
+    // owner from Acasă. payment_status tracks the money, and the money has
+    // arrived, so it becomes "paid", with how it was paid, and the lead
+    // "converted" (written to lead_status_history). Never over a
+    // registration already paid or refunded.
     if (action === "mark_paid_offline") {
       const method =
         body.method === "cash" || body.method === "transfer"
@@ -5819,6 +5779,12 @@ Deno.serve(async (req) => {
       if (typeof id !== "string" || !method)
         return jsonResponse({ error: "Alege cash sau transfer." }, 400);
       const paidAt = new Date().toISOString();
+      // Read first: the status change goes to lead_status_history.
+      const { data: before } = await supabase
+        .from("registrations")
+        .select("lead_status")
+        .eq("id", id)
+        .maybeSingle();
       const { data, error } = await supabase
         .from("registrations")
         .update({
@@ -5838,6 +5804,22 @@ Deno.serve(async (req) => {
           { error: "Înscrierea e deja plătită sau nu mai există." },
           409,
         );
+      const previousLead = before?.lead_status || "new";
+      if (previousLead !== "converted") {
+        const { error: historyError } = await supabase
+          .from("lead_status_history")
+          .insert({
+            registration_id: id,
+            previous_status: previousLead,
+            new_status: "converted",
+            changed_by: callerEmail!,
+          });
+        if (historyError)
+          console.error(
+            "[admin-registrations] mark_paid_offline history failed",
+            historyError,
+          );
+      }
       await supabase.from("audit_logs").insert({
         actor: callerEmail!,
         action: "mark_paid_offline",
@@ -5879,7 +5861,10 @@ Deno.serve(async (req) => {
     }
 
     if (action === "update_status") {
+      // Every LeadStatus the list offers, "incomplete" included: the owner
+      // can set it, and Undo can put a row back to it.
       const ALLOWED_LEAD_STATUSES = [
+        "incomplete",
         "new",
         "contacted",
         "qualified",
@@ -5899,18 +5884,22 @@ Deno.serve(async (req) => {
         .from("registrations")
         .select("lead_status")
         .eq("id", id)
-        .single();
+        .maybeSingle();
 
       if (existingError) throw existingError;
+      if (!existing)
+        return jsonResponse({ error: "Înscrierea nu a fost găsită" }, 404);
 
       const { data, error } = await supabase
         .from("registrations")
         .update({ lead_status })
         .eq("id", id)
         .select("*")
-        .single();
+        .maybeSingle();
 
       if (error) throw error;
+      if (!data)
+        return jsonResponse({ error: "Înscrierea nu a fost găsită" }, 404);
 
       if ((existing?.lead_status || "new") !== lead_status) {
         const { error: historyError } = await supabase
@@ -5919,7 +5908,7 @@ Deno.serve(async (req) => {
             registration_id: id,
             previous_status: existing?.lead_status || "new",
             new_status: lead_status,
-            changed_by: "admin",
+            changed_by: callerEmail!,
           });
 
         if (historyError) throw historyError;
@@ -7265,9 +7254,11 @@ Deno.serve(async (req) => {
         .select("*")
         .eq("id", id)
         .eq("form_type", "private")
-        .single();
+        .maybeSingle();
 
       if (registrationError) throw registrationError;
+      if (!registration)
+        return jsonResponse({ error: "Lead-ul nu a fost găsit" }, 404);
 
       const { data: history, error: historyError } = await supabase
         .from("lead_status_history")
@@ -7445,8 +7436,29 @@ Deno.serve(async (req) => {
       }
     }
 
+    // has_booking: the registration has a lesson booked that was not
+    // cancelled. The list's "Fără interval" badge reads it, instead of the
+    // latest 500 bookings fetched once by the browser.
+    if (data?.length) {
+      const booked = new Set<string>();
+      const ids = data.map((r) => r.id as string);
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const result = await supabase
+          .from("bookings")
+          .select("registration_id, status")
+          .in("registration_id", ids.slice(offset, offset + 100));
+        if (result.error) throw result.error;
+        for (const b of result.data ?? [])
+          if (b.registration_id && b.status !== "cancelled")
+            booked.add(b.registration_id);
+      }
+      for (const r of data)
+        (r as Record<string, unknown>).has_booking = booked.has(r.id);
+    }
+
     // Duplicate indicator: how many registrations share each email (spec
-    // §3.3 — surfaced to the admin, never auto-merged).
+    // §3.3 — surfaced to the admin, never auto-merged). Incomplete rows are
+    // counted on purpose: the owner uses ×N to spot an abandoned duplicate.
     if (data) {
       const emailCounts = new Map<string, number>();
       for (const r of data) {
