@@ -8,7 +8,11 @@ import { loadEdgeHandler } from "./helpers/edge-handler";
  * money counts; the subscription is found in either Stripe API shape.
  * The real handler, with Stripe and the database stubbed.
  */
-type Write = { table: string; patch: Record<string, unknown>; filters: string[] };
+type Write = {
+  table: string;
+  patch: Record<string, unknown>;
+  filters: string[];
+};
 type Recorded = { registrationId: string; refs: string[]; covers: string };
 type RecordedPayment = { ref: string; months?: number; startsAtMonth?: number };
 
@@ -115,7 +119,11 @@ const signupInvoice = (over: Record<string, unknown> = {}) => ({
   parent: {
     subscription_details: {
       subscription: "sub_1",
-      metadata: { billing: "course_start", first_month: "1", signup_months: "1" },
+      metadata: {
+        billing: "course_start",
+        first_month: "1",
+        signup_months: "1",
+      },
     },
   },
   ...over,
@@ -172,7 +180,11 @@ describe("invoice.paid, billing that follows the course", () => {
       parent: {
         subscription_details: {
           subscription: "sub_1",
-          metadata: { billing: "course_start", first_month: "1", signup_months: "2" },
+          metadata: {
+            billing: "course_start",
+            first_month: "1",
+            signup_months: "2",
+          },
         },
       },
     });
@@ -267,7 +279,11 @@ describe("a late joiner pays from month 1 (owner, 2 Dec 2026)", () => {
       parent: {
         subscription_details: {
           subscription: "sub_1",
-          metadata: { billing: "course_start", first_month: "3", signup_months: "1" },
+          metadata: {
+            billing: "course_start",
+            first_month: "3",
+            signup_months: "1",
+          },
         },
       },
     });
@@ -277,7 +293,11 @@ describe("a late joiner pays from month 1 (owner, 2 Dec 2026)", () => {
       { updated: [{ id: "r1", form_type: "group" }] },
     );
     expect(out.paid).toEqual([
-      expect.objectContaining({ ref: "in_signup", months: 1, startsAtMonth: 3 }),
+      expect.objectContaining({
+        ref: "in_signup",
+        months: 1,
+        startsAtMonth: 3,
+      }),
     ]);
   });
 });
@@ -294,7 +314,11 @@ const monthInvoice = (id: string, created: number) => ({
   parent: {
     subscription_details: {
       subscription: "sub_1",
-      metadata: { billing: "course_start", first_month: "3", signup_months: "1" },
+      metadata: {
+        billing: "course_start",
+        first_month: "3",
+        signup_months: "1",
+      },
     },
   },
 });
@@ -305,7 +329,11 @@ const lateSignup = signupInvoice({
   parent: {
     subscription_details: {
       subscription: "sub_1",
-      metadata: { billing: "course_start", first_month: "3", signup_months: "1" },
+      metadata: {
+        billing: "course_start",
+        first_month: "3",
+        signup_months: "1",
+      },
     },
   },
 });
@@ -436,9 +464,7 @@ describe("hosted Checkout: the subscription's end date", () => {
       // The claim is released: the retry is processed, not skipped.
       expect(out.deletes).toEqual(["stripe_events:id=evt11"]);
       // Nothing half-recorded: the retry does it all.
-      expect(out.writes.filter((w) => w.table === "registrations")).toEqual(
-        [],
-      );
+      expect(out.writes.filter((w) => w.table === "registrations")).toEqual([]);
     }
   });
 

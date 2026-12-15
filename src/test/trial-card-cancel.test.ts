@@ -167,7 +167,11 @@ describe("whether the card is still needed", () => {
           },
         ],
         registrations: [
-          { id: "t0", payment_status: "card_saved", no_show_fee_status: "paid" },
+          {
+            id: "t0",
+            payment_status: "card_saved",
+            no_show_fee_status: "paid",
+          },
         ],
       }),
     ).toBeNull();
@@ -175,9 +179,9 @@ describe("whether the card is still needed", () => {
 
   it("when a sign-up is unpaid or being paid", () => {
     for (const payment_status of ["unpaid", "pending"])
-      expect(
-        need({ registrations: [{ id: "g1", payment_status }] }),
-      ).toBe("unpaid_registration");
+      expect(need({ registrations: [{ id: "g1", payment_status }] })).toBe(
+        "unpaid_registration",
+      );
   });
 
   it("when a card subscription is live, in the database or in Stripe", () => {
@@ -245,10 +249,19 @@ const booking = {
 };
 const tables = () => ({
   bookings: [
-    { id: "b1", status: "cancelled", end_at: "2026-12-05T11:00:00Z", event_type_slug: "trial" },
+    {
+      id: "b1",
+      status: "cancelled",
+      end_at: "2026-12-05T11:00:00Z",
+      event_type_slug: "trial",
+    },
   ],
   registrations: [
-    { id: "t1", payment_status: "card_saved", stripe_session_id: "cs_test_setup" },
+    {
+      id: "t1",
+      payment_status: "card_saved",
+      stripe_session_id: "cs_test_setup",
+    },
   ],
 });
 
@@ -278,9 +291,9 @@ describe("removing the card after a free cancellation", () => {
       event_type_slug: "paid",
     });
     const stripe = fakeStripe();
-    expect(await removeTrialCardIfUnneeded(fakeDb(t), stripe, booking, NOW)).toBe(
-      "kept",
-    );
+    expect(
+      await removeTrialCardIfUnneeded(fakeDb(t), stripe, booking, NOW),
+    ).toBe("kept");
     expect(stripe.detached).toEqual([]);
   });
 
@@ -297,7 +310,9 @@ describe("removing the card after a free cancellation", () => {
       /const freeTrial =\s*!internalCall\(req\) &&\s*isFreeTrialCancellation\(\{/,
     );
     expect(src).toContain("lateByStudent,");
-    expect(src).toMatch(/if \(freeTrial\) \{[\s\S]*removeTrialCardIfUnneeded\(/);
+    expect(src).toMatch(
+      /if \(freeTrial\) \{[\s\S]*removeTrialCardIfUnneeded\(/,
+    );
     expect(src).toContain(
       'card === "removed" ? "nothing_card_removed" : "nothing"',
     );
@@ -321,7 +336,9 @@ describe("removing the card after a free cancellation", () => {
     const page = read("src/pages/BookingManage.tsx");
     expect(page).not.toContain("confirm(t.manageConfirmCancel)");
     expect(page).toContain("onClick={() => setCancelAsk(true)}");
-    expect(page).toContain("<AlertDialogTitle>{t.manageConfirmCancel}</AlertDialogTitle>");
+    expect(page).toContain(
+      "<AlertDialogTitle>{t.manageConfirmCancel}</AlertDialogTitle>",
+    );
     const i18n = read("src/lib/i18n.tsx");
     expect(i18n).toContain('manageCancelKeep: "Înapoi, păstrez programarea"');
     expect(i18n).toContain('manageCancelKeep: "Back, keep my booking"');
@@ -373,7 +390,9 @@ describe("who cancels decides whether the card goes", () => {
     const handler = loadEdgeHandler(
       "supabase/functions/booking-manage/index.ts",
       {
-        "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+        "https://esm.sh/@supabase/supabase-js@2.57.2": {
+          createClient: () => db,
+        },
         "https://esm.sh/stripe@18.5.0": { default: class {} },
         "../_shared/booking.ts": {
           json: (body: unknown, status = 200) =>
@@ -420,7 +439,11 @@ describe("who cancels decides whether the card goes", () => {
           ...(asOwner ? { body: JSON.stringify({ by: "admin" }) } : {}),
         },
       ),
-    ).then(async (res) => ({ status: res.status, body: await res.json(), removals }));
+    ).then(async (res) => ({
+      status: res.status,
+      body: await res.json(),
+      removals,
+    }));
   }
 
   it("the student's own free cancellation removes the saved card", async () => {
@@ -489,7 +512,12 @@ describe("the Stripe customer is found whatever the case of the address", () => 
   it("an address already in lowercase is searched once", async () => {
     const stripe = caseStripe("student@example.test");
     expect(
-      await removeTrialCardIfUnneeded(fakeDb(noSession()), stripe, booking, NOW),
+      await removeTrialCardIfUnneeded(
+        fakeDb(noSession()),
+        stripe,
+        booking,
+        NOW,
+      ),
     ).toBe("removed");
     expect(stripe.searched).toEqual(["student@example.test"]);
   });

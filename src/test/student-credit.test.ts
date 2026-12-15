@@ -175,7 +175,9 @@ describe("the tables", () => {
       "kind text not null check (kind in ('group', 'private', 'transfer', 'refund'))",
     );
     // What is left is worked out, never stored: no column holds it.
-    expect(sql).not.toMatch(/^\s*(remaining|balance)\w*\s+(numeric|integer|int)/im);
+    expect(sql).not.toMatch(
+      /^\s*(remaining|balance)\w*\s+(numeric|integer|int)/im,
+    );
   });
 
   it("are for the server only", () => {

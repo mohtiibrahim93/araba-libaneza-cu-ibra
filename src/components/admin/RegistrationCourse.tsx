@@ -82,9 +82,7 @@ export default function RegistrationCourse({
     <div className="mt-1.5 space-y-1 text-xs">
       {c ? (
         <>
-          <p className="font-semibold">
-            {cohortAdminTitle(c)}
-          </p>
+          <p className="font-semibold">{cohortAdminTitle(c)}</p>
           <p>
             Start: {courseDate(c.start_date)} ·{" "}
             {cohortStatusLabels[c.status] ?? c.status}

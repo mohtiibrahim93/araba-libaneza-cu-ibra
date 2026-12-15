@@ -8,7 +8,8 @@ import { resolve } from "node:path";
  * getting "your seat is waiting" emails. A move request keeps the seat.
  */
 const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
-const MIGRATION = "supabase/migrations/20261129140000_free_seat_on_withdrawal.sql";
+const MIGRATION =
+  "supabase/migrations/20261129140000_free_seat_on_withdrawal.sql";
 
 describe("the seat count (database)", () => {
   const sql = read(MIGRATION);
@@ -19,7 +20,9 @@ describe("the seat count (database)", () => {
 
   it("is the newest definition of cohort_seats_taken", () => {
     const files = readdirSync(resolve(process.cwd(), "supabase/migrations"))
-      .filter((f) => /cohort_seats_taken/i.test(read(`supabase/migrations/${f}`)))
+      .filter((f) =>
+        /cohort_seats_taken/i.test(read(`supabase/migrations/${f}`)),
+      )
       .filter((f) =>
         /create or replace function public\.cohort_seats_taken/i.test(
           read(`supabase/migrations/${f}`),
@@ -94,21 +97,30 @@ function fakeDb(tables: Record<string, Row[]>) {
     let pending: Row | null = null;
     const q: Record<string, unknown> = {
       select: () => q,
-      eq: (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), q),
+      eq: (k: string, v: unknown) => (
+        (rows = rows.filter((r) => r[k] === v)),
+        q
+      ),
       is: (k: string, v: unknown) => (
-        (rows = rows.filter((r) => (r[k] ?? null) === v)), q
+        (rows = rows.filter((r) => (r[k] ?? null) === v)),
+        q
       ),
       in: (k: string, vs: unknown[]) => (
-        (rows = rows.filter((r) => vs.includes(r[k]))), q
+        (rows = rows.filter((r) => vs.includes(r[k]))),
+        q
       ),
       not: (k: string, _op: string, list: string) => {
         const vals = list.replace(/[()"]/g, "").split(",");
         rows = rows.filter((r) => !vals.includes(r[k] as string));
         return q;
       },
-      gt: (k: string, v: string) => ((rows = rows.filter((r) => (r[k] as string) > v)), q),
+      gt: (k: string, v: string) => (
+        (rows = rows.filter((r) => (r[k] as string) > v)),
+        q
+      ),
       lte: (k: string, v: string) => (
-        (rows = rows.filter((r) => (r[k] as string) <= v)), q
+        (rows = rows.filter((r) => (r[k] as string) <= v)),
+        q
       ),
       update: (p: Row) => ((pending = p), q),
       insert: async () => ({ error: null }),
@@ -150,7 +162,13 @@ describe("seat hold emails", () => {
     sent.length = 0;
     const { processGroupHolds } = (await import(
       /* @vite-ignore */ groupHoldsPath
-    )) as { processGroupHolds: (db: unknown, s: unknown, n: Date) => Promise<{ reminded: number }> };
+    )) as {
+      processGroupHolds: (
+        db: unknown,
+        s: unknown,
+        n: Date,
+      ) => Promise<{ reminded: number }>;
+    };
     const db = fakeDb({
       registrations: [
         reg("paying"),
@@ -168,7 +186,9 @@ describe("seat hold emails", () => {
         },
         { registration_id: "moving", kind: "transfer", handled_at: null },
       ],
-      group_cohorts: [{ id: "c1", level: "A1", format: "online", start_date: "2027-01-09" }],
+      group_cohorts: [
+        { id: "c1", level: "A1", format: "online", start_date: "2027-01-09" },
+      ],
     });
     const result = await processGroupHolds(db, null, now);
     expect(result.reminded).toBe(2);

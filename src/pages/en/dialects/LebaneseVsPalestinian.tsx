@@ -50,13 +50,12 @@ const LebaneseVsPalestinian = () => (
       Lebanese and Palestinian are <strong>two varieties of Levantine</strong>{" "}
       (shami): Lebanese belongs to the northern group, Palestinian to the
       southern one. The same <em>b-</em> prefix for the present, the same{" "}
-      <em>baddi / biddi</em> for "I want", the same pronouns, the same
-      negation frame. The audible difference sits in three places:
-      Palestinian often adds the <em>-sh</em> suffix to negation (
-      <em>ma baʿrafsh</em>), it does not raise ā towards ē (so{" "}
-      <em>kān</em>, not <em>kēn</em>), and its loanword layer is Turkish,
-      English and — in Israel and the territories — Hebrew, rather than
-      French.
+      <em>baddi / biddi</em> for "I want", the same pronouns, the same negation
+      frame. The audible difference sits in three places: Palestinian often adds
+      the <em>-sh</em> suffix to negation (<em>ma baʿrafsh</em>), it does not
+      raise ā towards ē (so <em>kān</em>, not <em>kēn</em>), and its loanword
+      layer is Turkish, English and — in Israel and the territories — Hebrew,
+      rather than French.
     </p>
 
     <h2>Side by side</h2>
@@ -74,11 +73,7 @@ const LebaneseVsPalestinian = () => (
           "Glottal stop: ʾalb ('heart').",
           "Glottal stop in cities; a hard k in village speech; a softer k, towards č, in the south of the area and in Gaza.",
         ],
-        [
-          "The vowel ā",
-          "Closes towards ē (imāla): kēn.",
-          "Stays open: kān.",
-        ],
+        ["The vowel ā", "Closes towards ē (imāla): kēn.", "Stays open: kān."],
         [
           "Negation",
           "Usually bare ma: ma baʿrif.",
@@ -100,11 +95,7 @@ const LebaneseVsPalestinian = () => (
           "Rising, sing-song, recognised at once.",
           "Flatter than Lebanese.",
         ],
-        [
-          "Mutual understanding",
-          "—",
-          "Very good; a few words to adjust.",
-        ],
+        ["Mutual understanding", "—", "Very good; a few words to adjust."],
       ]}
     />
 
@@ -139,31 +130,30 @@ const LebaneseVsPalestinian = () => (
     <h2>Palestinian is not one accent</h2>
     <p>
       Urban speech — Jerusalem, Ramallah, Nablus, Haifa — is the closest to
-      Lebanese and to the Syrian of Damascus: the same glottal stop for ق,
-      the same register. Village speech brings ق back as a hard <em>k</em>,
-      and in the southern part of the area and in Gaza a <em>k</em> comes out
-      softer, towards <em>č</em>. On top of that sits the local loanword
-      layer: Turkish from the Ottoman centuries, English from the mandate and
-      from school, Hebrew from daily contact. For a learner the consequence
-      is simple: you build a Levantine base and adjust the vocabulary to
-      your family's area.
+      Lebanese and to the Syrian of Damascus: the same glottal stop for ق, the
+      same register. Village speech brings ق back as a hard <em>k</em>, and in
+      the southern part of the area and in Gaza a <em>k</em> comes out softer,
+      towards <em>č</em>. On top of that sits the local loanword layer: Turkish
+      from the Ottoman centuries, English from the mandate and from school,
+      Hebrew from daily contact. For a learner the consequence is simple: you
+      build a Levantine base and adjust the vocabulary to your family's area.
     </p>
 
     <h2>Where the border fades</h2>
     <p>
-      Southern Lebanon shares features with northern Palestine: a less
-      sing-song intonation, some words in common. A state border is not a
-      linguistic line — dialects mix on both sides of every one of them. The
-      map of the Levantine zones, with its sources, is in the{" "}
+      Southern Lebanon shares features with northern Palestine: a less sing-song
+      intonation, some words in common. A state border is not a linguistic line
+      — dialects mix on both sides of every one of them. The map of the
+      Levantine zones, with its sources, is in the{" "}
       <Link to="/en/arabic-dialects-guide">Arabic dialects guide</Link>.
     </p>
 
     <h2>What this means for you</h2>
     <ul>
       <li>
-        <strong>Family or a partner from Palestine</strong> → a Lebanese
-        course serves you directly; the few local words are corrected along
-        the way, and the accent is tuned in{" "}
+        <strong>Family or a partner from Palestine</strong> → a Lebanese course
+        serves you directly; the few local words are corrected along the way,
+        and the accent is tuned in{" "}
         <Link to="/en/arabic-tutor">1-on-1 lessons</Link>.
       </li>
       <li>
@@ -185,8 +175,9 @@ const LebaneseVsPalestinian = () => (
 
     <h2>First step</h2>
     <p>
-      Everything is written in <Link to="/en/blog/ce-este-arabizi">Arabizi</Link>
-      , so you speak from the first lesson; the free material is in the{" "}
+      Everything is written in{" "}
+      <Link to="/en/blog/ce-este-arabizi">Arabizi</Link>, so you speak from the
+      first lesson; the free material is in the{" "}
       <Link to="/en/blog/lebanese-arabic-learning-resources">
         resources article
       </Link>

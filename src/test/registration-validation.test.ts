@@ -182,11 +182,11 @@ describe("GA4 conversions", () => {
     // language is what decides which cohorts they can join — group_cohorts
     // carries a teaching_language and the picker filters on it. The trial form
     // shipped without this, so its leads arrived unattributable.
-    const inserts = [
-      "src/components/RegistrationFormSection.tsx",
-    ];
+    const inserts = ["src/components/RegistrationFormSection.tsx"];
     // The trial hook sends the language to the edge function, which writes it.
-    expect(read("src/hooks/useTrialRegistration.ts")).toMatch(/language:\s*lang\b/);
+    expect(read("src/hooks/useTrialRegistration.ts")).toMatch(
+      /language:\s*lang\b/,
+    );
     const server = read("supabase/functions/trial-registration/index.ts");
     expect(server).toContain('from("registrations").insert(');
     expect(server).toMatch(/\blanguage,\n/);

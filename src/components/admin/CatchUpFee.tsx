@@ -133,8 +133,7 @@ export default function CatchUpFee({
               : `${row.name}: recuperare plătită (${CATCH_UP_FEE_LEI} lei, ${MONTH_METHOD_LABELS[method!]})`,
       });
       // Saved, but a card payment the student opened could not be closed.
-      if (data.warning)
-        toast({ title: data.warning, variant: "destructive" });
+      if (data.warning) toast({ title: data.warning, variant: "destructive" });
       onDone?.();
     } catch (err) {
       toast({

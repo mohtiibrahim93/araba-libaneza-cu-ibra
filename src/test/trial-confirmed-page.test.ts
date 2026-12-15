@@ -50,12 +50,20 @@ describe("trial confirmation screen", () => {
     expect(page).toContain("Ora aleasă tocmai a fost ocupată");
     expect(page).toContain("That time was just taken");
     const fn = read("supabase/functions/get-checkout-session/index.ts");
-    expect(fn).toContain('trialBooking = booked ? "booked" : failed ? "failed" : "pending"');
+    expect(fn).toContain(
+      'trialBooking = booked ? "booked" : failed ? "failed" : "pending"',
+    );
     const hook = read("supabase/functions/stripe-webhook/index.ts");
-    expect(hook).toContain("trial_booking_error: `${failCode.slice(0, 40)}:${sessionId}`");
-    expect(hook).toContain('sendTemplateEmail("trial-slot-taken", trialRow.email');
+    expect(hook).toContain(
+      "trial_booking_error: `${failCode.slice(0, 40)}:${sessionId}`",
+    );
+    expect(hook).toContain(
+      'sendTemplateEmail("trial-slot-taken", trialRow.email',
+    );
     expect(
-      read("supabase/functions/_shared/transactional-email-templates/registry.ts"),
+      read(
+        "supabase/functions/_shared/transactional-email-templates/registry.ts",
+      ),
     ).toContain('"trial-slot-taken": trialSlotTaken');
   });
 

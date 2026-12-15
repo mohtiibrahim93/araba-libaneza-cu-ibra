@@ -443,7 +443,10 @@ export function computeGroupCancelRefund(
     futureCharged += amount;
     futureFee += lineFee;
     if (amount - lineFee > 0)
-      futureLines.push({ paymentId: c.paymentId, amountBani: amount - lineFee });
+      futureLines.push({
+        paymentId: c.paymentId,
+        amountBani: amount - lineFee,
+      });
   }
   const { from: startMs, to: endMs } = periodOf(current);
   const periodStart = new Date(startMs).toISOString();

@@ -50,15 +50,15 @@ const LibanezaVsPalestiniana = () => (
   >
     <h2>Pe scurt</h2>
     <p>
-      Libaneza și palestiniana sunt <strong>două variante ale levantinei</strong>{" "}
-      (shami): libaneza aparține grupului de nord, palestiniana celui de sud.
-      Același prefix <em>b-</em> pentru prezent, același <em>baddi / biddi</em>{" "}
-      pentru „vreau”, aceleași pronume, aceeași construcție a negației.
-      Diferența audibilă stă în trei lucruri: palestiniana adaugă des sufixul{" "}
-      <em>-sh</em> la negație (<em>ma baʿrafsh</em>), nu închide vocala ā spre ē
-      (deci <em>kān</em>, nu <em>kēn</em>) și are un alt strat de cuvinte
-      împrumutate — turcă, engleză și, în Israel și teritorii, ebraică, în loc
-      de franceză.
+      Libaneza și palestiniana sunt{" "}
+      <strong>două variante ale levantinei</strong> (shami): libaneza aparține
+      grupului de nord, palestiniana celui de sud. Același prefix <em>b-</em>{" "}
+      pentru prezent, același <em>baddi / biddi</em> pentru „vreau”, aceleași
+      pronume, aceeași construcție a negației. Diferența audibilă stă în trei
+      lucruri: palestiniana adaugă des sufixul <em>-sh</em> la negație (
+      <em>ma baʿrafsh</em>), nu închide vocala ā spre ē (deci <em>kān</em>, nu{" "}
+      <em>kēn</em>) și are un alt strat de cuvinte împrumutate — turcă, engleză
+      și, în Israel și teritorii, ebraică, în loc de franceză.
     </p>
 
     <h2>Comparație pe puncte</h2>
@@ -140,23 +140,23 @@ const LibanezaVsPalestiniana = () => (
 
     <h2>Palestiniana nu e o singură vorbire</h2>
     <p>
-      Vorbirea urbană — Ierusalim, Ramallah, Nablus, Haifa — e cea mai
-      apropiată de libaneză și de siriana din Damasc: aceeași oprire glotală
-      pentru ق, aceeași intonație. În vorbirea de sat, qaf-ul revine la un{" "}
-      <em>k</em> tare, iar în partea de sud a zonei și în Gaza un <em>k</em>
-      iese mai moale, spre <em>č</em> („ch”). La toate se adaugă stratul
-      local de împrumuturi: turcă din secolele otomane, engleză din mandat și
-      din școală, ebraică din contactul de zi cu zi. Pentru un cursant, consecința
-      e simplă: înveți o bază levantină și ajustezi vocabularul după zona
+      Vorbirea urbană — Ierusalim, Ramallah, Nablus, Haifa — e cea mai apropiată
+      de libaneză și de siriana din Damasc: aceeași oprire glotală pentru ق,
+      aceeași intonație. În vorbirea de sat, qaf-ul revine la un <em>k</em>{" "}
+      tare, iar în partea de sud a zonei și în Gaza un <em>k</em>
+      iese mai moale, spre <em>č</em> („ch”). La toate se adaugă stratul local
+      de împrumuturi: turcă din secolele otomane, engleză din mandat și din
+      școală, ebraică din contactul de zi cu zi. Pentru un cursant, consecința e
+      simplă: înveți o bază levantină și ajustezi vocabularul după zona
       familiei.
     </p>
 
     <h2>Unde se estompează granițele</h2>
     <p>
-      Sudul Libanului împarte trăsături cu nordul Palestinei: aceeași
-      intonație mai puțin cântată, câteva cuvinte comune. Granița dintre
-      țări nu e o linie lingvistică — dialectele se amestecă pe fiecare
-      parte a ei. Harta zonelor levantine, cu sursele ei, e în{" "}
+      Sudul Libanului împarte trăsături cu nordul Palestinei: aceeași intonație
+      mai puțin cântată, câteva cuvinte comune. Granița dintre țări nu e o linie
+      lingvistică — dialectele se amestecă pe fiecare parte a ei. Harta zonelor
+      levantine, cu sursele ei, e în{" "}
       <Link to="/dialecte-arabe">ghidul dialectelor arabe</Link>.
     </p>
 
@@ -164,8 +164,8 @@ const LibanezaVsPalestiniana = () => (
     <ul>
       <li>
         <strong>Ai familie sau un partener palestinian</strong> → un curs de
-        libaneză îți e util direct; cele câteva cuvinte locale le corectezi
-        din mers, iar pronunția se ajustează la{" "}
+        libaneză îți e util direct; cele câteva cuvinte locale le corectezi din
+        mers, iar pronunția se ajustează la{" "}
         <Link to="/meditatii-araba">meditațiile 1:1</Link>.
       </li>
       <li>
@@ -178,7 +178,8 @@ const LibanezaVsPalestiniana = () => (
         <Link to="/dialecte-arabe/libaneza-vs-siriana">
           libaneza cu siriana
         </Link>{" "}
-        și <Link to="/dialecte-arabe/libaneza-vs-iordaniana">
+        și{" "}
+        <Link to="/dialecte-arabe/libaneza-vs-iordaniana">
           libaneza cu iordaniana
         </Link>
         .

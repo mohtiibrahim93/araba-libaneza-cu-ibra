@@ -333,9 +333,7 @@ Deno.serve(async (req) => {
         const key = Deno.env.get("STRIPE_SECRET_KEY") ?? "";
         card = await removeTrialCardIfUnneeded(
           supabase,
-          key
-            ? stripeClient(key)
-            : null,
+          key ? stripeClient(key) : null,
           booking,
         );
       }
@@ -352,8 +350,7 @@ Deno.serve(async (req) => {
           // Said only for a trial cancelled for free.
           ...(card
             ? {
-                charge:
-                  card === "removed" ? "nothing_card_removed" : "nothing",
+                charge: card === "removed" ? "nothing_card_removed" : "nothing",
               }
             : {}),
         },

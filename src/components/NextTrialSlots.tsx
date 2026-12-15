@@ -21,7 +21,9 @@ const NextTrialSlots = () => {
       `${import.meta.env["VITE_SUPABASE_URL"]}/functions/v1/booking-availability` +
       `?event_type=trial&date_from=${ymd(now)}&date_to=${ymd(to)}&format=online`;
     let alive = true;
-    fetch(url, { headers: { apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] } })
+    fetch(url, {
+      headers: { apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] },
+    })
       .then((r) => (r.ok ? r.json() : null))
       .then((j) => {
         if (alive && Array.isArray(j?.slots))
@@ -47,7 +49,9 @@ const NextTrialSlots = () => {
   return (
     <div className="mb-4">
       <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground mb-2">
-        {en ? "Next free trial times (online)" : "Următoarele ore libere pentru proba online"}
+        {en
+          ? "Next free trial times (online)"
+          : "Următoarele ore libere pentru proba online"}
       </p>
       <div className="flex flex-wrap gap-2">
         {slots.map((s) => (

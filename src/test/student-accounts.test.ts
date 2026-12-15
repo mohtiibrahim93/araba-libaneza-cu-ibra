@@ -62,9 +62,7 @@ describe("accounts are safe", () => {
     expect(mig).toContain(
       "revoke insert, update on public.student_progress from authenticated",
     );
-    expect(mig).toContain(
-      "grant insert (user_id, email, state, updated_at)",
-    );
+    expect(mig).toContain("grant insert (user_id, email, state, updated_at)");
     expect(mig).toContain("grant update (email, state, updated_at)");
     const account = read("src/components/StudentAccount.tsx");
     expect(account).not.toContain("...summarize(state)");

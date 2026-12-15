@@ -92,7 +92,9 @@ const ContactMessagesAdmin = ({ onUnhandledChange }: Props) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"unresolved" | "resolved" | "all">("unresolved");
+  const [filter, setFilter] = useState<"unresolved" | "resolved" | "all">(
+    "unresolved",
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,8 +176,10 @@ const ContactMessagesAdmin = ({ onUnhandledChange }: Props) => {
   };
 
   const open = rows.filter((r) => !r.handled_at).length;
-  const visibleRows = rows.filter((r) =>
-    filter === "all" || (filter === "resolved" ? Boolean(r.handled_at) : !r.handled_at),
+  const visibleRows = rows.filter(
+    (r) =>
+      filter === "all" ||
+      (filter === "resolved" ? Boolean(r.handled_at) : !r.handled_at),
   );
 
   return (
@@ -213,12 +217,22 @@ const ContactMessagesAdmin = ({ onUnhandledChange }: Props) => {
         </Button>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrează mesajele">
-        {([
-          { value: "unresolved", label: "Nerezolvate", count: open },
-          { value: "resolved", label: "Rezolvate", count: rows.length - open },
-          { value: "all", label: "Toate", count: rows.length },
-        ] as const).map(({ value, label, count }) => (
+      <div
+        className="mb-4 flex flex-wrap gap-2"
+        role="group"
+        aria-label="Filtrează mesajele"
+      >
+        {(
+          [
+            { value: "unresolved", label: "Nerezolvate", count: open },
+            {
+              value: "resolved",
+              label: "Rezolvate",
+              count: rows.length - open,
+            },
+            { value: "all", label: "Toate", count: rows.length },
+          ] as const
+        ).map(({ value, label, count }) => (
           <Button
             key={value}
             size="sm"
@@ -239,7 +253,9 @@ const ContactMessagesAdmin = ({ onUnhandledChange }: Props) => {
         </p>
       ) : visibleRows.length === 0 && !loading ? (
         <p className="py-4 text-sm text-muted-foreground">
-          {filter === "resolved" ? "Niciun mesaj rezolvat." : "Niciun mesaj nerezolvat."}
+          {filter === "resolved"
+            ? "Niciun mesaj rezolvat."
+            : "Niciun mesaj nerezolvat."}
         </p>
       ) : (
         <ul className="space-y-3">

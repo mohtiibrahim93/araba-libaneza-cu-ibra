@@ -362,7 +362,11 @@ const PaymentForm = ({
         ) : (
           <>
             {english ? "Pay" : "Plătește"} {formatted}
-            {isSubscription && !billing ? (english ? " / month" : " / lună") : ""}
+            {isSubscription && !billing
+              ? english
+                ? " / month"
+                : " / lună"
+              : ""}
           </>
         )}
       </Button>

@@ -17,7 +17,9 @@ export function mergeChargeRefund(
       const n = Number(v);
       if (Number.isFinite(n) && n > 0) next[k] = n;
     }
-  const amount = Number.isFinite(amountRefunded) ? Math.max(0, amountRefunded) : 0;
+  const amount = Number.isFinite(amountRefunded)
+    ? Math.max(0, amountRefunded)
+    : 0;
   next[chargeId] = Math.max(next[chargeId] ?? 0, amount);
   const total = Object.values(next).reduce((s, n) => s + n, 0);
   return { ledger: next, total };

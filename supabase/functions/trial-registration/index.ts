@@ -28,7 +28,6 @@ import {
 } from "../_shared/trial-dedupe.ts";
 import { EMAIL_RE } from "../_shared/email-format.ts";
 
-
 function str(v: unknown, max: number): string | null {
   if (typeof v !== "string") return null;
   const s = v.trim();
@@ -140,7 +139,10 @@ Deno.serve(async (req) => {
       const { data: bks, error: bErr } = await supabase
         .from("bookings")
         .select("registration_id, status")
-        .in("registration_id", list.map((r) => r.id));
+        .in(
+          "registration_id",
+          list.map((r) => r.id),
+        );
       if (bErr) throw bErr;
       bookings = (bks ?? []) as DedupeBooking[];
     }
@@ -191,7 +193,10 @@ Deno.serve(async (req) => {
         const { data } = await supabase
           .from("bookings")
           .select("registration_id, status")
-          .in("registration_id", rowsAgain.map((r) => r.id));
+          .in(
+            "registration_id",
+            rowsAgain.map((r) => r.id),
+          );
         bks = (data ?? []) as DedupeBooking[];
       }
       const survivor = pickSurvivor(rowsAgain, email, formType, bks);

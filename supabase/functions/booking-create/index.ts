@@ -96,7 +96,6 @@ interface CreateBody {
   duration_min?: number;
 }
 
-
 const fmtLocal = fmtBookingLocal;
 
 Deno.serve(async (req) => {
@@ -365,10 +364,7 @@ Deno.serve(async (req) => {
       !internalCall &&
       startMs > now + (et.max_advance_days ?? 30) * 86_400_000
     ) {
-      return json(
-        { error: "slot too far in advance", code: "too_far" },
-        409,
-      );
+      return json({ error: "slot too far in advance", code: "too_far" }, 409);
     }
 
     // Re-check availability against DB & GCal (with buffers)
@@ -551,19 +547,26 @@ Deno.serve(async (req) => {
       try {
         const { data: same } = await supabase
           .from("registrations")
-          .select("id, form_type, email, lead_status, payment_status, created_at, anonymized_at, notes")
+          .select(
+            "id, form_type, email, lead_status, payment_status, created_at, anonymized_at, notes",
+          )
           .eq("form_type", reg.form_type)
           .ilike("email", ilikeExact(reg.email))
           .in("lead_status", [...OPEN_LEAD_STATUSES])
           .lt("created_at", reg.created_at)
           .neq("id", body.registration_id)
           .limit(50);
-        const candidates = (same ?? []) as (DedupeRow & { notes: string | null })[];
+        const candidates = (same ?? []) as (DedupeRow & {
+          notes: string | null;
+        })[];
         if (candidates.length) {
           const { data: bks } = await supabase
             .from("bookings")
             .select("registration_id, status")
-            .in("registration_id", candidates.map((r) => r.id));
+            .in(
+              "registration_id",
+              candidates.map((r) => r.id),
+            );
           const bookings = (bks ?? []) as DedupeBooking[];
           const older = candidates.filter((r) =>
             isOpenDuplicate(r, reg.email, reg.form_type, bookings),
@@ -583,7 +586,11 @@ Deno.serve(async (req) => {
               .eq("id", r.id)
               .in("lead_status", [...OPEN_LEAD_STATUSES]);
             if (dupErr)
-              console.error("[booking-create] close duplicate failed", r.id, dupErr);
+              console.error(
+                "[booking-create] close duplicate failed",
+                r.id,
+                dupErr,
+              );
           }
         }
       } catch (dupErr) {

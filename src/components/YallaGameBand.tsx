@@ -94,9 +94,14 @@ const YallaGameBand = ({ compact = false }: { compact?: boolean }) => {
         >
           <div className="flex justify-between text-[13px] font-semibold text-muted-foreground">
             <span>{en ? "Sample question" : "Întrebare de probă"}</span>
-            <span className="text-brand-green">{en ? "Try it" : "Încearcă"}</span>
+            <span className="text-brand-green">
+              {en ? "Try it" : "Încearcă"}
+            </span>
           </div>
-          <div className="h-1.5 rounded-full bg-surface-parchment" aria-hidden="true">
+          <div
+            className="h-1.5 rounded-full bg-surface-parchment"
+            aria-hidden="true"
+          >
             <div
               className={cn(
                 "h-1.5 rounded-full bg-brand-green transition-all",

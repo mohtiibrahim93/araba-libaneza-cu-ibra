@@ -64,7 +64,9 @@ describe("what counts against a package", () => {
   });
 
   it("writes the Google title the owner chose", () => {
-    expect(packageTitle(" Sorin ", 3, 10)).toBe("Sorin - Araba libaneza- L3/10");
+    expect(packageTitle(" Sorin ", 3, 10)).toBe(
+      "Sorin - Araba libaneza- L3/10",
+    );
   });
 });
 
@@ -80,7 +82,9 @@ describe("the rule is applied everywhere", () => {
 
   it("titles a package lesson with its number and renumbers on changes", () => {
     expect(create).toContain(
-      code("packageTitle(body.student_name, lessonNumber, packageTotal, series)"),
+      code(
+        "packageTitle(body.student_name, lessonNumber, packageTotal, series)",
+      ),
     );
     expect(
       manage.split(
@@ -224,9 +228,8 @@ describe("handoff extras (30 October 2026)", () => {
 
 describe("private package series (owner, 8 Nov 2026)", () => {
   it("names the second package Serie 2", async () => {
-    const { packageTitle: t, packageSeries } = await import(
-      "../../supabase/functions/_shared/package-lessons"
-    );
+    const { packageTitle: t, packageSeries } =
+      await import("../../supabase/functions/_shared/package-lessons");
     expect(t("Sorin", 3, 20, 2)).toBe("Sorin - Araba libaneza Serie 2- L3/20");
     expect(t("Sorin", 3, 20, 1)).toBe("Sorin - Araba libaneza- L3/20");
     const regs = [

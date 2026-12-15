@@ -288,7 +288,9 @@ serve(async (req) => {
       }))
     ) {
       return new Response(
-        JSON.stringify({ error: "A payment for this registration is already in progress" }),
+        JSON.stringify({
+          error: "A payment for this registration is already in progress",
+        }),
         {
           status: 409,
           headers: { ...corsHeaders, "Content-Type": "application/json" },

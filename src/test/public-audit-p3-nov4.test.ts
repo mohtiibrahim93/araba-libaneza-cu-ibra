@@ -46,7 +46,6 @@ describe("i18n on English and German pages", () => {
       "title={TITLES[lang][mode]}",
     );
   });
-
 });
 
 describe("SEO and accessibility", () => {

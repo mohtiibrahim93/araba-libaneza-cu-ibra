@@ -18,14 +18,22 @@ const HomeTrustStrip = () => {
             rel="noopener noreferrer"
             className={`${item} hover:text-primary transition-colors`}
           >
-            <Star className="h-4 w-4 fill-primary text-primary" aria-hidden="true" />
+            <Star
+              className="h-4 w-4 fill-primary text-primary"
+              aria-hidden="true"
+            />
             {en ? "5.0★ · 21 Preply reviews" : "5.0★ · 21 recenzii Preply"}
           </a>
         </li>
-        <li className={item}>{en ? "6+ years teaching" : "6+ ani experiență"}</li>
+        <li className={item}>
+          {en ? "6+ years teaching" : "6+ ani experiență"}
+        </li>
         <li className={item}>{en ? "370+ lessons" : "370+ lecții"}</li>
         <li>
-          <Link to="/trial" className={`${item} text-primary hover:underline underline-offset-4`}>
+          <Link
+            to="/trial"
+            className={`${item} text-primary hover:underline underline-offset-4`}
+          >
             {en ? "Free trial lesson" : "Lecția de probă gratuită"}
           </Link>
         </li>

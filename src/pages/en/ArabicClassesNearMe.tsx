@@ -46,8 +46,8 @@ const ArabicClassesNearMe = () => (
     <ul>
       <li>
         <strong>In-person in Bucharest:</strong> Strada Icoanei 80, sector 2 —
-        A1 and A2 groups are running now. Each group has its own days and
-        times, and where each one has got to is shown live on its level page.
+        A1 and A2 groups are running now. Each group has its own days and times,
+        and where each one has got to is shown live on its level page.
       </li>
       <li>
         <strong>Live online, worldwide:</strong> over Zoom, two 90-minute

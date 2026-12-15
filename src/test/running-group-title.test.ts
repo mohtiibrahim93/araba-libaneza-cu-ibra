@@ -14,14 +14,20 @@ describe("groupTitle", () => {
   });
 
   it("drops a missing group number without leaving an empty bullet", () => {
-    expect(
-      groupTitle(["A1", "Fizic", "română", null, "din 15 august"]),
-    ).toBe("A1 • Fizic • română • din 15 august");
+    expect(groupTitle(["A1", "Fizic", "română", null, "din 15 august"])).toBe(
+      "A1 • Fizic • română • din 15 august",
+    );
   });
 
   it("keeps the English wording", () => {
     expect(
-      groupTitle(["A1", "In person", "English", "Group 1", "since 2 September"]),
+      groupTitle([
+        "A1",
+        "In person",
+        "English",
+        "Group 1",
+        "since 2 September",
+      ]),
     ).toBe("A1 • In person • English • Group 1 • since 2 September");
   });
 });

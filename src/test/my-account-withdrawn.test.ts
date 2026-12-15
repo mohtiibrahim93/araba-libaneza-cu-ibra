@@ -166,7 +166,7 @@ describe("after a withdrawal or cancellation", () => {
     expect(page).toContain("{e.withdrawn && !paid && (");
     // No "due" month and no "Lună de plătit" badge once out.
     expect(page).toContain("const out = e.left || e.withdrawn;");
-    expect(page).toContain('m.due && !out');
+    expect(page).toContain("m.due && !out");
   });
 });
 
@@ -215,7 +215,9 @@ describe("first month not paid yet, still in the group", () => {
     const holds = read("supabase/functions/_shared/group-holds.ts");
     expect(holds).toContain('new URLSearchParams({ courseType: "group" })');
     expect(holds).toContain('params.set("registrationId", r.id)');
-    expect(holds).toContain('params.set("plan", r.plan === "full" ? "full" : "monthly")');
+    expect(holds).toContain(
+      'params.set("plan", r.plan === "full" ? "full" : "monthly")',
+    );
   });
 
   it("a pay-in-full sign-up is asked the whole course", () => {
@@ -232,7 +234,11 @@ describe("first month not paid yet, still in the group", () => {
   it("the group's own price, and two months when the next starts within 48 hours", () => {
     const e = buildEnrolment(
       reg({ payment_status: "expired" }),
-      cohort({ status: "in_progress", price_lei: 450, start_date: "2026-10-29" }),
+      cohort({
+        status: "in_progress",
+        price_lei: 450,
+        start_date: "2026-10-29",
+      }),
       // 28 Nov 12:00: month 2 starts on 29 Nov, within 48 hours.
       TODAY,
     );
@@ -241,8 +247,12 @@ describe("first month not paid yet, still in the group", () => {
 
   it("no button once withdrawn, left, finished, or paid", () => {
     expect(
-      buildEnrolment(reg({ payment_status: "unpaid" }), cohort(), TODAY, withdrawal)
-        .firstPayment,
+      buildEnrolment(
+        reg({ payment_status: "unpaid" }),
+        cohort(),
+        TODAY,
+        withdrawal,
+      ).firstPayment,
     ).toBeNull();
     expect(
       buildEnrolment(
@@ -306,13 +316,24 @@ describe("money received by any route counts (review, 30 Nov 2026)", () => {
       { payment_status: "pending" },
       { payment_status: "past_due", paid_at: null },
       { payment_status: "refunded", paid_at: null },
-      { payment_status: "unpaid", paid_at: null, refunded_at: "2026-11-29T10:00:00Z" },
+      {
+        payment_status: "unpaid",
+        paid_at: null,
+        refunded_at: "2026-11-29T10:00:00Z",
+      },
     ])
-      expect(buildEnrolment(privatePaid(over), null, TODAY, withdrawal).moneyReceived).toBe(true);
+      expect(
+        buildEnrolment(privatePaid(over), null, TODAY, withdrawal)
+          .moneyReceived,
+      ).toBe(true);
     // A group payment from before the month rows: paid, no row.
     expect(
       buildEnrolment(
-        reg({ payment_status: "paid", paid_at: "2026-11-01T10:00:00Z", subscription_status: null }),
+        reg({
+          payment_status: "paid",
+          paid_at: "2026-11-01T10:00:00Z",
+          subscription_status: null,
+        }),
         cohort(),
         TODAY,
         withdrawal,
@@ -321,7 +342,13 @@ describe("money received by any route counts (review, 30 Nov 2026)", () => {
   });
 
   it("nothing received: an unpaid, expired or free sign-up, a granted month", () => {
-    for (const payment_status of ["unpaid", "pending", "expired", "failed", "free"])
+    for (const payment_status of [
+      "unpaid",
+      "pending",
+      "expired",
+      "failed",
+      "free",
+    ])
       expect(
         buildEnrolment(
           reg({ payment_status, subscription_status: "incomplete_expired" }),
@@ -363,7 +390,13 @@ describe("money received by any route counts (review, 30 Nov 2026)", () => {
     expect(page).toContain("received={e.moneyReceived}");
     // The server reads what the rule needs.
     const route = read("src/routes/api/public/my-account.ts");
-    for (const col of ["paid_at", "refunded_at", "no_show_fee_status", "subscription_status", "payment_status"])
+    for (const col of [
+      "paid_at",
+      "refunded_at",
+      "no_show_fee_status",
+      "subscription_status",
+      "payment_status",
+    ])
       expect(route).toMatch(new RegExp(`[",]${col}[,"]`));
   });
 });
@@ -434,7 +467,11 @@ describe("joining a group under way: every month from month 1 (owner, 2 Dec 2026
   it("paying in full stays the whole course with the 15% off, whenever they join", () => {
     for (const today of ["2026-11-28", "2027-02-20", "2027-03-20"]) {
       const e = buildEnrolment(
-        reg({ payment_status: "unpaid", plan: "full", subscription_status: null }),
+        reg({
+          payment_status: "unpaid",
+          plan: "full",
+          subscription_status: null,
+        }),
         cohort({ status: "in_progress", start_date: "2027-01-09" }),
         today,
       );
@@ -456,6 +493,8 @@ describe("joining a group under way: every month from month 1 (owner, 2 Dec 2026
     expect(page).toContain("signupPaymentText({");
     expect(page).toContain("billing: e.firstPayment.billing,");
     // Nothing says the months missed are not paid any more.
-    expect(page).not.toMatch(/luna aceasta și următoarea|this month and the next/);
+    expect(page).not.toMatch(
+      /luna aceasta și următoarea|this month and the next/,
+    );
   });
 });

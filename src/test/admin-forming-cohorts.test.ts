@@ -40,7 +40,11 @@ describe("Grupe în formare", () => {
     const rows = [
       cohort({ id: "late", start_date: "2026-11-21" }),
       cohort({ id: "soon", start_date: "2026-11-07" }),
-      cohort({ id: "running", status: "in_progress", start_date: "2026-09-02" }),
+      cohort({
+        id: "running",
+        status: "in_progress",
+        start_date: "2026-09-02",
+      }),
       cohort({ id: "done", status: "completed", start_date: "2026-03-01" }),
       cohort({ id: "draft", status: "draft", start_date: "2026-09-02" }),
       cohort({ id: "stale", status: "forming", start_date: "2026-10-01" }),

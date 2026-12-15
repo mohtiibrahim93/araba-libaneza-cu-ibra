@@ -22,7 +22,8 @@ export const isRunningCohort = (
  * records — show no number rather than an invented one.
  */
 export const groupNumberFromTitle = (title: string | null): number | null => {
-  const m = title?.match(/\bgrupa\s+(\d+)\b/i) ?? title?.match(/\bgroup\s+(\d+)\b/i);
+  const m =
+    title?.match(/\bgrupa\s+(\d+)\b/i) ?? title?.match(/\bgroup\s+(\d+)\b/i);
   return m ? Number(m[1]) : null;
 };
 

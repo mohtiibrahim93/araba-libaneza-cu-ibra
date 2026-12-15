@@ -406,9 +406,9 @@ const NativeScheduler = ({
           <>
             Poți anula sau reprograma gratuit cu cel puțin 24 de ore înainte.
             Dacă anulezi cu mai puțin de 24 de ore înainte, sau nu te prezinți,
-            se încasează <strong>{PRICE.noShowFee} lei</strong>, pentru că ora
-            a fost rezervată pentru tine. Dacă a apărut o urgență reală,
-            scrie-ne pe WhatsApp și vedem cazul.
+            se încasează <strong>{PRICE.noShowFee} lei</strong>, pentru că ora a
+            fost rezervată pentru tine. Dacă a apărut o urgență reală, scrie-ne
+            pe WhatsApp și vedem cazul.
           </>
         ) : (
           <>
@@ -430,26 +430,24 @@ const NativeScheduler = ({
             <strong>
               {selectedSlot ? "Înainte să confirmi:" : "Înainte să alegi ora:"}
             </strong>{" "}
-            proba costă 0 lei. Cardul
-            doar îți ține locul, nu se încasează nimic. Poți anula sau
-            reprograma gratuit cu cel puțin 24 de ore înainte. Dacă anulezi cu
-            mai puțin de 24 de ore înainte, sau nu te prezinți, se încasează{" "}
-            <strong>{PRICE.noShowFee} lei</strong>, pentru că ora a fost
-            rezervată pentru tine. Dacă a apărut o urgență reală, scrie-ne pe
-            WhatsApp și vedem cazul.
+            proba costă 0 lei. Cardul doar îți ține locul, nu se încasează
+            nimic. Poți anula sau reprograma gratuit cu cel puțin 24 de ore
+            înainte. Dacă anulezi cu mai puțin de 24 de ore înainte, sau nu te
+            prezinți, se încasează <strong>{PRICE.noShowFee} lei</strong>,
+            pentru că ora a fost rezervată pentru tine. Dacă a apărut o urgență
+            reală, scrie-ne pe WhatsApp și vedem cazul.
           </>
         ) : (
           <>
             <strong>
               {selectedSlot ? "Before you confirm:" : "Before you pick a time:"}
             </strong>{" "}
-            the trial costs 0 lei.
-            Your card only holds the spot; nothing is charged. You can cancel
-            or reschedule free of charge at least 24 hours before. If you
-            cancel less than 24 hours before, or you do not show up,{" "}
-            <strong>{PRICE.noShowFee} lei</strong> is charged, because the time
-            was kept for you. If a real emergency came up, write to us on
-            WhatsApp and we will look at that case.
+            the trial costs 0 lei. Your card only holds the spot; nothing is
+            charged. You can cancel or reschedule free of charge at least 24
+            hours before. If you cancel less than 24 hours before, or you do not
+            show up, <strong>{PRICE.noShowFee} lei</strong> is charged, because
+            the time was kept for you. If a real emergency came up, write to us
+            on WhatsApp and we will look at that case.
           </>
         )}
       </div>

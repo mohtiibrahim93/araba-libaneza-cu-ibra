@@ -373,7 +373,11 @@ export function buildEnrolment(
         ...(today ? { now: new Date(`${today}T12:00:00Z`) } : {}),
       });
       const months =
-        plan === "full" ? summary.total : timing.ok ? timing.timing.monthsAtSignup : 1;
+        plan === "full"
+          ? summary.total
+          : timing.ok
+            ? timing.timing.monthsAtSignup
+            : 1;
       const courseOver = !timing.ok && timing.reason === "course_over";
       if (!courseOver) {
         const monthlyBani =

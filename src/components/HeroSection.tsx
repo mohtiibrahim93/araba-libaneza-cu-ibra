@@ -55,8 +55,14 @@ const HeroSection = () => {
                   "Pronunția sunetelor 2, 3, 5, 7, 8",
                 ]
             ).map((line) => (
-              <li key={line} className="flex items-start gap-2 text-[15px] text-foreground">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand-green" aria-hidden="true" />
+              <li
+                key={line}
+                className="flex items-start gap-2 text-[15px] text-foreground"
+              >
+                <Check
+                  className="mt-0.5 h-4 w-4 shrink-0 text-brand-green"
+                  aria-hidden="true"
+                />
                 {line}
               </li>
             ))}

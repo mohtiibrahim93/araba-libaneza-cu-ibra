@@ -64,13 +64,26 @@ const Reviews = ({ lang }: { lang: "ro" | "en" }) => {
           >
             {c.trial}
           </Link>
-          <Link to={lang === "en" ? "/en/about-us" : "/despre-noi"} className={pill}>
+          <Link
+            to={lang === "en" ? "/en/about-us" : "/despre-noi"}
+            className={pill}
+          >
             {c.about}
           </Link>
-          <a href={GOOGLE_MAPS_PROFILE_URL} target="_blank" rel="noopener noreferrer" className={pill}>
+          <a
+            href={GOOGLE_MAPS_PROFILE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={pill}
+          >
             {c.google}
           </a>
-          <a href={GOOGLE_REVIEW_URL} target="_blank" rel="noopener noreferrer" className={pill}>
+          <a
+            href={GOOGLE_REVIEW_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={pill}
+          >
             {c.write}
           </a>
         </div>

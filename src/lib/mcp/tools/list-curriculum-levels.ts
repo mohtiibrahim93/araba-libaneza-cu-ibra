@@ -46,7 +46,8 @@ const LEVELS = [
     lessons: 72,
     hours: 108,
     track: "Spoken + Written",
-    schedule: "~9 months (72 lessons) · opens after B2. No group is running yet, so there is no end date. Once it starts, live progress is on the level page under Groups in progress.",
+    schedule:
+      "~9 months (72 lessons) · opens after B2. No group is running yet, so there is no end date. Once it starts, live progress is on the level page under Groups in progress.",
   },
   {
     id: "c2",
@@ -54,7 +55,8 @@ const LEVELS = [
     lessons: 72,
     hours: 108,
     track: "Thematic modules",
-    schedule: "~9 months (72 lessons) · opens after C1. No group is running yet, so there is no end date. Once it starts, live progress is on the level page under Groups in progress.",
+    schedule:
+      "~9 months (72 lessons) · opens after C1. No group is running yet, so there is no end date. Once it starts, live progress is on the level page under Groups in progress.",
   },
 ];
 

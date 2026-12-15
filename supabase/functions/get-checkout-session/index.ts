@@ -38,15 +38,14 @@ serve(async (req) => {
 
     // Resolve the owner from our own payment record before calling Stripe.
     // Every active checkout creator stores its session id on the registration.
-    const { data: registration, error: registrationError } =
-      await supabaseAdmin
-        .from("registrations")
-        .select("id, email, trial_booking_error")
-        .or(
-          `stripe_session_id.eq.${sessionId},deposit_session_id.eq.${sessionId}`,
-        )
-        .limit(1)
-        .maybeSingle();
+    const { data: registration, error: registrationError } = await supabaseAdmin
+      .from("registrations")
+      .select("id, email, trial_booking_error")
+      .or(
+        `stripe_session_id.eq.${sessionId},deposit_session_id.eq.${sessionId}`,
+      )
+      .limit(1)
+      .maybeSingle();
     if (registrationError) throw registrationError;
     if (!registration) {
       return new Response(

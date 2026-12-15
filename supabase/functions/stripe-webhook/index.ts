@@ -240,7 +240,11 @@ async function alertSecondOneTimePayment(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   stripe: Stripe,
-  before: { id: string; payment_status: string | null; stripe_session_id: string | null } | null,
+  before: {
+    id: string;
+    payment_status: string | null;
+    stripe_session_id: string | null;
+  } | null,
   paid: { sessionId?: string | null; paymentIntentId?: string | null },
 ) {
   if (!before || before.payment_status !== "paid") return;
@@ -250,7 +254,10 @@ async function alertSecondOneTimePayment(
   try {
     if (stored.startsWith("cs_") && paid.paymentIntentId) {
       const s = await stripe.checkout.sessions.retrieve(stored);
-      const pi = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+      const pi =
+        typeof s.payment_intent === "string"
+          ? s.payment_intent
+          : s.payment_intent?.id;
       if (pi === paid.paymentIntentId) return;
     }
   } catch (e) {
@@ -269,7 +276,11 @@ async function alertSecondOneTimePayment(
       registration_payment: stored,
     },
   });
-  if (error) console.error(`Registration ${before.id}: second payment not audited`, error);
+  if (error)
+    console.error(
+      `Registration ${before.id}: second payment not audited`,
+      error,
+    );
 }
 
 serve(async (req) => {
@@ -515,7 +526,8 @@ serve(async (req) => {
                 // Read by /proba-confirmata (through get-checkout-session),
                 // which then says the time was not booked instead of
                 // "booked". Best-effort: never throws.
-                const failCode = typeof code === "string" && code ? code : "failed";
+                const failCode =
+                  typeof code === "string" && code ? code : "failed";
                 const { error: markErr } = await supabase
                   .from("registrations")
                   // "<code>:<session id>", so a refusal of an earlier
@@ -1153,10 +1165,7 @@ serve(async (req) => {
         try {
           const current = await stripe.subscriptions.retrieve(subId);
           subscriptionStatus = current.status;
-          subscriptionMeta = (current.metadata ?? {}) as Record<
-            string,
-            string
-          >;
+          subscriptionMeta = (current.metadata ?? {}) as Record<string, string>;
         } catch (e) {
           console.warn(`Subscription ${subId}: status not re-read`, e);
         }
@@ -1278,7 +1287,11 @@ serve(async (req) => {
           .from("registrations")
           .update({ payment_status: "failed" })
           .eq("stripe_subscription_id", subId)
-          .not("payment_status", "in", '("paid","past_due","refunded","free","card_saved")');
+          .not(
+            "payment_status",
+            "in",
+            '("paid","past_due","refunded","free","card_saved")',
+          );
         break;
       }
 
@@ -1392,7 +1405,8 @@ serve(async (req) => {
                   .maybeSingle();
                 registrationId =
                   bySub?.id ??
-                  (invoiceSubscriptionMetadata(invoice).registration_id || null);
+                  (invoiceSubscriptionMetadata(invoice).registration_id ||
+                    null);
               }
             }
           } catch (e) {

@@ -132,7 +132,9 @@ describe("late failure events never overwrite settled money", () => {
       });
       expect(
         out.writes.find((x) => x.table === "registrations")!.filters,
-      ).toContain('payment_status not in ("paid","refunded","free","card_saved")');
+      ).toContain(
+        'payment_status not in ("paid","refunded","free","card_saved")',
+      );
     }
   });
 });

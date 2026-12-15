@@ -60,7 +60,8 @@ export function fallbackCohorts(
     .filter((c) => !level || (c.level ?? "") === level)
     .filter((c) => !format || !c.format || c.format === format)
     .filter(
-      (c) => !teachingLanguage || (c.teaching_language ?? "ro") === teachingLanguage,
+      (c) =>
+        !teachingLanguage || (c.teaching_language ?? "ro") === teachingLanguage,
     )
     .map((c) => ({
       id: c.id,

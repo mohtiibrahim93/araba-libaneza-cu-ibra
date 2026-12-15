@@ -499,7 +499,7 @@ const EN: CurriculumLevel[] = [
       "In person: a group is in progress (Strada Icoanei 80)",
       "Online: groups taught in Romanian and in English",
       "Each group has its own days and times, shown with that group",
-      "Where each running group has got to is shown live on the site, on the level page, under \"Groups in progress\"",
+      'Where each running group has got to is shown live on the site, on the level page, under "Groups in progress"',
       "Final exam included",
     ],
     intro: [
@@ -560,7 +560,7 @@ const EN: CurriculumLevel[] = [
       "In person: a group is in progress (Strada Icoanei 80) · 56 lessons",
       "Online: cohort opening soon — date and schedule to be announced",
       "Each group has its own days and times, shown with that group",
-      "Where each running group has got to is shown live on the site, on the level page, under \"Groups in progress\"",
+      'Where each running group has got to is shown live on the site, on the level page, under "Groups in progress"',
       "Runs in parallel with A1 · Final exam included",
     ],
     intro: [

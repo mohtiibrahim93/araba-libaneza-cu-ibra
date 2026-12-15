@@ -113,7 +113,10 @@ beforeEach(() => {
   localStorage.clear();
   api.getUser.mockResolvedValue({ data: { user: null } });
   api.insert.mockResolvedValue({ error: null });
-  api.ensure.mockResolvedValue({ data: { id: crypto.randomUUID() }, error: null });
+  api.ensure.mockResolvedValue({
+    data: { id: crypto.randomUUID() },
+    error: null,
+  });
   api.signInWithOtp.mockResolvedValue({ error: null });
   const start = new Date();
   start.setUTCDate(start.getUTCDate() + 2);
@@ -321,7 +324,9 @@ describe("the level check", () => {
     expect(api.invoke).not.toHaveBeenCalled();
 
     fireEvent.change(input, { target: { value: "12345678" } });
-    fireEvent.click(screen.getByRole("button", { name: /Confirmă și continuă/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Confirmă și continuă/ }),
+    );
     await waitFor(() =>
       expect(api.invoke).toHaveBeenCalledWith(
         "booking-create",

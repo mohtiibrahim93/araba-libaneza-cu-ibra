@@ -34,9 +34,7 @@ function checkoutCase(
       course_type: "group",
     },
     line_items: {
-      data: [
-        { description: "Curs", quantity: 1, amount_total: 50000 },
-      ],
+      data: [{ description: "Curs", quantity: 1, amount_total: 50000 }],
     },
   }));
   class FakeStripe {
@@ -158,20 +156,22 @@ function icsCase(registration: Row, requests: Row[]) {
     };
     return query;
   };
-  const handler = loadEdgeHandler("supabase/functions/registration-ics/index.ts", {
-    "https://esm.sh/@supabase/supabase-js@2.57.2": {
-      createClient: () => ({ from }),
+  const handler = loadEdgeHandler(
+    "supabase/functions/registration-ics/index.ts",
+    {
+      "https://esm.sh/@supabase/supabase-js@2.57.2": {
+        createClient: () => ({ from }),
+      },
+      "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
+      "../_shared/registration-access.ts": {
+        verifyRegistrationSignature: async () => true,
+      },
     },
-    "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
-    "../_shared/registration-access.ts": {
-      verifyRegistrationSignature: async () => true,
-    },
-  }, { ZOOM_MEETING_URL: "https://zoom.example.test/course" });
+    { ZOOM_MEETING_URL: "https://zoom.example.test/course" },
+  );
   return () =>
     handler(
-      new Request(
-        `https://example.test/registration-ics?id=${REG}&sig=valid`,
-      ),
+      new Request(`https://example.test/registration-ics?id=${REG}&sig=valid`),
     );
 }
 
@@ -220,7 +220,10 @@ describe("signed calendar links after withdrawal", () => {
 
 describe("fixed test-email destination", () => {
   it("sends only to the authenticated admin and uses a fixed same-site link", () => {
-    const src = readFileSync("supabase/functions/admin-registrations/index.ts", "utf8");
+    const src = readFileSync(
+      "supabase/functions/admin-registrations/index.ts",
+      "utf8",
+    );
     const block = src.slice(
       src.indexOf('if (action === "send_test_email")'),
       src.indexOf('if (action === "update_email_settings")'),
@@ -237,7 +240,7 @@ describe("fixed test-email destination", () => {
     expect(src).toContain("supabase.auth.getSession()");
     expect(src).toContain("Bearer ${session.access_token}");
     expect(src).not.toContain(
-      "Bearer ${import.meta.env[\"VITE_SUPABASE_PUBLISHABLE_KEY\"]}",
+      'Bearer ${import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"]}',
     );
   });
 });

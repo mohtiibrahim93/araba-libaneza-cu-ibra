@@ -154,14 +154,32 @@ describe("a sign-up invoice that paid several months", () => {
   // Eight lessons a month, in each course month (9th to 9th).
   const LESSONS = [
     // month 1: 9 Jan – 9 Feb
-    "2027-01-09", "2027-01-12", "2027-01-16", "2027-01-19",
-    "2027-01-23", "2027-01-26", "2027-01-30", "2027-02-02",
+    "2027-01-09",
+    "2027-01-12",
+    "2027-01-16",
+    "2027-01-19",
+    "2027-01-23",
+    "2027-01-26",
+    "2027-01-30",
+    "2027-02-02",
     // month 2: 9 Feb – 9 Mar
-    "2027-02-09", "2027-02-13", "2027-02-16", "2027-02-20",
-    "2027-02-23", "2027-02-27", "2027-03-02", "2027-03-06",
+    "2027-02-09",
+    "2027-02-13",
+    "2027-02-16",
+    "2027-02-20",
+    "2027-02-23",
+    "2027-02-27",
+    "2027-03-02",
+    "2027-03-06",
     // month 3: 9 Mar – 9 Apr
-    "2027-03-09", "2027-03-13", "2027-03-16", "2027-03-20",
-    "2027-03-23", "2027-03-27", "2027-03-30", "2027-04-03",
+    "2027-03-09",
+    "2027-03-13",
+    "2027-03-16",
+    "2027-03-20",
+    "2027-03-23",
+    "2027-03-27",
+    "2027-03-30",
+    "2027-04-03",
   ].map(at);
   const SIGNED_UP = "2027-02-20T10:00:00.000Z";
   const invoice = {
@@ -319,11 +337,18 @@ describe("a sign-up invoice that paid several months", () => {
 
   it("a refund already made comes off the latest months first; the Stripe fee is shared", () => {
     const parts = splitSignupCharge(
-      { ...invoice, amountBani: 100_001, refundedBani: 60_000, stripeFeeBani: 2_001 },
+      {
+        ...invoice,
+        amountBani: 100_001,
+        refundedBani: 60_000,
+        stripeFeeBani: 2_001,
+      },
       [1, 2],
       "2027-01-09",
     );
-    expect(parts.map((p) => [p.amountBani, p.refundedBani, p.stripeFeeBani])).toEqual([
+    expect(
+      parts.map((p) => [p.amountBani, p.refundedBani, p.stripeFeeBani]),
+    ).toEqual([
       [50_000, 9_999, 1_000],
       [50_001, 50_001, 1_001],
     ]);
@@ -337,7 +362,9 @@ describe("a sign-up invoice that paid several months", () => {
     const block = handler.slice(
       handler.indexOf('action === "cancel_subscription"'),
     );
-    expect(block).toContain('signup: inv.billing_reason === "subscription_create"');
+    expect(block).toContain(
+      'signup: inv.billing_reason === "subscription_create"',
+    );
     expect(block).toContain(
       "splitSignupCharge(charge, signupMonths, courseStartDate)",
     );

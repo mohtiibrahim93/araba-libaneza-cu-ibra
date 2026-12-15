@@ -10,15 +10,25 @@ describe("A1: create-checkout takes only the kids deposit", () => {
   const src = fn("create-checkout");
   it("refuses every other course type with 410", () => {
     expect(src).toContain('const ACCEPTED_COURSE_TYPE = "kids_deposit";');
-    const gate = src.slice(src.indexOf("if (courseType !== ACCEPTED_COURSE_TYPE)"));
+    const gate = src.slice(
+      src.indexOf("if (courseType !== ACCEPTED_COURSE_TYPE)"),
+    );
     expect(gate.slice(0, 400)).toContain("status: 410");
   });
   it("has no group/private pricing left", () => {
-    for (const s of ["groupMonthlyUnitAmount", "privateLessonUnitAmount", "privateDiscountFor", '"group"', '"private"'])
+    for (const s of [
+      "groupMonthlyUnitAmount",
+      "privateLessonUnitAmount",
+      "privateDiscountFor",
+      '"group"',
+      '"private"',
+    ])
       expect(src).not.toContain(s);
   });
   it("the webhook still records the deposit", () => {
-    expect(fn("stripe-webhook")).toContain('session.metadata?.course_type === "kids_deposit"');
+    expect(fn("stripe-webhook")).toContain(
+      'session.metadata?.course_type === "kids_deposit"',
+    );
   });
 });
 
@@ -35,7 +45,11 @@ describe("A7: after the start, months not begun come back", () => {
   // before month 2 begins: the sign-up invoice pays months 1 and 2.
   const start = "2026-01-05";
   const signedUpAt = "2026-02-04T09:00:00Z";
-  const t = groupBillingTiming({ startDate: start, monthsTotal: 4, now: new Date(signedUpAt) });
+  const t = groupBillingTiming({
+    startDate: start,
+    monthsTotal: 4,
+    now: new Date(signedUpAt),
+  });
   if (!t.ok) throw new Error("timing");
   const months = signupInvoiceMonths({
     billing: "course_start",
@@ -44,13 +58,22 @@ describe("A7: after the start, months not begun come back", () => {
     months_total: "4",
   });
   const charges = splitSignupCharge(
-    { paymentId: "pi_signup", amountBani: 100_000, stripeFeeBani: 2_000, chargedAt: signedUpAt },
+    {
+      paymentId: "pi_signup",
+      amountBani: 100_000,
+      stripeFeeBani: 2_000,
+      chargedAt: signedUpAt,
+    },
     months,
     start,
   );
   // Two lessons a week, Mon + Thu, from the start.
   const sessions: string[] = [];
-  for (let d = Date.parse("2026-01-05T16:00:00Z"); d < Date.parse("2026-05-05"); d += 86_400_000) {
+  for (
+    let d = Date.parse("2026-01-05T16:00:00Z");
+    d < Date.parse("2026-05-05");
+    d += 86_400_000
+  ) {
     const day = new Date(d).getUTCDay();
     if (day === 1 || day === 4) sessions.push(new Date(d).toISOString());
   }
@@ -113,8 +136,10 @@ describe("A8: refunded_amount accumulates per charge", () => {
 describe("A2: full-pay refund is claimed and idempotent", () => {
   const src = fn("admin-registrations");
   it("claims refunded_at before Stripe and sends an idempotency key", () => {
-    const claim = src.indexOf('.update({ refunded_at: claimedAt })');
-    const call = src.indexOf("idempotencyKey: `refund_${id}_${paymentIntentId}`");
+    const claim = src.indexOf(".update({ refunded_at: claimedAt })");
+    const call = src.indexOf(
+      "idempotencyKey: `refund_${id}_${paymentIntentId}`",
+    );
     expect(claim).toBeGreaterThan(-1);
     expect(call).toBeGreaterThan(claim);
     expect(src.slice(claim, call)).toContain('.is("refunded_at", null)');
@@ -138,7 +163,9 @@ describe("A4/A5: one open payment per sign-up; pending never overwrites settled"
       const src = fn(name);
       expect(src).toContain(`closeOtherStripePayments(stripe, `);
       expect(src).toContain(`"${keep}")`);
-      expect(src).toContain(`.not("payment_status", "in", '("paid","free","refunded")')`);
+      expect(src).toContain(
+        `.not("payment_status", "in", '("paid","free","refunded")')`,
+      );
       expect(src).toContain("stripe_subscription_id");
     });
   }
@@ -151,11 +178,17 @@ describe("A4/A5: one open payment per sign-up; pending never overwrites settled"
 describe("A6/A9: failure states", () => {
   const src = fn("stripe-webhook");
   it("past_due only for a paying student; a declined first invoice is failed", () => {
-    expect(src).toMatch(/payment_status: "past_due" \}\)\s*\.eq\("stripe_subscription_id", subId\)\s*\.eq\("payment_status", "paid"\)/);
-    expect(src).toMatch(/payment_status: "failed" \}\)\s*\.eq\("stripe_subscription_id", subId\)/);
+    expect(src).toMatch(
+      /payment_status: "past_due" \}\)\s*\.eq\("stripe_subscription_id", subId\)\s*\.eq\("payment_status", "paid"\)/,
+    );
+    expect(src).toMatch(
+      /payment_status: "failed" \}\)\s*\.eq\("stripe_subscription_id", subId\)/,
+    );
   });
   it("free and card_saved are settled", () => {
-    expect(src).toContain(`const SETTLED_PAYMENT_STATES = '("paid","refunded","free","card_saved")';`);
+    expect(src).toContain(
+      `const SETTLED_PAYMENT_STATES = '("paid","refunded","free","card_saved")';`,
+    );
   });
 });
 
@@ -163,6 +196,8 @@ describe("A11: discount metadata", () => {
   it("is 15 for every discount", () => {
     const src = fn("create-payment-intent");
     expect(src).not.toMatch(/\? "15"\s*: "10"/);
-    expect(src.match(/discount_applied: discountApplied \? "15" : "0"/g)?.length).toBe(2);
+    expect(
+      src.match(/discount_applied: discountApplied \? "15" : "0"/g)?.length,
+    ).toBe(2);
   });
 });

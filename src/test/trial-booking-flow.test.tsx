@@ -81,7 +81,10 @@ describe("free-trial booking through email verification", () => {
     localStorage.clear();
     api.getUser.mockResolvedValue({ data: { user: null } });
     api.insert.mockResolvedValue({ error: null });
-    api.ensure.mockResolvedValue({ data: { id: crypto.randomUUID() }, error: null });
+    api.ensure.mockResolvedValue({
+      data: { id: crypto.randomUUID() },
+      error: null,
+    });
     api.signInWithOtp.mockResolvedValue({ error: null });
     api.verifyOtp.mockResolvedValue({ error: null });
     api.invoke.mockResolvedValue({

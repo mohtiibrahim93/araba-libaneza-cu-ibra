@@ -10,7 +10,10 @@ describe("a free trial reads Gratuit in the admin", () => {
   });
   it("keeps a trial with a saved card as card_saved", () => {
     expect(
-      displayPaymentStatus({ form_type: "trial", payment_status: "card_saved" }),
+      displayPaymentStatus({
+        form_type: "trial",
+        payment_status: "card_saved",
+      }),
     ).toBe("card_saved");
   });
   it("keeps an unpaid group course as unpaid", () => {
@@ -26,7 +29,10 @@ describe("a booked trial is not written as free", () => {
   // webhook after the card is saved, so the old unpaid → free write never
   // ran for one. The admin shows an unpaid trial as free on display (above).
   it("booking-create never sets payment_status", () => {
-    const src = readFileSync("supabase/functions/booking-create/index.ts", "utf8");
+    const src = readFileSync(
+      "supabase/functions/booking-create/index.ts",
+      "utf8",
+    );
     expect(src).not.toContain('payment_status: "free"');
   });
 });

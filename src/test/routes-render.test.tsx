@@ -283,7 +283,9 @@ describe("an unfinished trial does not look like a booking", () => {
     );
     // bookSlot(regId, …) is called with the resolved id.
     expect(sched).toContain("registration_id: regId");
-    expect(sched).toContain("await bookSlot(resolvedRegistrationId, selectedSlot)");
+    expect(sched).toContain(
+      "await bookSlot(resolvedRegistrationId, selectedSlot)",
+    );
     expect(sched).toMatch(
       /if \(mode === "create" && !resolvedRegistrationId\)/,
     );

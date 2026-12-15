@@ -707,7 +707,11 @@ export function parseAvailabilityRange(
     const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
     const t = Date.UTC(y, mo - 1, d);
     const back = new Date(t);
-    if (back.getUTCFullYear() !== y || back.getUTCMonth() !== mo - 1 || back.getUTCDate() !== d)
+    if (
+      back.getUTCFullYear() !== y ||
+      back.getUTCMonth() !== mo - 1 ||
+      back.getUTCDate() !== d
+    )
       return null;
     return t;
   };
@@ -726,7 +730,11 @@ export function parseAvailabilityRange(
   const days: LocalDay[] = [];
   for (let t = from; t <= last; t += 86_400_000) {
     const dt = new Date(t);
-    days.push({ y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() });
+    days.push({
+      y: dt.getUTCFullYear(),
+      m: dt.getUTCMonth() + 1,
+      d: dt.getUTCDate(),
+    });
   }
   return { days };
 }

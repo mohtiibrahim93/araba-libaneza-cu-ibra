@@ -53,8 +53,8 @@ const SouthLevantine = () => (
       Jordanian (Jerusalem, Ramallah, Gaza, Amman, Irbid). The grammar is
       shared: the same <em>b-</em> prefix for the present, the same{" "}
       <em>baddi / biddi</em> for "I want", the same pronouns. What changes is
-      one negation suffix, the pronunciation of <strong>ق</strong>, the
-      colour of the vowels and the intonation.
+      one negation suffix, the pronunciation of <strong>ق</strong>, the colour
+      of the vowels and the intonation.
     </p>
 
     <h2>North vs. south, point by point</h2>
@@ -111,12 +111,10 @@ const SouthLevantine = () => (
     </p>
     <ul>
       <li>
-        <strong>North (Beirut, Damascus):</strong>{" "}
-        <em>ma baʿrif shu baddo</em>
+        <strong>North (Beirut, Damascus):</strong> <em>ma baʿrif shu baddo</em>
       </li>
       <li>
-        <strong>South (Ramallah, Amman):</strong>{" "}
-        <em>ma baʿrafsh shu biddo</em>
+        <strong>South (Ramallah, Amman):</strong> <em>ma baʿrafsh shu biddo</em>
       </li>
     </ul>
     <p>
@@ -126,12 +124,12 @@ const SouthLevantine = () => (
 
     <h2>Where the line actually runs</h2>
     <p>
-      Not along a border. The contact zone blurs it in both directions:
-      southern Lebanon shares features with northern Palestine, Tripoli
-      sounds partly Syrian, and in Amman two registers live side by side —
-      the urban one of Palestinian origin, and the Bedouin one with a hard{" "}
-      <em>g</em> for ق. The map of the Levantine zones, with its sources, is
-      in the <Link to="/en/arabic-dialects-guide">Arabic dialects guide</Link>.
+      Not along a border. The contact zone blurs it in both directions: southern
+      Lebanon shares features with northern Palestine, Tripoli sounds partly
+      Syrian, and in Amman two registers live side by side — the urban one of
+      Palestinian origin, and the Bedouin one with a hard <em>g</em> for ق. The
+      map of the Levantine zones, with its sources, is in the{" "}
+      <Link to="/en/arabic-dialects-guide">Arabic dialects guide</Link>.
     </p>
 
     <h2>The four, one at a time</h2>
@@ -159,9 +157,9 @@ const SouthLevantine = () => (
     <h2>Which to learn</h2>
     <ul>
       <li>
-        <strong>No specific regional tie</strong> → the north, meaning
-        Lebanese: the most material and the widest access to native teachers,
-        with the south covered in the same hand.
+        <strong>No specific regional tie</strong> → the north, meaning Lebanese:
+        the most material and the widest access to native teachers, with the
+        south covered in the same hand.
       </li>
       <li>
         <strong>Family or a partner from Palestine or Jordan</strong> → still
@@ -177,8 +175,9 @@ const SouthLevantine = () => (
 
     <h2>First step</h2>
     <p>
-      Everything is written in <Link to="/en/blog/ce-este-arabizi">Arabizi</Link>
-      , so you speak from the first lesson; the free material is in the{" "}
+      Everything is written in{" "}
+      <Link to="/en/blog/ce-este-arabizi">Arabizi</Link>, so you speak from the
+      first lesson; the free material is in the{" "}
       <Link to="/en/blog/lebanese-arabic-learning-resources">
         resources article
       </Link>

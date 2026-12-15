@@ -27,7 +27,11 @@ describe("registration payment plan", () => {
   });
 
   it("pay in full is the whole A1 online course minus 15%", () => {
-    const o = planOptions({ form_type: "group", level: "A1", format: "online" });
+    const o = planOptions({
+      form_type: "group",
+      level: "A1",
+      format: "online",
+    });
     expect(o.monthly).toEqual({ amount: 50000, monthsTotal: 4 });
     expect(o.full.fullBase).toBe(200000);
     expect(o.full.amount).toBe(170000);
@@ -43,10 +47,18 @@ describe("registration payment plan", () => {
   it("ignores plan changes for private lessons and junk values", async () => {
     const admin = fakeAdmin();
     expect(
-      await applyPlanChange(admin, { id: "r", form_type: "private", plan: null }, "full"),
+      await applyPlanChange(
+        admin,
+        { id: "r", form_type: "private", plan: null },
+        "full",
+      ),
     ).toBe("monthly");
     expect(
-      await applyPlanChange(admin, { id: "r", form_type: "group", plan: "full" }, "bogus"),
+      await applyPlanChange(
+        admin,
+        { id: "r", form_type: "group", plan: "full" },
+        "bogus",
+      ),
     ).toBe("full");
     expect(admin.updates).toEqual([]);
   });

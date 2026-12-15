@@ -60,7 +60,9 @@ describe("safeAnalyticsUrl", () => {
       root.indexOf("const organizationJsonLd"),
     );
     const inline = boot.indexOf("${SAFE_URL_INLINE_JS}");
-    const set = boot.indexOf("page_location: window.__gaSafeUrl(location.href)");
+    const set = boot.indexOf(
+      "page_location: window.__gaSafeUrl(location.href)",
+    );
     const cfg = boot.indexOf("gtag('config'");
     expect(inline).toBeGreaterThan(-1);
     expect(set).toBeGreaterThan(inline);
@@ -80,7 +82,8 @@ describe("trackEvent", () => {
 
   it("cleans every URL-valued parameter and leaves the rest alone", () => {
     trackEvent("cta_click", {
-      link_url: "https://centruldearabalibaneza.com/checkout?email=a%40b.ro&name=Ana",
+      link_url:
+        "https://centruldearabalibaneza.com/checkout?email=a%40b.ro&name=Ana",
       cta_target: "/booking/manage/tok_abc",
       page_path: "/rezervari?token=secret",
       page_location: "https://centruldearabalibaneza.com/payment-status?sig=s",

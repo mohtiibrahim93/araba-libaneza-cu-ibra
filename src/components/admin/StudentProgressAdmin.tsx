@@ -69,8 +69,8 @@ const StudentProgressAdmin = () => {
         <h2 className="text-lg font-semibold text-foreground">Elevi cu cont</h2>
         <p className="text-sm text-muted-foreground">
           Conturile create și înscrierile cu același email. Progresul din joc
-          sincronizează dispozitivele elevului; scorurile auto-raportate nu
-          sunt folosite ca evaluări de către profesor.
+          sincronizează dispozitivele elevului; scorurile auto-raportate nu sunt
+          folosite ca evaluări de către profesor.
         </p>
       </div>
       {error && <p className="text-sm text-destructive">{error}</p>}

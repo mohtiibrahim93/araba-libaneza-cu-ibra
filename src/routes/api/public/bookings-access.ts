@@ -230,7 +230,10 @@ export const Route = createFileRoute("/api/public/bookings-access")({
           .is("anonymized_at", null)
           .order("created_at", { ascending: false });
         if (regError)
-          console.error("[bookings-access] registration lookup failed", regError);
+          console.error(
+            "[bookings-access] registration lookup failed",
+            regError,
+          );
         const registrations = (regs ?? []).map(
           ({ registration_payments, ...r }) => ({
             ...r,

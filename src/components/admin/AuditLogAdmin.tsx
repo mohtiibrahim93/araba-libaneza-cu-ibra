@@ -54,7 +54,8 @@ const ACTION_LABELS: Record<string, string> = {
   refund_credit: "Credit returnat în bani",
   record_early_start: "Cerere de începere în cele 14 zile înregistrată",
   clear_early_start: "Cerere de începere în cele 14 zile ștearsă",
-  student_early_start: "Cerere de începere în cele 14 zile bifată în Contul meu",
+  student_early_start:
+    "Cerere de începere în cele 14 zile bifată în Contul meu",
   student_withdrawal_request: "Retragere din contract trimisă din Contul meu",
   student_cancellation_request: "Anulare trimisă din Contul meu",
   student_transfer_request: "Cerere de mutare trimisă din Contul meu",

@@ -52,11 +52,10 @@ const LevantinaDeSud = () => (
     <p>
       <strong>Levantina de nord</strong> = libaneză + siriană (Beirut, Tripoli,
       Damasc, Alep). <strong>Levantina de sud</strong> = palestiniană +
-      iordaniană (Ierusalim, Ramallah, Gaza, Amman, Irbid). Gramatica e
-      comună: același prefix <em>b-</em> pentru prezent, același{" "}
-      <em>baddi / biddi</em> pentru „vreau”, aceleași pronume. Ce se schimbă
-      e un sufix de negație, pronunția lui <strong>ق</strong>, culoarea
-      vocalelor și intonația.
+      iordaniană (Ierusalim, Ramallah, Gaza, Amman, Irbid). Gramatica e comună:
+      același prefix <em>b-</em> pentru prezent, același <em>baddi / biddi</em>{" "}
+      pentru „vreau”, aceleași pronume. Ce se schimbă e un sufix de negație,
+      pronunția lui <strong>ق</strong>, culoarea vocalelor și intonația.
     </p>
 
     <h2>Nord vs. sud, punct cu punct</h2>
@@ -113,12 +112,10 @@ const LevantinaDeSud = () => (
     </p>
     <ul>
       <li>
-        <strong>Nord (Beirut, Damasc):</strong>{" "}
-        <em>ma baʿrif shu baddo</em>
+        <strong>Nord (Beirut, Damasc):</strong> <em>ma baʿrif shu baddo</em>
       </li>
       <li>
-        <strong>Sud (Ramallah, Amman):</strong>{" "}
-        <em>ma baʿrafsh shu biddo</em>
+        <strong>Sud (Ramallah, Amman):</strong> <em>ma baʿrafsh shu biddo</em>
       </li>
     </ul>
     <p>
@@ -128,11 +125,11 @@ const LevantinaDeSud = () => (
 
     <h2>Unde trece linia, de fapt</h2>
     <p>
-      Nu pe o frontieră. Zona de contact o estompează în ambele direcții:
-      sudul Libanului împarte trăsături cu nordul Palestinei, Tripoli sună
-      parțial sirian, iar în Amman conviețuiesc două registre — cel urban, de
-      origine palestiniană, și cel beduin, cu <em>g</em> dur pentru ق.
-      Harta zonelor levantine, cu sursele ei, e în{" "}
+      Nu pe o frontieră. Zona de contact o estompează în ambele direcții: sudul
+      Libanului împarte trăsături cu nordul Palestinei, Tripoli sună parțial
+      sirian, iar în Amman conviețuiesc două registre — cel urban, de origine
+      palestiniană, și cel beduin, cu <em>g</em> dur pentru ق. Harta zonelor
+      levantine, cu sursele ei, e în{" "}
       <Link to="/dialecte-arabe">ghidul dialectelor arabe</Link>.
     </p>
 
@@ -166,8 +163,8 @@ const LevantinaDeSud = () => (
         nativi, cu sudul acoperit în aceeași palmă.
       </li>
       <li>
-        <strong>Familie sau partener din Palestina ori Iordania</strong> →
-        tot libaneza, cu cuvintele și accentul local corectate din mers la{" "}
+        <strong>Familie sau partener din Palestina ori Iordania</strong> → tot
+        libaneza, cu cuvintele și accentul local corectate din mers la{" "}
         <Link to="/meditatii-araba">lecțiile 1:1</Link>.
       </li>
       <li>

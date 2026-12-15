@@ -16,7 +16,8 @@ describe("backup groups when the database is offline", () => {
 
   it("its group page resolves by slug", () => {
     expect(
-      fallbackCourseBySlug("a1-online-romana-grupa-2-7-noiembrie-2026")?.start_date,
+      fallbackCourseBySlug("a1-online-romana-grupa-2-7-noiembrie-2026")
+        ?.start_date,
     ).toBe("2026-11-07");
   });
 

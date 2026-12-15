@@ -1161,8 +1161,7 @@ const EnrolmentCard = ({
   const owing = !out && e.monthsStatus === "unpaid";
   // Withdrawn with nothing paid or granted: no months to show at all.
   const showMonths =
-    !!e.months &&
-    !(e.withdrawn && !e.months.some((m) => m.state !== "unpaid"));
+    !!e.months && !(e.withdrawn && !e.months.some((m) => m.state !== "unpaid"));
 
   return (
     <article className={card}>
@@ -1237,7 +1236,10 @@ const EnrolmentCard = ({
       {e.nextPayment ? (
         <MonthPayment c={c} lang={lang} enrolment={e} onPaid={onPaid} />
       ) : e.firstPayment ? (
-        <div className="mt-4 rounded-xl bg-brand-green/5 p-4" data-first-payment>
+        <div
+          className="mt-4 rounded-xl bg-brand-green/5 p-4"
+          data-first-payment
+        >
           <p className="text-sm text-foreground">
             <strong>
               {c.firstDue}: {formatLei(e.firstPayment.amountLei, lang)}

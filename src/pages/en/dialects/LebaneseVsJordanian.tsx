@@ -49,13 +49,13 @@ const LebaneseVsJordanian = () => (
     <h2>Short answer</h2>
     <p>
       Jordanian is <strong>south Levantine</strong>, like Palestinian, while
-      Lebanese is <strong>north Levantine</strong>. What you learn in a
-      Lebanese course is heard almost unchanged in Amman: the same{" "}
-      <em>b-</em> for the present, the same <em>biddi</em> for "I want", the
-      same pronouns. What changes is negation (the <em>-sh</em> suffix), the
-      pronunciation of <strong>ق</strong> and a few everyday words. And
-      inside Jordan there are two varieties: urban, close to Palestinian, and
-      Bedouin, with a hard <em>g</em> where Beirut has a glottal stop.
+      Lebanese is <strong>north Levantine</strong>. What you learn in a Lebanese
+      course is heard almost unchanged in Amman: the same <em>b-</em> for the
+      present, the same <em>biddi</em> for "I want", the same pronouns. What
+      changes is negation (the <em>-sh</em> suffix), the pronunciation of{" "}
+      <strong>ق</strong> and a few everyday words. And inside Jordan there are
+      two varieties: urban, close to Palestinian, and Bedouin, with a hard{" "}
+      <em>g</em> where Beirut has a glottal stop.
     </p>
 
     <h2>Side by side</h2>
@@ -137,9 +137,8 @@ const LebaneseVsJordanian = () => (
         <strong>Jordanian (Amman):</strong> <em>hēla biddi arūḥ ʿal bēt</em>
       </li>
       <li>
-        <strong>Jordanian (Bedouin):</strong>{" "}
-        <em>hēla biddi arūḥ ʿal bēt</em> — same sentence, different colour on
-        the ق
+        <strong>Jordanian (Bedouin):</strong> <em>hēla biddi arūḥ ʿal bēt</em> —
+        same sentence, different colour on the ق
       </li>
     </ul>
     <p>
@@ -154,17 +153,20 @@ const LebaneseVsJordanian = () => (
         <em>qaddēsh</em>)
       </li>
     </ul>
-    <p>One suffix, one vowel, one word for price. The rest of the sentence is shared.</p>
+    <p>
+      One suffix, one vowel, one word for price. The rest of the sentence is
+      shared.
+    </p>
 
     <h2>Why Amman sounds like two dialects</h2>
     <p>
       Amman grew in waves of population: families originally from Palestine,
-      arriving in 1948 and 1967, and Bedouin and fellahin communities from
-      the east. Urban speech inherited the Palestinian accent — glottal stop
-      for q, intonation less sing-song than in Lebanon — while the eastern
-      speech kept the hard <em>g</em> and features close to Gulf Arabic. One
-      city, two registers. The good news for a learner is that Lebanese works
-      in both: you hear two accents, not two languages.
+      arriving in 1948 and 1967, and Bedouin and fellahin communities from the
+      east. Urban speech inherited the Palestinian accent — glottal stop for q,
+      intonation less sing-song than in Lebanon — while the eastern speech kept
+      the hard <em>g</em> and features close to Gulf Arabic. One city, two
+      registers. The good news for a learner is that Lebanese works in both: you
+      hear two accents, not two languages.
     </p>
 
     <h2>What this means for you</h2>
@@ -183,15 +185,16 @@ const LebaneseVsJordanian = () => (
         .
       </li>
       <li>
-        <strong>No regional tie</strong> → Lebanese stays the variety with
-        the most material and the widest access to native teachers.
+        <strong>No regional tie</strong> → Lebanese stays the variety with the
+        most material and the widest access to native teachers.
       </li>
     </ul>
 
     <h2>First step</h2>
     <p>
-      Everything is written in <Link to="/en/blog/ce-este-arabizi">Arabizi</Link>
-      , so you speak from the first lesson; the free material is in the{" "}
+      Everything is written in{" "}
+      <Link to="/en/blog/ce-este-arabizi">Arabizi</Link>, so you speak from the
+      first lesson; the free material is in the{" "}
       <Link to="/en/blog/lebanese-arabic-learning-resources">
         resources article
       </Link>

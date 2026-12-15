@@ -33,7 +33,9 @@ export interface DedupeBooking {
 }
 
 export function normalizeEmail(email: string | null | undefined): string {
-  return String(email ?? "").trim().toLowerCase();
+  return String(email ?? "")
+    .trim()
+    .toLowerCase();
 }
 
 /** Escapes LIKE wildcards so `ilike` acts as case-insensitive equality. */

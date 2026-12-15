@@ -842,10 +842,17 @@ describe("the webhook and the order of events", () => {
     expect(refund.status).toBe(200);
     expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
     // Then the payment: the money is recorded, the fee is refunded.
-    const out = await webhook(succeeded, tables, {}, { pi_fee: refundedIntent });
+    const out = await webhook(
+      succeeded,
+      tables,
+      {},
+      { pi_fee: refundedIntent },
+    );
     expect(out.status).toBe(200);
     expect(
-      tables["registration_payments"]!.filter((r) => r["stripe_ref"] === "pi_fee"),
+      tables["registration_payments"]!.filter(
+        (r) => r["stripe_ref"] === "pi_fee",
+      ),
     ).toHaveLength(1);
     expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe(
       "refunded",
@@ -864,7 +871,9 @@ describe("the webhook and the order of events", () => {
     expect(tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
     // The money itself is still recorded once.
     expect(
-      tables["registration_payments"]!.filter((r) => r["stripe_ref"] === "pi_fee"),
+      tables["registration_payments"]!.filter(
+        (r) => r["stripe_ref"] === "pi_fee",
+      ),
     ).toHaveLength(1);
     // Paid after the mark: settles it.
     const later = baseTables({
@@ -877,9 +886,14 @@ describe("the webhook and the order of events", () => {
 
   it("the payment cannot be read again: the event fails, so Stripe sends it again", async () => {
     const tables = baseTables();
-    const out = await webhook(succeeded, tables, {}, {
-      pi_fee: new Error("Stripe is down"),
-    });
+    const out = await webhook(
+      succeeded,
+      tables,
+      {},
+      {
+        pi_fee: new Error("Stripe is down"),
+      },
+    );
     expect(out.status).toBe(500);
     expect(
       out.writes.some((w) => w.table === "stripe_events" && w.op === "delete"),
@@ -989,21 +1003,38 @@ describe("the webhook and the order of events", () => {
     };
     const paidAt = "2027-02-12T10:00:00.000Z";
     const owed = (owedAt: string | null) => ({ status: "owed", owedAt });
-    expect(catchUpStatusAfterCardPayment(owed(null), { paidAt, refunded: false })).toBe("paid");
     expect(
-      catchUpStatusAfterCardPayment(owed("2027-02-12T09:00:00Z"), { paidAt, refunded: true }),
-    ).toBe("refunded");
-    expect(
-      catchUpStatusAfterCardPayment(owed("2027-02-13T09:00:00Z"), { paidAt, refunded: false }),
-    ).toBeNull();
-    expect(
-      catchUpStatusAfterCardPayment({ status: "waived", owedAt: "2027-02-01T09:00:00Z" }, { paidAt, refunded: false }),
+      catchUpStatusAfterCardPayment(owed(null), { paidAt, refunded: false }),
     ).toBe("paid");
     expect(
-      catchUpStatusAfterCardPayment({ status: "paid", owedAt: null }, { paidAt, refunded: false }),
+      catchUpStatusAfterCardPayment(owed("2027-02-12T09:00:00Z"), {
+        paidAt,
+        refunded: true,
+      }),
+    ).toBe("refunded");
+    expect(
+      catchUpStatusAfterCardPayment(owed("2027-02-13T09:00:00Z"), {
+        paidAt,
+        refunded: false,
+      }),
     ).toBeNull();
     expect(
-      catchUpStatusAfterCardPayment({ status: "refunded", owedAt: null }, { paidAt, refunded: true }),
+      catchUpStatusAfterCardPayment(
+        { status: "waived", owedAt: "2027-02-01T09:00:00Z" },
+        { paidAt, refunded: false },
+      ),
+    ).toBe("paid");
+    expect(
+      catchUpStatusAfterCardPayment(
+        { status: "paid", owedAt: null },
+        { paidAt, refunded: false },
+      ),
+    ).toBeNull();
+    expect(
+      catchUpStatusAfterCardPayment(
+        { status: "refunded", owedAt: null },
+        { paidAt, refunded: true },
+      ),
     ).toBeNull();
   });
 });
@@ -1520,9 +1551,13 @@ describe("recording the fee in cash next to a card payment", () => {
       expect(out.body["code"]).toBe("card_payment_in_flight");
       expect(String(out.body["error"])).toContain(words);
       expect(String(out.body["error"])).toContain("Nu o înregistra și cash");
-      expect(t.tables["registrations"]![0]!["catch_up_fee_status"]).toBe("owed");
+      expect(t.tables["registrations"]![0]!["catch_up_fee_status"]).toBe(
+        "owed",
+      );
       expect(
-        t.tables["registration_payments"]!.filter((r) => r["kind"] === "catch_up"),
+        t.tables["registration_payments"]!.filter(
+          (r) => r["kind"] === "catch_up",
+        ),
       ).toEqual([]);
       expect(t.cancelled).toEqual([]);
     }

@@ -174,7 +174,9 @@ describe("months paid ahead", () => {
         rows: [row({ method: "card_online" })],
       }),
     ).toMatchObject({ backLei: 500, stripeFee: true });
-    expect(preview({ at: "2026-08-28T10:00:00.000Z" })["stripeFee"]).toBe(false);
+    expect(preview({ at: "2026-08-28T10:00:00.000Z" })["stripeFee"]).toBe(
+      false,
+    );
   });
 });
 
@@ -236,7 +238,9 @@ describe("when the lessons are not known, no amount is promised", () => {
 
   it("running, and no lesson in the system after today", () => {
     expect(
-      preview({ at: after(10), sessionStarts: SESSIONS.slice(0, 10) })["certain"],
+      preview({ at: after(10), sessionStarts: SESSIONS.slice(0, 10) })[
+        "certain"
+      ],
     ).toBe(false);
   });
 
@@ -354,7 +358,10 @@ describe("the catch-up fee is left out", () => {
 
   it("nothing is promised about it, and paid by card it adds no Stripe fee", () => {
     // Before the start, a course paid by transfer, the fee paid by card.
-    const out = preview({ at: "2026-08-28T10:00:00.000Z", rows: [row({}), fee] });
+    const out = preview({
+      at: "2026-08-28T10:00:00.000Z",
+      rows: [row({}), fee],
+    });
     expect(out).toMatchObject({
       case: "before_start",
       paidLei: 500,
@@ -372,7 +379,11 @@ describe("the catch-up fee is left out", () => {
       rows: [row({ paid_at: NEW }), { ...fee, paid_at: NEW }],
       at: "2026-11-27T10:00:00.000Z",
     });
-    expect(out).toMatchObject({ case: "withdrawal", paidLei: 500, backLei: 500 });
+    expect(out).toMatchObject({
+      case: "withdrawal",
+      paidLei: 500,
+      backLei: 500,
+    });
   });
 
   it("after the test lessons: the months not started come back, the fee does not", () => {
@@ -399,7 +410,9 @@ describe("a late joiner within the 14 days", () => {
     courseStartDate: "2026-11-23",
     sessionStarts: S,
     earlyStartRequested: true,
-    rows: [row({ month_from: 1, month_to: 2, amount_lei: 1000, paid_at: joined })],
+    rows: [
+      row({ month_from: 1, month_to: 2, amount_lei: 1000, paid_at: joined }),
+    ],
   };
 
   it("keeps only the lessons held since joining, not those before", () => {
@@ -423,6 +436,10 @@ describe("a late joiner within the 14 days", () => {
       rows: [row({ paid_at: NEW })],
       at: "2026-11-27T10:00:00.000Z",
     });
-    expect(out).toMatchObject({ case: "withdrawal", keptLei: 125, backLei: 375 });
+    expect(out).toMatchObject({
+      case: "withdrawal",
+      keptLei: 125,
+      backLei: 375,
+    });
   });
 });

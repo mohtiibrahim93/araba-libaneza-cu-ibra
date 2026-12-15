@@ -51,13 +51,13 @@ const LibanezaVsIordaniana = () => (
     <h2>Pe scurt</h2>
     <p>
       Iordaniana e <strong>levantină de sud</strong>, la fel ca palestiniana,
-      iar libaneza e <strong>levantină de nord</strong>. Ce înveți la un curs
-      de libaneză se aude aproape la fel în Amman: același <em>b-</em> pentru
+      iar libaneza e <strong>levantină de nord</strong>. Ce înveți la un curs de
+      libaneză se aude aproape la fel în Amman: același <em>b-</em> pentru
       prezent, același <em>biddi</em> pentru „vreau”, aceleași pronume. Ce se
-      schimbă e negația (sufixul <em>-sh</em>), pronunția lui{" "}
-      <strong>ق</strong> și câteva cuvinte de zi cu zi. Iar în Iordania însăși
-      ai două vorbiri: urbană, apropiată de cea palestiniană, și beduină, cu
-      un <em>g</em> dur unde Beirutul are o oprire glotală.
+      schimbă e negația (sufixul <em>-sh</em>), pronunția lui <strong>ق</strong>{" "}
+      și câteva cuvinte de zi cu zi. Iar în Iordania însăși ai două vorbiri:
+      urbană, apropiată de cea palestiniană, și beduină, cu un <em>g</em> dur
+      unde Beirutul are o oprire glotală.
     </p>
 
     <h2>Comparație pe puncte</h2>
@@ -136,12 +136,11 @@ const LibanezaVsIordaniana = () => (
         <strong>Libaneză:</strong> <em>halla2 baddi arūḥ ʿal bēt</em>
       </li>
       <li>
-        <strong>Iordaniană (Amman):</strong>{" "}
-        <em>hēla biddi arūḥ ʿal bēt</em>
+        <strong>Iordaniană (Amman):</strong> <em>hēla biddi arūḥ ʿal bēt</em>
       </li>
       <li>
-        <strong>Iordaniană (beduină):</strong>{" "}
-        <em>hēla biddi arūḥ ʿal bēt</em> — aceeași frază, altă culoare la ق
+        <strong>Iordaniană (beduină):</strong> <em>hēla biddi arūḥ ʿal bēt</em>{" "}
+        — aceeași frază, altă culoare la ق
       </li>
     </ul>
     <p>
@@ -156,19 +155,17 @@ const LibanezaVsIordaniana = () => (
         <em>qaddēsh</em>)
       </li>
     </ul>
-    <p>
-      Un sufix, o vocală, un cuvânt de preț. Restul frazei e comun.
-    </p>
+    <p>Un sufix, o vocală, un cuvânt de preț. Restul frazei e comun.</p>
 
     <h2>De ce Amman sună a două dialecte</h2>
     <p>
       Amman a crescut din valuri de populație: familii originare din Palestina
-      și din nord, aduse de 1948 și 1967, și comunități beduine și fellahin
-      din est. Vorbirea urbană a moștenit accentul palestinian — qaf-oprire
-      glotală, intonație mai puțin cântată decât în Liban — iar cea de est a
-      păstrat <em>g</em>-ul dur și trăsături apropiate de araba din Golf.
-      Același oraș, două registre. Pentru un cursant, vestea bună e că
-      libaneza merge în ambele: se aud două accente, nu două limbi.
+      și din nord, aduse de 1948 și 1967, și comunități beduine și fellahin din
+      est. Vorbirea urbană a moștenit accentul palestinian — qaf-oprire glotală,
+      intonație mai puțin cântată decât în Liban — iar cea de est a păstrat{" "}
+      <em>g</em>-ul dur și trăsături apropiate de araba din Golf. Același oraș,
+      două registre. Pentru un cursant, vestea bună e că libaneza merge în
+      ambele: se aud două accente, nu două limbi.
     </p>
 
     <h2>Ce înseamnă practic pentru tine</h2>

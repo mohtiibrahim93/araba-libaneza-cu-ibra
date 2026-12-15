@@ -32,7 +32,10 @@ function fakeDb(tables: Record<string, Row[]>) {
       update: (v: Row) => ((update = v), q),
       insert: async (v: Row) => {
         const list = (tables[table] ??= []);
-        if (v["stripe_ref"] && list.some((r) => r["stripe_ref"] === v["stripe_ref"]))
+        if (
+          v["stripe_ref"] &&
+          list.some((r) => r["stripe_ref"] === v["stripe_ref"])
+        )
           return { error: { code: "23505" } };
         list.push({ ...v });
         return { error: null };
@@ -50,7 +53,13 @@ function fakeDb(tables: Record<string, Row[]>) {
 const setup = () =>
   fakeDb({
     registrations: [
-      { id: "r1", form_type: "group", level: "A1", cohort_id: "c1", months_total: 4 },
+      {
+        id: "r1",
+        form_type: "group",
+        level: "A1",
+        cohort_id: "c1",
+        months_total: 4,
+      },
     ],
     group_cohorts: [{ id: "c1", level: "A1", start_date: "2027-01-09" }],
     registration_payments: [],
@@ -71,7 +80,14 @@ describe("months recorded for a subscription that follows the course", () => {
     await recordOnlineGroupMonths(
       db,
       "r1",
-      [{ ref: "in_signup", amountLei: 1500, paidAt: "2027-03-20T10:00:00Z", months: 3 }],
+      [
+        {
+          ref: "in_signup",
+          amountLei: 1500,
+          paidAt: "2027-03-20T10:00:00Z",
+          months: 3,
+        },
+      ],
       "one_month_each",
     );
     await recordOnlineGroupMonths(
@@ -81,8 +97,20 @@ describe("months recorded for a subscription that follows the course", () => {
       "one_month_each",
     );
     expect(payments(db)).toEqual([
-      { kind: "month", method: "card_online", amount_lei: 1500, month_from: 1, month_to: 3 },
-      { kind: "month", method: "card_online", amount_lei: 500, month_from: 4, month_to: 4 },
+      {
+        kind: "month",
+        method: "card_online",
+        amount_lei: 1500,
+        month_from: 1,
+        month_to: 3,
+      },
+      {
+        kind: "month",
+        method: "card_online",
+        amount_lei: 500,
+        month_from: 4,
+        month_to: 4,
+      },
     ]);
     expect(
       (db.tables["registration_payments"] ?? []).some(
@@ -106,11 +134,24 @@ describe("months recorded for a subscription that follows the course", () => {
     await recordOnlineGroupMonths(
       db,
       "r1",
-      [{ ref: "in_signup", amountLei: 1000, paidAt: "2027-02-20T10:00:00Z", months: 2 }],
+      [
+        {
+          ref: "in_signup",
+          amountLei: 1000,
+          paidAt: "2027-02-20T10:00:00Z",
+          months: 2,
+        },
+      ],
       "one_month_each",
     );
     expect(payments(db)).toEqual([
-      { kind: "month", method: "card_online", amount_lei: 1000, month_from: 1, month_to: 2 },
+      {
+        kind: "month",
+        method: "card_online",
+        amount_lei: 1000,
+        month_from: 1,
+        month_to: 2,
+      },
     ]);
     expect(db.tables["registrations"]?.[0]?.["months_paid"]).toBe(2);
   });
@@ -133,7 +174,13 @@ describe("months recorded for a subscription that follows the course", () => {
       "one_month_each",
     );
     expect(payments(db).filter((p) => p.kind === "month")).toEqual([
-      { kind: "month", method: "card_online", amount_lei: 500, month_from: 1, month_to: 1 },
+      {
+        kind: "month",
+        method: "card_online",
+        amount_lei: 500,
+        month_from: 1,
+        month_to: 1,
+      },
     ]);
     expect(db.tables["registrations"]?.[0]?.["months_paid"]).toBe(1);
   });
@@ -160,9 +207,27 @@ describe("months recorded for a subscription that follows the course", () => {
       "one_month_each",
     );
     expect(payments(db)).toEqual([
-      { kind: "credit", method: "credit", amount_lei: 0, month_from: 1, month_to: 2 },
-      { kind: "month", method: "card_online", amount_lei: 500, month_from: 3, month_to: 3 },
-      { kind: "month", method: "card_online", amount_lei: 500, month_from: 4, month_to: 4 },
+      {
+        kind: "credit",
+        method: "credit",
+        amount_lei: 0,
+        month_from: 1,
+        month_to: 2,
+      },
+      {
+        kind: "month",
+        method: "card_online",
+        amount_lei: 500,
+        month_from: 3,
+        month_to: 3,
+      },
+      {
+        kind: "month",
+        method: "card_online",
+        amount_lei: 500,
+        month_from: 4,
+        month_to: 4,
+      },
     ]);
     expect(db.tables["registration_payments"]?.[0]?.["note"]).toBe(
       JOINED_LATER_NOTE,
@@ -206,7 +271,14 @@ describe("months recorded for a subscription that follows the course", () => {
     await recordOnlineGroupMonths(
       db,
       "r1",
-      [{ ref: "in_x", amountLei: 500, paidAt: "2027-03-20T10:00:00Z", startsAtMonth: 3 }],
+      [
+        {
+          ref: "in_x",
+          amountLei: 500,
+          paidAt: "2027-03-20T10:00:00Z",
+          startsAtMonth: 3,
+        },
+      ],
       "one_month_each",
     );
     expect(payments(db).map((p) => [p.month_from, p.month_to])).toEqual([
@@ -220,11 +292,24 @@ describe("months recorded for a subscription that follows the course", () => {
     await recordOnlineGroupMonths(
       db,
       "r1",
-      [{ ref: "in_two", amountLei: 1000, paidAt: "2027-02-08T12:00:00Z", months: 2 }],
+      [
+        {
+          ref: "in_two",
+          amountLei: 1000,
+          paidAt: "2027-02-08T12:00:00Z",
+          months: 2,
+        },
+      ],
       "one_month_each",
     );
     expect(payments(db)).toEqual([
-      { kind: "month", method: "card_online", amount_lei: 1000, month_from: 1, month_to: 2 },
+      {
+        kind: "month",
+        method: "card_online",
+        amount_lei: 1000,
+        month_from: 1,
+        month_to: 2,
+      },
     ]);
     expect(db.tables["registrations"]?.[0]?.["months_paid"]).toBe(2);
   });

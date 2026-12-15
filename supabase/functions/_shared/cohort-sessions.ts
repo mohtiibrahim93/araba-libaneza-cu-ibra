@@ -135,10 +135,7 @@ export const MAX_MISSED_MONTHS = 4;
 export function lastJoinableMonth(total: number): number {
   const months = courseMonths(total);
   const monthsStillLeft = months <= 4 ? 2 : 1;
-  return Math.max(
-    0,
-    Math.min(MAX_MISSED_MONTHS, months - monthsStillLeft),
-  );
+  return Math.max(0, Math.min(MAX_MISSED_MONTHS, months - monthsStillLeft));
 }
 
 /**

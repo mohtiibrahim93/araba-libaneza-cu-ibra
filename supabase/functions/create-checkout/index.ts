@@ -3,7 +3,10 @@ import { stripeClient } from "../_shared/stripe.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders, resolveReturnOrigin } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
-import { KIDS_DEPOSIT_SHARE, kidsDepositUnitAmount } from "../_shared/prices.ts";
+import {
+  KIDS_DEPOSIT_SHARE,
+  kidsDepositUnitAmount,
+} from "../_shared/prices.ts";
 
 /**
  * This function takes only the children's seat deposit. It used to take
@@ -25,8 +28,7 @@ serve(async (req) => {
   }
 
   try {
-    const { courseType, email, name, registrationId } =
-      await req.json();
+    const { courseType, email, name, registrationId } = await req.json();
 
     if (courseType !== ACCEPTED_COURSE_TYPE) {
       return new Response(
@@ -116,7 +118,10 @@ serve(async (req) => {
       }
       // "free": the owner gave it for free, so there is nothing to charge.
       // (A course already paid needs no seat deposit either.)
-      if (regRow.payment_status === "paid" || (regRow.payment_status === "free" && regRow.form_type !== "trial")) {
+      if (
+        regRow.payment_status === "paid" ||
+        (regRow.payment_status === "free" && regRow.form_type !== "trial")
+      ) {
         return new Response(JSON.stringify({ error: "Already paid" }), {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 409,

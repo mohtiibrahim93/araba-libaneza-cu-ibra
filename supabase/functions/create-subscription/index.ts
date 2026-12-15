@@ -343,8 +343,7 @@ serve(async (req) => {
           });
         }
         const closed = await closeUnpaidSubscription(stripe, existing);
-        if (closed === "in_progress")
-          return paymentInProgress(corsHeaders);
+        if (closed === "in_progress") return paymentInProgress(corsHeaders);
         if (closed === "failed")
           throw new Error(
             `Could not close the earlier unpaid subscription ${existing.id}`,
@@ -586,8 +585,7 @@ async function closeUnpaidSubscription(
     latest && typeof latest === "object"
       ? (latest as { id?: string; status?: string | null })
       : null;
-  const invoiceId =
-    typeof latest === "string" ? latest : (invoice?.id ?? null);
+  const invoiceId = typeof latest === "string" ? latest : (invoice?.id ?? null);
   if (invoice?.status === "paid") return "in_progress";
   const intentId = invoicePaymentIntentId(latest);
   if (intentId) {
@@ -615,9 +613,7 @@ async function closeUnpaidSubscription(
         await stripe.invoices.voidInvoice(invoiceId);
       } catch (e) {
         // Voided a moment ago by another request is fine; paid is not.
-        const now = await stripe.invoices
-          .retrieve(invoiceId)
-          .catch(() => null);
+        const now = await stripe.invoices.retrieve(invoiceId).catch(() => null);
         if (now?.status === "paid") return "in_progress";
         if (now?.status !== "void") {
           console.error(`Invoice ${invoiceId} not voided:`, e);

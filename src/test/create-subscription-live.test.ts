@@ -66,7 +66,8 @@ function run(
         eq: (k: string, v: unknown) => (filters.push(`${k}=${v}`), q),
         or: (expr: string) => (filters.push(`or(${expr})`), q),
         not: (k: string, op: string, v: string) => (
-          filters.push(`not ${k} ${op} ${v}`), q
+          filters.push(`not ${k} ${op} ${v}`),
+          q
         ),
         is: (k: string, v: unknown) => (filters.push(`${k} is ${v}`), q),
         maybeSingle: async () => ({
@@ -475,7 +476,11 @@ describe("an unpaid subscription is replaced only when nothing can still pay it"
 
   it("a payment under way on it (3-D Secure, processing, paid) is refused with a message /checkout shows", () =>
     at(async () => {
-      for (const intentStatus of ["requires_action", "processing", "succeeded"]) {
+      for (const intentStatus of [
+        "requires_action",
+        "processing",
+        "succeeded",
+      ]) {
         const out = await run(lateJoiner({ charges: "4" }), { intentStatus });
         expect(out.status).toBe(409);
         expect(out.body["code"]).toBe("payment_in_progress");

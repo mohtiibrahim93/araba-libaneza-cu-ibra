@@ -342,7 +342,8 @@ export const translations = {
     // Payment instructions
     paymentTitle: "Instrucțiuni de plată",
     paymentDesc: "Poți plăti prin una din următoarele metode:",
-    paymentCash: "Cash la centru (Raduga Creative Center, București) — doar dacă poți ajunge fizic",
+    paymentCash:
+      "Cash la centru (Raduga Creative Center, București) — doar dacă poți ajunge fizic",
     paymentTransfer: "Transfer bancar",
     paymentIban: "IBAN: contactează-ne pe WhatsApp pentru detalii",
     paymentPaypal: "PayPal (contactează-ne pentru detalii)",
@@ -788,7 +789,8 @@ export const translations = {
     // Trust band
     trustStudents: "21 recenzii Preply · 5.0★",
     trustNative: "Profesor nativ",
-    trustRefund: "Banii înapoi cu 7 zile înainte de start (minus comisionul Stripe)",
+    trustRefund:
+      "Banii înapoi cu 7 zile înainte de start (minus comisionul Stripe)",
     trustReviews: "5.0/5 recenzii",
     // Cohorts (group)
     cohortPickerLabel: "Alege cohorta",
@@ -1314,7 +1316,8 @@ export const translations = {
     // Payment instructions
     paymentTitle: "Payment Instructions",
     paymentDesc: "You can pay using one of the following methods:",
-    paymentCash: "Cash at the centre (Raduga Creative Center, Bucharest) — only if you can come in person",
+    paymentCash:
+      "Cash at the centre (Raduga Creative Center, Bucharest) — only if you can come in person",
     paymentTransfer: "Bank transfer",
     paymentIban: "IBAN: contact us on WhatsApp for details",
     paymentPaypal: "PayPal (contact us for details)",
@@ -2062,4 +2065,3 @@ export const useI18n = () => {
   if (!ctx) throw new Error("useI18n must be within I18nProvider");
   return ctx;
 };
-

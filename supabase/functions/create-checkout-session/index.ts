@@ -44,10 +44,13 @@ import { trialCardPageText } from "../_shared/trial-card.ts";
 /** Short, stable hash of the booking details, for the idempotency key. */
 function metaHash(meta: Record<string, string>): string {
   const text = JSON.stringify(
-    Object.keys(meta).sort().map((k) => [k, meta[k]]),
+    Object.keys(meta)
+      .sort()
+      .map((k) => [k, meta[k]]),
   );
   let h = 5381;
-  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  for (let i = 0; i < text.length; i++)
+    h = ((h << 5) + h + text.charCodeAt(i)) | 0;
   return (h >>> 0).toString(36);
 }
 
@@ -308,7 +311,9 @@ serve(async (req) => {
       }))
     ) {
       return new Response(
-        JSON.stringify({ error: "A payment for this registration is already in progress" }),
+        JSON.stringify({
+          error: "A payment for this registration is already in progress",
+        }),
         {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
           status: 409,

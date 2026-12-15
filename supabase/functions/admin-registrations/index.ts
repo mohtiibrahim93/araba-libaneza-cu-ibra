@@ -122,10 +122,7 @@ const allowedSenderDomains = [
 function isAllowedSenderEmail(email: string) {
   const normalized = email.trim().toLowerCase();
   const domain = normalized.split("@")[1];
-  return (
-    EMAIL_RE.test(normalized) &&
-    allowedSenderDomains.includes(domain)
-  );
+  return EMAIL_RE.test(normalized) && allowedSenderDomains.includes(domain);
 }
 
 /**
@@ -796,7 +793,9 @@ Deno.serve(async (req) => {
       }
       // Every account shows, also those who never played yet (owner, 9 Nov
       // 2026): auth users without a progress row join with their account dates.
-      const seen = new Set((rows ?? []).map((r: { user_id: string }) => r.user_id));
+      const seen = new Set(
+        (rows ?? []).map((r: { user_id: string }) => r.user_id),
+      );
       const extra: Array<Record<string, unknown>> = [];
       for (let page = 1; page <= 10; page++) {
         const { data: list, error: listErr } =
@@ -1424,9 +1423,8 @@ Deno.serve(async (req) => {
               ? seats.get(c.id)
               : null,
           registration_count: regs.length,
-          withdrawn_count: regs.filter(
-            (r) => r.canceled_at && !r.anonymized_at,
-          ).length,
+          withdrawn_count: regs.filter((r) => r.canceled_at && !r.anonymized_at)
+            .length,
           incomplete_count: regs.filter((r) => r.lead_status === "incomplete")
             .length,
           manual_signup_count: (manual.data ?? [])
@@ -2911,9 +2909,7 @@ Deno.serve(async (req) => {
       const requestId = body.id;
       if (
         typeof requestId !== "string" ||
-        !UUID_RE.test(
-          requestId,
-        ) ||
+        !UUID_RE.test(requestId) ||
         typeof body.seen !== "boolean"
       ) {
         return jsonResponse({ error: "Cerere invalidă" });
@@ -3074,10 +3070,7 @@ Deno.serve(async (req) => {
                     .trim()
                     .toLowerCase(),
                 )
-                .filter(
-                  (e) =>
-                    EMAIL_RE.test(e) && e.length <= 254,
-                ),
+                .filter((e) => EMAIL_RE.test(e) && e.length <= 254),
             ),
           ).slice(0, 60)
         : undefined;
@@ -3139,7 +3132,9 @@ Deno.serve(async (req) => {
       if (sesErr) throw sesErr;
       const lastLesson = Math.max(
         0,
-        ...(sessions ?? []).map((x: { lesson_number: number }) => x.lesson_number),
+        ...(sessions ?? []).map(
+          (x: { lesson_number: number }) => x.lesson_number,
+        ),
       );
       const nowMs = Date.now();
       const targets = (sessions ?? []).filter(
@@ -3407,9 +3402,7 @@ Deno.serve(async (req) => {
         ? (body.extra_guests as unknown[])
             .filter((e): e is string => typeof e === "string")
             .map((e) => e.trim().toLowerCase())
-            .filter(
-              (e) => EMAIL_RE.test(e) && e.length <= 254,
-            )
+            .filter((e) => EMAIL_RE.test(e) && e.length <= 254)
             .slice(0, 30)
         : [];
       const lovableKey = Deno.env.get("LOVABLE_API_KEY");
@@ -3507,40 +3500,40 @@ Deno.serve(async (req) => {
         );
         const seenIds = new Set<string>();
         for (const q of queries) {
-        pageToken = undefined;
-        do {
-          const qs = new URLSearchParams({
-            q,
-            singleEvents: "true",
-            orderBy: "startTime",
-            timeMin,
-            timeMax,
-            maxResults: "250",
-          });
-          if (pageToken) qs.set("pageToken", pageToken);
-          const res = await fetch(
-            `${GCAL_GATEWAY}/calendars/primary/events?${qs}`,
-            { headers: gHeaders },
-          );
-          const page = await res.json();
-          if (!res.ok) {
-            console.error(
-              "[sync_cohort_sessions] list failed",
-              res.status,
-              page,
-            );
-            return jsonResponse({
-              error: `Google Calendar a refuzat citirea (${res.status}).`,
+          pageToken = undefined;
+          do {
+            const qs = new URLSearchParams({
+              q,
+              singleEvents: "true",
+              orderBy: "startTime",
+              timeMin,
+              timeMax,
+              maxResults: "250",
             });
-          }
-          for (const item of page.items ?? []) {
-            if (item?.id && !seenIds.has(item.id)) {
-              seenIds.add(item.id);
-              events.push(item);
+            if (pageToken) qs.set("pageToken", pageToken);
+            const res = await fetch(
+              `${GCAL_GATEWAY}/calendars/primary/events?${qs}`,
+              { headers: gHeaders },
+            );
+            const page = await res.json();
+            if (!res.ok) {
+              console.error(
+                "[sync_cohort_sessions] list failed",
+                res.status,
+                page,
+              );
+              return jsonResponse({
+                error: `Google Calendar a refuzat citirea (${res.status}).`,
+              });
             }
-          }
-          pageToken = page.nextPageToken;
-        } while (pageToken);
+            for (const item of page.items ?? []) {
+              if (item?.id && !seenIds.has(item.id)) {
+                seenIds.add(item.id);
+                events.push(item);
+              }
+            }
+            pageToken = page.nextPageToken;
+          } while (pageToken);
         }
 
         // Lessons saved here but missing from the search (a lesson just
@@ -5191,7 +5184,8 @@ Deno.serve(async (req) => {
       // The branded message and its destination link are both fixed server-side.
       if (recipient !== callerEmail) {
         return jsonResponse({
-          error: "Emailul de test poate fi trimis doar la adresa contului tău de administrator",
+          error:
+            "Emailul de test poate fi trimis doar la adresa contului tău de administrator",
         });
       }
       const statusUrl =
@@ -5358,11 +5352,7 @@ Deno.serve(async (req) => {
     };
 
     // Read-only: what deleting these sign-ups would lose.
-    if (
-      action === "preview_delete" &&
-      Array.isArray(ids) &&
-      ids.length > 0
-    ) {
+    if (action === "preview_delete" && Array.isArray(ids) && ids.length > 0) {
       return jsonResponse({
         success: true,
         data: await loadDeleteFacts(ids as string[]),
@@ -6312,7 +6302,9 @@ Deno.serve(async (req) => {
           .eq("registration_id", reg.id);
         if (marksErr) throw marksErr;
         const marked = new Set(
-          (marks ?? []).map((m: { google_event_id: string }) => m.google_event_id),
+          (marks ?? []).map(
+            (m: { google_event_id: string }) => m.google_event_id,
+          ),
         );
         excusedStarts = list
           .filter((s) => marked.has(s.google_event_id))
@@ -6711,10 +6703,7 @@ Deno.serve(async (req) => {
         step === "mark" &&
         (reg.canceled_at || reg.payment_status === "refunded")
       )
-        return jsonResponse(
-          { error: "Cursantul nu mai este în grupă." },
-          409,
-        );
+        return jsonResponse({ error: "Cursantul nu mai este în grupă." }, 409);
       const wrong = catchUpActionError(step, reg.catch_up_fee_status);
       if (wrong) return jsonResponse({ error: wrong }, 409);
       // Paid in cash while a card payment of it went through, or is going
@@ -6738,10 +6727,13 @@ Deno.serve(async (req) => {
         try {
           cardPayments = (await catchUpCardPayments(reg.email, id)).intents;
         } catch (e) {
-          console.error("[admin-registrations] catch-up card payments not read", {
-            registrationId: id,
-            e,
-          });
+          console.error(
+            "[admin-registrations] catch-up card payments not read",
+            {
+              registrationId: id,
+              e,
+            },
+          );
           return jsonResponse(
             {
               error:
@@ -7131,9 +7123,7 @@ Deno.serve(async (req) => {
         !String(credit.stripe_payment_id ?? "").startsWith("pi_");
       let feeBani = 0;
       let refundableBani = Number.POSITIVE_INFINITY;
-      const stripe = byHand
-        ? null
-        : stripeClient();
+      const stripe = byHand ? null : stripeClient();
       if (stripe) {
         const intent = await stripe.paymentIntents.retrieve(
           credit.stripe_payment_id,
@@ -7174,7 +7164,10 @@ Deno.serve(async (req) => {
           );
           refundRef = refund.id;
         } catch (stripeErr) {
-          console.error("[admin-registrations] credit refund failed", stripeErr);
+          console.error(
+            "[admin-registrations] credit refund failed",
+            stripeErr,
+          );
           const msg =
             stripeErr instanceof Error ? stripeErr.message : "Eroare Stripe";
           return jsonResponse({ error: `Rambursare eșuată: ${msg}` });
@@ -7196,11 +7189,14 @@ Deno.serve(async (req) => {
         });
       if (useErr) {
         // The money has gone back; say so loudly so it is recorded by hand.
-        console.error("[admin-registrations] credit refunded but not recorded", {
-          creditId,
-          refundRef,
-          useErr,
-        });
+        console.error(
+          "[admin-registrations] credit refunded but not recorded",
+          {
+            creditId,
+            refundRef,
+            useErr,
+          },
+        );
         return jsonResponse({
           error:
             "Banii au fost returnați, dar înregistrarea a eșuat. Contactează suportul tehnic.",

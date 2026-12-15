@@ -117,9 +117,7 @@ export function cardStillNeeded(input: {
     (b) => b.id !== input.cancelledBookingId,
   );
   if (
-    others.some(
-      (b) => b.status === "confirmed" && Date.parse(b.end_at) > now,
-    )
+    others.some((b) => b.status === "confirmed" && Date.parse(b.end_at) > now)
   )
     return "upcoming_booking";
   const feeSettled = new Set(
@@ -173,7 +171,11 @@ export async function removeTrialCardIfUnneeded(
   db: any,
   // deno-lint-ignore no-explicit-any
   stripe: any,
-  booking: { id: string; registration_id: string | null; student_email: string | null },
+  booking: {
+    id: string;
+    registration_id: string | null;
+    student_email: string | null;
+  },
   now: Date = new Date(),
 ): Promise<CardOutcome> {
   try {
@@ -186,7 +188,9 @@ export async function removeTrialCardIfUnneeded(
       await Promise.all([
         db
           .from("bookings")
-          .select("id, registration_id, status, end_at, event_type_slug, trial_outcome")
+          .select(
+            "id, registration_id, status, end_at, event_type_slug, trial_outcome",
+          )
           .ilike("student_email", address),
         db
           .from("registrations")
@@ -201,10 +205,12 @@ export async function removeTrialCardIfUnneeded(
     // The trial's own card: on the customer of its 0-lei setup session; if
     // that session is not on the sign-up any more, the customers of the
     // address.
-    const trialReg = ((regs ?? []) as Array<{
-      id: string;
-      stripe_session_id?: string | null;
-    }>).find((r) => r.id === booking.registration_id);
+    const trialReg = (
+      (regs ?? []) as Array<{
+        id: string;
+        stripe_session_id?: string | null;
+      }>
+    ).find((r) => r.id === booking.registration_id);
     const customers = new Set<string>();
     const sessionId = String(trialReg?.stripe_session_id ?? "");
     if (sessionId.startsWith("cs_")) {

@@ -32,7 +32,11 @@ describe("reuse instead of insert", () => {
   it("reuses a 'new' row too, and picks the newest", () => {
     const r = pickReusable(
       [
-        row({ id: "x", lead_status: "new", created_at: "2026-12-12T12:00:00Z" }),
+        row({
+          id: "x",
+          lead_status: "new",
+          created_at: "2026-12-12T12:00:00Z",
+        }),
         row({ id: "y", created_at: "2026-12-12T11:00:00Z" }),
       ],
       "sami@example.test",
@@ -57,31 +61,45 @@ describe("reuse instead of insert", () => {
 
   it("never reuses another form_type, an admin-set status or a paid row", () => {
     const e = "sami@example.test";
-    expect(isOpenDuplicate(row({ form_type: "level_check" }), e, "trial", [])).toBe(false);
-    expect(isOpenDuplicate(row({ lead_status: "contacted" }), e, "trial", [])).toBe(false);
-    expect(isOpenDuplicate(row({ payment_status: "paid" }), e, "trial", [])).toBe(false);
-    expect(isOpenDuplicate(row({ email: "other@example.test" }), e, "trial", [])).toBe(false);
+    expect(
+      isOpenDuplicate(row({ form_type: "level_check" }), e, "trial", []),
+    ).toBe(false);
+    expect(
+      isOpenDuplicate(row({ lead_status: "contacted" }), e, "trial", []),
+    ).toBe(false);
+    expect(
+      isOpenDuplicate(row({ payment_status: "paid" }), e, "trial", []),
+    ).toBe(false);
+    expect(
+      isOpenDuplicate(row({ email: "other@example.test" }), e, "trial", []),
+    ).toBe(false);
   });
 
   it("the trial hook goes through the trial-registration edge function, not a browser insert", () => {
     const hook = readFileSync("src/hooks/useTrialRegistration.ts", "utf8");
     expect(hook).toContain('invoke<{ id?: string }>("trial-registration"');
     expect(hook).not.toContain('from("registrations")');
-    expect(hook).toContain("if (registrationIdRef.current?.email === emailKey)");
+    expect(hook).toContain(
+      "if (registrationIdRef.current?.email === emailKey)",
+    );
   });
 });
 
 describe("auto-close older duplicates after a booking", () => {
-  const src = readFileSync("supabase/functions/booking-create/index.ts", "utf8");
+  const src = readFileSync(
+    "supabase/functions/booking-create/index.ts",
+    "utf8",
+  );
   const block = src.slice(src.indexOf("One person, one trial lead"));
 
   it("uses the one shared copy of the rules, no second copy", () => {
     expect(src).toContain('from "../_shared/trial-dedupe.ts"');
-    expect(block).toContain("isOpenDuplicate(r, reg.email, reg.form_type, bookings)");
+    expect(block).toContain(
+      "isOpenDuplicate(r, reg.email, reg.form_type, bookings)",
+    );
     expect(block).toContain('.eq("form_type", reg.form_type)');
     expect(block).toContain('.lt("created_at", reg.created_at)');
     expect(block).not.toContain('r.payment_status !== "paid"');
-
   });
 
   it("uses the closest closed status with the duplicate note", () => {
@@ -99,7 +117,9 @@ describe("the duplicate-trial rules exist in one place only", () => {
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
       const p = join(dir, e.name);
       if (e.isDirectory()) return e.name === "node_modules" ? [] : files(p);
-      return /\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [p] : [];
+      return /\.(ts|tsx)$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)
+        ? [p]
+        : [];
     });
 
   it("no other source file defines them", () => {
@@ -118,7 +138,9 @@ describe("the duplicate-trial rules exist in one place only", () => {
       "supabase/functions/booking-create/index.ts",
       "supabase/functions/trial-registration/index.ts",
     ])
-      expect(readFileSync(f, "utf8"), f).toContain('from "../_shared/trial-dedupe.ts"');
+      expect(readFileSync(f, "utf8"), f).toContain(
+        'from "../_shared/trial-dedupe.ts"',
+      );
   });
 
   it("the old website copies are gone", () => {
@@ -132,7 +154,10 @@ describe("the duplicate-trial rules exist in one place only", () => {
 });
 
 describe("trial-registration never overwrites someone else's lead", () => {
-  const fn = readFileSync("supabase/functions/trial-registration/index.ts", "utf8");
+  const fn = readFileSync(
+    "supabase/functions/trial-registration/index.ts",
+    "utf8",
+  );
   it("returns the reused id without changing even an empty contact field", () => {
     const reuse = fn.slice(
       fn.indexOf("if (reuse)"),

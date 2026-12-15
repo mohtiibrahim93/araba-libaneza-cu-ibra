@@ -77,7 +77,6 @@ Deno.serve(async (req) => {
         .lte("start_date", dateTo),
     ]);
 
-
     // Raw candidates, then min-notice / max-advance / in-person-trial rules.
     // Both helpers are shared with booking-manage's reschedule check.
     // A lesson type with hours of its own (the level check) uses only those.

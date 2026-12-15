@@ -192,7 +192,7 @@ const RunningGroups = ({
   const shown = cohorts.filter(
     (g) =>
       isRunningCohort(g.status, g.start_date, today) &&
-    sessions.some((s) => s.cohort_id === g.id),
+      sessions.some((s) => s.cohort_id === g.id),
   );
   if (shown.length === 0) return null;
 

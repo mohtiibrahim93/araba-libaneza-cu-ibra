@@ -541,7 +541,10 @@ const MyBookings = ({ lang }: { lang: Lang }) => {
                           <span className="text-muted-foreground">
                             {new Intl.DateTimeFormat(
                               lang === "ro" ? "ro-RO" : "en-GB",
-                              { timeZone: "Europe/Bucharest", dateStyle: "medium" },
+                              {
+                                timeZone: "Europe/Bucharest",
+                                dateStyle: "medium",
+                              },
                             ).format(new Date(p.paid_at))}
                           </span>
                           <span className="font-medium text-foreground">
