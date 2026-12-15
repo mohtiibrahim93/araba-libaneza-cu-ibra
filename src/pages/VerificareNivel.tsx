@@ -221,7 +221,6 @@ const CallbackForm = () => {
     if (!isValidPhone(phone)) return void toast.error(c.invalidPhone);
     if (!consent) return void toast.error(c.needConsent);
     setSending(true);
-    const id = crypto.randomUUID();
     const notes = [
       "Vrea să fie sunat pentru verificarea de nivel.",
       where === "online" ? "Preferă: online (Zoom)." : "Preferă: la centru.",
@@ -229,19 +228,25 @@ const CallbackForm = () => {
     ]
       .filter(Boolean)
       .join(" ");
-    const { error } = await supabase.from("registrations").insert({
-      id,
-      form_type: "level_check",
-      name: name.trim(),
-      phone: phone.trim(),
-      email: email.trim() || null,
-      format: where,
-      notes,
-      language: lang,
-      lead_status: "new",
-    });
-    if (error) {
-      console.error("[verificare-nivel] callback insert failed", error);
+    // Through the trial-registration edge function, like the calendar path:
+    // it reuses this person's open level-check row instead of adding another,
+    // and stores the format as registrations does ("fizic", not "physical").
+    const { data, error } = await supabase.functions
+      .invoke<{ id?: string }>("trial-registration", {
+        body: {
+          form_type: "level_check",
+          name: name.trim(),
+          phone: phone.trim(),
+          email: email.trim() || null,
+          format: where === "physical" ? "fizic" : "online",
+          notes,
+          language: lang,
+        },
+      })
+      .catch((err: unknown) => ({ data: null, error: err }));
+    const id = data?.id;
+    if (!id) {
+      console.error("[verificare-nivel] callback request failed", error);
       toast.error(c.failed);
       setSending(false);
       return;

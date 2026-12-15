@@ -75,3 +75,25 @@ export function pickReusable(
       .sort((a, b) => b.created_at.localeCompare(a.created_at))[0] ?? null
   );
 }
+
+/**
+ * Two tabs submitting at the same moment both find nothing to reuse and both
+ * insert. Each then re-reads and keeps this row: the OLDEST open duplicate
+ * (ties broken by id), so both requests agree on the same survivor and the
+ * other one is removed by the request that made it.
+ */
+export function pickSurvivor(
+  rows: DedupeRow[],
+  email: string,
+  formType: string,
+  bookings: DedupeBooking[],
+): DedupeRow | null {
+  return (
+    rows
+      .filter((r) => isOpenDuplicate(r, email, formType, bookings))
+      .sort(
+        (a, b) =>
+          a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id),
+      )[0] ?? null
+  );
+}
