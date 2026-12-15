@@ -1,6 +1,6 @@
-// Server-side course pricing — single source of truth for what Stripe charges.
-// Mirrors src/lib/pricing.ts (which drives what the site DISPLAYS); if one
-// changes, change both. Amounts are returned in bani (RON x100) as Stripe
+// Course pricing — the single source of truth for what Stripe charges AND for
+// what the site displays: src/lib/pricing.ts and the MCP get_pricing tool
+// import their values from here. Amounts are returned in bani (RON x100) as Stripe
 // expects. Dependency-free on purpose so it can be unit-tested outside Deno.
 
 export type GroupLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
@@ -22,7 +22,7 @@ export const GROUP_MONTHLY_ONLINE: Record<GroupLevel, number> = {
  * of monthly subscription charges is ceil(total_lessons / 8). Lesson totals come
  * from the curriculum (src/data/curriculum.ts): A1 32, A2 56 (7 × 8), B1–C2 72 each (9 × 8).
  * The final month may hold fewer than 8 lessons but is billed as a normal month.
- * Mirrors GROUP_COURSE_MONTHS in src/lib/pricing.ts — change both together.
+ * src/lib/pricing.ts displays it as GROUP_COURSE_MONTHS.
  */
 export const GROUP_MONTHS: Record<GroupLevel, number> = {
   A1: 4,
@@ -60,9 +60,8 @@ export const CATCH_UP_FEE_BANI = CATCH_UP_FEE_LEI * 100;
 /**
  * Private-lesson volume discount. One tier only: -15% from 20 lessons.
  *
- * Mirrors PRIVATE_DISCOUNT_TIERS in src/lib/pricing.ts, which is what the site
- * DISPLAYS; pricing-display.test.ts asserts the two agree, so the site can never
- * quote a discount the checkout does not apply. (There used to be a -10% tier
+ * src/lib/pricing.ts re-exports it for what the site DISPLAYS, so the site can
+ * never quote a discount the checkout does not apply. (There used to be a -10% tier
  * at 10 and -20% at 20; the owner replaced both with this one.)
  * Ordered highest-first so `find` returns the best applicable tier.
  */
@@ -73,8 +72,8 @@ export const PRIVATE_DISCOUNT_TIERS: ReadonlyArray<{
 
 /**
  * Discount for paying a whole group course upfront (adult or kids, online or
- * in person). The only group discount there is. Mirrors
- * GROUP_FULL_COURSE_DISCOUNT in src/lib/pricing.ts.
+ * in person). The only group discount there is. src/lib/pricing.ts
+ * re-exports it.
  */
 export const GROUP_FULL_COURSE_DISCOUNT = 0.15;
 
@@ -86,8 +85,15 @@ export function privateDiscountFor(quantity: number): number {
 }
 
 /** In-center classes cost +40%, rounded to the nearest 10 RON. */
-const PHYSICAL_MULTIPLIER = 1.4;
-const round10 = (n: number): number => Math.round(n / 10) * 10;
+export const PHYSICAL_MULTIPLIER = 1.4;
+
+/**
+ * In-center price in whole RON for an online price. The default value is
+ * never used: it keeps the parameter typed once a bundler strips the
+ * annotations (the MCP function is bundled from src/lib/mcp).
+ */
+export const physicalPrice = (online = 0): number =>
+  Math.round((online * PHYSICAL_MULTIPLIER) / 10) * 10;
 
 /**
  * Monthly unit amount in bani for a group registration.
@@ -118,7 +124,7 @@ export function groupMonthlyUnitAmount(
   const lvl = (level ?? "").toUpperCase() as GroupLevel;
   const monthlyRon = GROUP_MONTHLY_ONLINE[lvl] ?? GROUP_MONTHLY_ONLINE.A1;
   const withFormat =
-    format === "fizic" ? round10(monthlyRon * PHYSICAL_MULTIPLIER) : monthlyRon;
+    format === "fizic" ? physicalPrice(monthlyRon) : monthlyRon;
   return withFormat * 100;
 }
 
@@ -133,7 +139,7 @@ export function groupMonthlyUnitAmount(
 export function privateLessonUnitAmount(format?: string | null): number {
   const ron =
     format === "fizic"
-      ? round10(PRIVATE_LESSON * PHYSICAL_MULTIPLIER)
+      ? physicalPrice(PRIVATE_LESSON)
       : PRIVATE_LESSON;
   return ron * 100;
 }
@@ -194,7 +200,7 @@ export const KIDS_GROUP_MONTHS = 3;
 export function kidsGroupMonthlyUnitAmount(format?: string | null): number {
   const ron =
     format === "fizic"
-      ? round10(KIDS_GROUP_MONTHLY * PHYSICAL_MULTIPLIER)
+      ? physicalPrice(KIDS_GROUP_MONTHLY)
       : KIDS_GROUP_MONTHLY;
   return ron * 100;
 }

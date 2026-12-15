@@ -1,40 +1,44 @@
-// Single source of truth for course pricing.
-// Online prices are stored explicitly; physical (in-center) prices are auto-derived
-// at +40%, rounded to the nearest 10 LEI.
+// Course pricing as the site displays it. The values come from
+// supabase/functions/_shared/prices.ts, which is also what Stripe charges, so
+// the two can never drift. Online prices are stored there; physical
+// (in-center) prices are derived at +40%, rounded to the nearest 10 LEI.
 
 import type { LevelType } from "@/components/RegistrationForm/types";
+import {
+  GROUP_FULL_COURSE_DISCOUNT,
+  GROUP_MONTHLY_ONLINE,
+  GROUP_MONTHS,
+  KIDS_GROUP_MONTHLY,
+  PHYSICAL_MULTIPLIER,
+  PRIVATE_DISCOUNT_TIERS,
+  PRIVATE_LESSON,
+  physicalPrice,
+  privateDiscountFor,
+} from "../../supabase/functions/_shared/prices";
+
+export {
+  GROUP_FULL_COURSE_DISCOUNT,
+  PHYSICAL_MULTIPLIER,
+  PRIVATE_DISCOUNT_TIERS,
+  physicalPrice,
+  privateDiscountFor,
+};
 
 export type CourseFormat = "online" | "fizic";
-
-export const PHYSICAL_MULTIPLIER = 1.4;
-
-/** Round to the nearest 10 LEI. */
-const round10 = (n: number): number => Math.round(n / 10) * 10;
-
-/** Physical (in-center) price derived from the online price. */
-export const physicalPrice = (online: number): number =>
-  round10(online * PHYSICAL_MULTIPLIER);
 
 export const priceFor = (online: number, format: CourseFormat): number =>
   format === "fizic" ? physicalPrice(online) : online;
 
 export const ONLINE_PRICES = {
   /** Group course — monthly fee per CEFR level (online). */
-  groupMonthly: {
-    A1: 500,
-    A2: 600,
-    B1: 700,
-    B2: 800,
-    C1: 900,
-    C2: 1000,
-  } as Record<LevelType, number>,
+  groupMonthly: GROUP_MONTHLY_ONLINE as Record<LevelType, number>,
   /** Private 1:1 lesson (single session, online). */
-  privateLesson: 150,
-  /** Kids private 1:1 lesson (online). */
-  kidsPrivateLesson: 150,
+  privateLesson: PRIVATE_LESSON,
+  /** Kids private 1:1 lesson (online): the same price as an adult's. */
+  kidsPrivateLesson: PRIVATE_LESSON,
   /** Kids group — monthly fee per child, minimum 4 (online). In person takes
    *  the same +40% as every other course. */
-  kidsGroupMonthly: 500,
+  kidsGroupMonthly: KIDS_GROUP_MONTHLY,
 };
 
 /** Monthly group price for a level and format. Unknown level falls back to A1;
@@ -62,49 +66,14 @@ export function groupMonthlyPrice(
  * Number of monthly charges for a group course, per CEFR level (display side).
  *
  * A group "month" = 8 lessons (2×/week × ~4 weeks), so months = ceil(lessons/8)
- * from the curriculum lesson totals (src/data/curriculum.ts). Mirrors GROUP_MONTHS
- * in supabase/functions/_shared/prices.ts (the value Stripe actually bills against)
- * — change both together; server-prices.test.ts asserts they stay equal.
+ * from the curriculum lesson totals (src/data/curriculum.ts). It is GROUP_MONTHS
+ * of supabase/functions/_shared/prices.ts, the value Stripe actually bills against.
  */
-export const GROUP_COURSE_MONTHS: Record<LevelType, number> = {
-  A1: 4,
-  A2: 7,
-  B1: 9,
-  B2: 9,
-  C1: 9,
-  C2: 9,
-};
-
-/**
- * Private-lesson volume discount — the whole ladder, in one place.
- *
- * One tier only: -15% from 20 lessons. Earlier ladders (-5% at 5, then -10% at
- * 10 and -20% at 20) have been retired by the owner. Ordered highest-first so
- * `find` returns the best tier.
- *
- * The server mirrors this in supabase/functions/_shared/prices.ts, and
- * pricing-display.test.ts asserts the two ladders stay identical — the site
- * quoting a discount the checkout does not apply is a billing bug.
- */
-export const PRIVATE_DISCOUNT_TIERS: ReadonlyArray<{
-  from: number;
-  rate: number;
-}> = [{ from: 20, rate: 0.15 }];
-
-/**
- * Discount for paying a whole group course upfront (adults and kids, online or
- * in person) — the only group discount. Mirrors GROUP_FULL_COURSE_DISCOUNT in
- * supabase/functions/_shared/prices.ts.
- */
-export const GROUP_FULL_COURSE_DISCOUNT = 0.15;
+export const GROUP_COURSE_MONTHS: Record<LevelType, number> = GROUP_MONTHS;
 
 /** A discount rate as a label, e.g. 0.15 -> "−15%". */
 export const discountLabel = (rate: number): string =>
   `−${Math.round(rate * 100)}%`;
-
-/** Discount fraction for a lesson count: 0 below 20, .15 from 20. */
-export const privateDiscountFor = (quantity: number): number =>
-  PRIVATE_DISCOUNT_TIERS.find((tier) => quantity >= tier.from)?.rate ?? 0;
 
 /** The next tier a buyer has not reached yet, for "N more to unlock -X%". */
 export const nextPrivateTier = (

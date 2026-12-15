@@ -1,25 +1,21 @@
 import { defineTool } from "@lovable.dev/mcp-js";
 
-// Inlined from src/lib/pricing.ts to keep this tool import-safe in the
-// Deno-bundled MCP function (which does not resolve the Vite "@/..." alias).
+import {
+  GROUP_MONTHLY_ONLINE,
+  KIDS_GROUP_MONTHLY,
+  PRIVATE_LESSON,
+  physicalPrice,
+} from "../../../../supabase/functions/_shared/prices";
+
+// The same values Stripe charges (supabase/functions/_shared/prices.ts),
+// imported relatively: the Deno-bundled MCP function does not resolve the
+// Vite "@/..." alias, and the bundler inlines this dependency-free module.
 const ONLINE_PRICES = {
-  groupMonthly: {
-    A1: 500,
-    A2: 600,
-    B1: 700,
-    B2: 800,
-    C1: 900,
-    C2: 1000,
-  } as Record<string, number>,
-  privateLesson: 150,
-  kidsPrivateLesson: 150,
-  kidsGroupMonthly: 500,
+  groupMonthly: GROUP_MONTHLY_ONLINE as Record<string, number>,
+  privateLesson: PRIVATE_LESSON,
+  kidsPrivateLesson: PRIVATE_LESSON,
+  kidsGroupMonthly: KIDS_GROUP_MONTHLY,
 };
-// Defaults (never used: every call passes a value) keep the parameter types
-// after bundling, which strips annotations, so the generated
-// supabase/functions/mcp/index.ts still type-checks without "implicit any".
-const round10 = (n = 0) => Math.round(n / 10) * 10;
-const physicalPrice = (online = 0) => round10(online * 1.4);
 
 export default defineTool({
   name: "get_pricing",
