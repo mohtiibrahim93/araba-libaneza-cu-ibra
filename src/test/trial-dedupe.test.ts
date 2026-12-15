@@ -136,7 +136,7 @@ describe("trial-registration never overwrites someone else's lead", () => {
   it("returns the reused id without changing even an empty contact field", () => {
     const reuse = fn.slice(
       fn.indexOf("if (reuse)"),
-      fn.indexOf("const id = crypto.randomUUID()"),
+      fn.indexOf("const id = crypto.randomUUID()", fn.indexOf("if (reuse)")),
     );
     expect(reuse).toContain("return json({ id: reuse.id })");
     expect(reuse).not.toContain(".update(");

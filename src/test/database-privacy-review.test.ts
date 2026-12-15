@@ -55,11 +55,16 @@ describe("a sign-up from the website cannot write internal columns", () => {
   });
 
   it("keeps exactly the columns the two public forms send", () => {
-    const sent = new Set([
-      ...formInsertColumns("src/components/RegistrationFormSection.tsx"),
-      ...formInsertColumns("src/pages/VerificareNivel.tsx"),
-    ]);
+    // The level-check callback form no longer inserts from the browser (it
+    // goes through trial-registration since audit C13); its columns were a
+    // subset of these, so the list is unchanged.
+    const sent = new Set(
+      formInsertColumns("src/components/RegistrationFormSection.tsx"),
+    );
     expect([...allowList].sort()).toEqual([...sent].sort());
+    expect(read("src/pages/VerificareNivel.tsx")).not.toContain(
+      '.from("registrations").insert(',
+    );
   });
 
   it("resets everything else, seat_hold_until and student_id included", () => {
