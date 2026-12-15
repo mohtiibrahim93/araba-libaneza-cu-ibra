@@ -85,8 +85,6 @@
         "npm:clsx@^2.1.1",
         "npm:cmdk@^1.1.1",
         "npm:date-fns@^4.1.0",
-        "npm:drizzle-kit@~0.31.11",
-        "npm:drizzle-orm@~0.45.3",
         "npm:embla-carousel-react@^8.6.0",
         "npm:eslint-config-prettier@^10.1.1",
         "npm:eslint-plugin-prettier@^5.2.6",
