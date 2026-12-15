@@ -192,8 +192,9 @@ describe("GA4 conversions", () => {
     expect(server).toMatch(/\blanguage,\n/);
     for (const f of inserts) {
       const src = read(f);
-      expect(src, `${f} does not insert into registrations`).toContain(
-        'from("registrations").insert(',
+      // Sent to registration-submit, which inserts it (audit F9).
+      expect(src, `${f} does not submit a registration`).toContain(
+        '"registration-submit"',
       );
       expect(src, `${f} inserts a registration without a language`).toMatch(
         /language:\s*lang\b/,

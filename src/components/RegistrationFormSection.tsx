@@ -504,44 +504,12 @@ const RegistrationFormSection = ({
     trackRegistrationSubmit(courseType as CourseType, { email, phone });
     setSubmitting(true);
     try {
-      // reCAPTCHA v3 verification is intentionally soft: a missing token or
-      // a verify-call failure lets the submission through rather than
-      // blocking a real user over a script-load hiccup. This is a deliberate
-      // choice, not a gap — the actual abuse gate for this endpoint is the
-      // per-IP rate limit enforced server-side (see the
-      // trg_registration_rate_limit trigger on the registrations table),
-      // which can't be bypassed by simply omitting a reCAPTCHA token.
+      // reCAPTCHA v3: the page only obtains the token; registration-submit
+      // verifies it with the server-side secret and refuses the sign-up when
+      // Google does not accept it (audit F9: the check used to be in the
+      // browser only, where it could be skipped by inserting directly).
       const recaptchaToken = await getRecaptchaToken("registration");
-      if (recaptchaToken) {
-        const { data: verify, error: verifyErr } =
-          await supabase.functions.invoke("verify-recaptcha", {
-            body: { token: recaptchaToken },
-          });
-        // Block only on Google's own verdict (a low score, no error codes).
-        // A broken key or Google project answers success:false with error
-        // codes for everyone — October 2026: "Project … has been deleted"
-        // kept every registration at step 1 — so that lets people through.
-        const configProblem =
-          !verify ||
-          (Array.isArray(verify.errors) && verify.errors.length > 0) ||
-          Boolean(verify.error);
-        if (verifyErr || configProblem) {
-          console.warn(
-            "[registration] recaptcha unavailable, proceeding",
-            verifyErr ?? verify,
-          );
-        } else if (verify.success === false) {
-          toast.error(t.recaptchaFailed);
-          setSubmitting(false);
-          return;
-        }
-      } else {
-        console.warn(
-          "[registration] no recaptcha token — proceeding without verification",
-        );
-      }
 
-      const id = crypto.randomUUID();
       const formType = courseType;
       const formTypeLabel =
         courseType === "group"
@@ -585,8 +553,10 @@ const RegistrationFormSection = ({
       // the pay-in-full path), so group no longer carries a months "quantity".
       const quantity = courseType === "private" ? privateQuantity : 1;
 
-      const { error } = await supabase.from("registrations").insert({
-        id,
+      // The server (edge function registration-submit) checks the reCAPTCHA
+      // token, the same columns and rules the database applies to a browser
+      // insert, and the per-IP limit, then inserts and returns only the id.
+      const registration = {
         form_type: formType,
         name: recipientName,
         phone,
@@ -624,9 +594,33 @@ const RegistrationFormSection = ({
         // it to converted then. Left "incomplete", an abandoned one stays out
         // of the admin's list of real sign-ups.
         ...(courseType === "private" ? { lead_status: "incomplete" } : {}),
-      });
-
-      if (error) throw error;
+      };
+      const { data: submitted, error: submitError } =
+        await supabase.functions.invoke<{ id?: string }>(
+          "registration-submit",
+          { body: { ...registration, recaptchaToken } },
+        );
+      if (submitError || !submitted?.id) {
+        // A non-2xx answer carries its reason in the body; the database's
+        // own words (group_full, early_start_required, ...) are kept so the
+        // messages below still match.
+        const ctx = (submitError as { context?: Response } | null)?.context;
+        const body =
+          ctx && typeof ctx.json === "function"
+            ? ((await ctx
+                .clone()
+                .json()
+                .catch(() => null)) as { error?: unknown } | null)
+            : null;
+        const reason = typeof body?.error === "string" ? body.error : "";
+        if (reason === "recaptcha_failed") {
+          toast.error(t.recaptchaFailed);
+          setSubmitting(false);
+          return;
+        }
+        throw new Error(reason || "registration_failed");
+      }
+      const id = submitted.id;
 
       if (courseType === "private") {
         sessionStorage.removeItem(STORAGE_KEY);

@@ -19,10 +19,13 @@ const registrationColumns = (() => {
   );
 })();
 
-/** The registrations columns a public form's insert object names. */
-const formInsertColumns = (file: string) => {
+/** The registrations columns a public form's row object names. */
+const formInsertColumns = (
+  file: string,
+  marker = '.from("registrations").insert({',
+) => {
   const src = read(file);
-  const at = src.indexOf('.from("registrations").insert({');
+  const at = src.indexOf(marker);
   expect(at).toBeGreaterThan(-1);
   const open = src.indexOf("{", at);
   let depth = 0;
@@ -58,10 +61,26 @@ describe("a sign-up from the website cannot write internal columns", () => {
     // The level-check callback form no longer inserts from the browser (it
     // goes through trial-registration since audit C13); its columns were a
     // subset of these, so the list is unchanged.
+    // The registration form now sends its row to registration-submit (audit
+    // F9), which makes the id itself and takes only the columns of
+    // _shared/public-registration.ts — the same list as this migration.
     const sent = new Set(
-      formInsertColumns("src/components/RegistrationFormSection.tsx"),
+      formInsertColumns(
+        "src/components/RegistrationFormSection.tsx",
+        "const registration = {",
+      ),
     );
-    expect([...allowList].sort()).toEqual([...sent].sort());
+    expect([...allowList].filter((c) => c !== "id").sort()).toEqual(
+      [...sent].sort(),
+    );
+    const shared = read("supabase/functions/_shared/public-registration.ts");
+    const tsList = [
+      ...shared
+        .slice(shared.indexOf("PUBLIC_REGISTRATION_COLUMNS = ["))
+        .split("] as const")[0]!
+        .matchAll(/"(\w+)"/g),
+    ].map((m) => m[1]);
+    expect(tsList).toEqual(allowList);
     expect(read("src/pages/VerificareNivel.tsx")).not.toContain(
       '.from("registrations").insert(',
     );
