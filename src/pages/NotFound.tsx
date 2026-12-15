@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from "@/lib/router-compat";
+import { useLocation } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import { useEffect } from "react";
 import { Helmet } from "react-helmet-async";
@@ -8,15 +8,14 @@ import ScrollToTop from "@/components/ScrollToTop";
 import PageFinder from "@/components/PageFinder";
 import { trackEvent } from "@/lib/tracking";
 import { useI18n } from "@/lib/i18n";
-import { resolveRedirect } from "@/lib/redirects";
 
 const NotFound = () => {
   const location = useLocation();
   const { lang } = useI18n();
-  const redirect = resolveRedirect(location.pathname);
 
+  // Legacy or "obvious" URLs (/contact, /pricing, /en/courses, …) never get
+  // here: src/routes/$.tsx answers them with a 301 before anything renders.
   useEffect(() => {
-    if (redirect) return;
     console.error(
       "404 Error: User attempted to access non-existent route:",
       location.pathname,
@@ -25,11 +24,7 @@ const NotFound = () => {
       path: location.pathname,
       referrer: document.referrer || "",
     });
-  }, [location.pathname, redirect]);
-
-  // Legacy or "obvious" URLs (/contact, /preturi, /en/courses, …) are sent to
-  // the closest real page instead of dead-ending on this view.
-  if (redirect) return <Navigate to={redirect} replace />;
+  }, [location.pathname]);
 
   const en = lang === "en";
 

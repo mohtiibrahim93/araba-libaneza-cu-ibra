@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as SplatRouteImport } from './routes/$'
 import { Route as ArabaInFamilieRouteImport } from './routes/araba-in-familie'
 import { Route as ArabaOnlineRouteImport } from './routes/araba-online'
 import { Route as ArabaPentruIncepatoriRouteImport } from './routes/araba-pentru-incepatori'
@@ -168,6 +169,11 @@ import { Route as LovableEmailTransactionalPreviewRouteImport } from './routes/l
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SplatRoute = SplatRouteImport.update({
+  id: '/$',
+  path: '/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ArabaInFamilieRoute = ArabaInFamilieRouteImport.update({
@@ -988,6 +994,7 @@ const LovableEmailTransactionalPreviewRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/araba-in-familie': typeof ArabaInFamilieRoute
   '/araba-online': typeof ArabaOnlineRoute
   '/araba-pentru-incepatori': typeof ArabaPentruIncepatoriRoute
@@ -1145,6 +1152,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/araba-in-familie': typeof ArabaInFamilieRoute
   '/araba-online': typeof ArabaOnlineRoute
   '/araba-pentru-incepatori': typeof ArabaPentruIncepatoriRoute
@@ -1301,6 +1309,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/$': typeof SplatRoute
   '/araba-in-familie': typeof ArabaInFamilieRoute
   '/araba-online': typeof ArabaOnlineRoute
   '/araba-pentru-incepatori': typeof ArabaPentruIncepatoriRoute
@@ -1460,6 +1469,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/$'
     | '/araba-in-familie'
     | '/araba-online'
     | '/araba-pentru-incepatori'
@@ -1617,6 +1627,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/$'
     | '/araba-in-familie'
     | '/araba-online'
     | '/araba-pentru-incepatori'
@@ -1772,6 +1783,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/$'
     | '/araba-in-familie'
     | '/araba-online'
     | '/araba-pentru-incepatori'
@@ -1930,6 +1942,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  SplatRoute: typeof SplatRoute
   ArabaInFamilieRoute: typeof ArabaInFamilieRoute
   ArabaOnlineRoute: typeof ArabaOnlineRoute
   ArabaPentruIncepatoriRoute: typeof ArabaPentruIncepatoriRoute
@@ -2089,6 +2102,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$': {
+      id: '/$'
+      path: '/$'
+      fullPath: '/$'
+      preLoaderRoute: typeof SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/araba-in-familie': {
@@ -3199,6 +3219,7 @@ const EnPlayRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  SplatRoute: SplatRoute,
   ArabaInFamilieRoute: ArabaInFamilieRoute,
   ArabaOnlineRoute: ArabaOnlineRoute,
   ArabaPentruIncepatoriRoute: ArabaPentruIncepatoriRoute,

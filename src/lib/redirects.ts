@@ -159,6 +159,8 @@ export function resolveRedirect(pathname: string): string | null {
   const clean = decoded.toLowerCase().replace(/\/+$/, "") || "/";
   if (ALIASES[clean]) return ALIASES[clean];
   // `/Blog/` style casing on an otherwise valid path: retry the lowercase form.
-  if (clean !== pathname.replace(/\/+$/, "")) return clean;
+  // Compared decoded, so a path that only differs by percent-encoding
+  // ("/caf%C3%A9" vs "/café") is not sent round in a 301 loop.
+  if (clean !== (decoded.replace(/\/+$/, "") || "/")) return clean;
   return null;
 }

@@ -3,12 +3,7 @@ import GroupStartRule from "@/components/GroupStartRule";
 import FormingGroups from "@/components/courses/FormingGroups";
 import { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
-import {
-  Link,
-  useParams,
-  Navigate,
-  useSearchParams,
-} from "@/lib/router-compat";
+import { Link, useParams, useSearchParams } from "@/lib/router-compat";
 import {
   ChevronRight,
   MessageCircle,
@@ -84,6 +79,13 @@ const LEVEL_POSTERS: Partial<
 const BASE_URL = "https://centruldearabalibaneza.com";
 const WHATSAPP_URL = "https://wa.me/40763124514";
 const VALID = ["a1", "a2", "b1", "b2", "c1", "c2"] as const;
+
+/**
+ * True for a level this page exists for (any casing). The route's beforeLoad
+ * answers anything else with a 301 to the group hub, on the server.
+ */
+export const isGroupLevel = (level: string) =>
+  (VALID as readonly string[]).includes(level.toLowerCase());
 const isAvailable = (level: LevelType) => isOpenLevel(level);
 
 const CursGrupLevel = () => {
@@ -111,9 +113,8 @@ const CursGrupLevel = () => {
     null,
   );
 
-  if (!VALID.includes(slug as (typeof VALID)[number]) || !curriculum) {
-    return <Navigate to="/cursuri/grup" replace />;
-  }
+  // Unknown levels never render: the route 301s them to the hub first.
+  if (!isGroupLevel(slug) || !curriculum) return null;
   const upperLevel = slug.toUpperCase() as LevelType;
   const online = ONLINE_PRICES.groupMonthly[upperLevel];
   const fizic = physicalPrice(online);

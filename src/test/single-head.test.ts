@@ -116,7 +116,10 @@ describe("the served head is the only head", () => {
     // the head. (/admin has a head since the October 2026 redesign, but only
     // to load its body font; it still serves nothing indexable. The group pages
     // have one since 3 Nov 2026: their own title and preview when shared.)
+    // "/$" is the catch-all: it only 301s legacy aliases or throws notFound,
+    // so the 404 view's own Helmet head is what renders.
     expect(missing.sort()).toEqual([
+      "/$",
       "/admin/notifications",
       "/admin/private-leads/$id",
       "/booking/manage/$token",
