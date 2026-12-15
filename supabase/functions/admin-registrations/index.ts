@@ -7,6 +7,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { Stripe, stripeClient } from "../_shared/stripe.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import {
+  confirmedCallerEmail,
+  emailList,
+  isAdminEmail,
+} from "../_shared/auth.ts";
+import { UUID_RE } from "../_shared/uuid.ts";
+import { EMAIL_RE } from "../_shared/email-format.ts";
+import {
   GCAL_GATEWAY,
   gcalDiagnose,
   utcToZonedParts,
@@ -116,7 +123,7 @@ function isAllowedSenderEmail(email: string) {
   const normalized = email.trim().toLowerCase();
   const domain = normalized.split("@")[1];
   return (
-    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized) &&
+    EMAIL_RE.test(normalized) &&
     allowedSenderDomains.includes(domain)
   );
 }
@@ -627,28 +634,13 @@ Deno.serve(async (req) => {
     // Everything below is admin-only: require a real Supabase Auth session
     // (Google sign-in) whose email is in the ADMIN_EMAILS allowlist secret,
     // instead of a single shared password with no rate limiting or identity.
-    const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-    const { data: userData } = token
-      ? await supabase.auth.getUser(token)
-      : { data: { user: null } };
-    const caller = userData?.user;
-    // Only a confirmed, non-anonymous mailbox counts as proof of the admin address.
-    const callerEmail =
-      caller && caller.email_confirmed_at && !caller.is_anonymous
-        ? caller.email?.trim().toLowerCase()
-        : undefined;
-    const adminEmails = (Deno.env.get("ADMIN_EMAILS") || "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
-    const isAdmin = !!callerEmail && adminEmails.includes(callerEmail);
+    // Only a confirmed, non-anonymous mailbox counts as proof of the admin
+    // address (_shared/auth.ts, shared with backlink-snapshot).
+    const callerEmail = await confirmedCallerEmail(supabase, req);
+    const isAdmin = isAdminEmail(callerEmail);
     // Force delete is for the owner alone (OWNER_EMAIL, comma-separated).
     // Unset means nobody: the safe default.
-    const ownerEmails = (Deno.env.get("OWNER_EMAIL") || "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
+    const ownerEmails = emailList("OWNER_EMAIL");
     const isOwner = !!callerEmail && ownerEmails.includes(callerEmail);
 
     if (!isAdmin) {
@@ -676,7 +668,7 @@ Deno.serve(async (req) => {
         !contactName ||
         contactName.length > 160 ||
         contactEmail.length > 254 ||
-        (contactEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) ||
+        (contactEmail && !EMAIL_RE.test(contactEmail)) ||
         contactPhone.length > 40
       ) {
         return jsonResponse({ error: "Date de contact invalide." }, 400);
@@ -1625,7 +1617,7 @@ Deno.serve(async (req) => {
       // Name, email, phone, course type and format on every registration,
       // the owner's tools included (owner's rule, 27 October 2026).
       if (!mEmail) return jsonResponse({ error: "Emailul e obligatoriu" });
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(mEmail))
+      if (!EMAIL_RE.test(mEmail))
         return jsonResponse({ error: "Email invalid" });
       if (typeof mSource !== "string" || !MANUAL_SOURCES.includes(mSource))
         return jsonResponse({ error: "Sursă invalidă" });
@@ -2332,7 +2324,7 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: "Eveniment invalid." }, 400);
       if (name.length < 2 || name.length > 160)
         return jsonResponse({ error: "Numele este obligatoriu." }, 400);
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254)
+      if (!EMAIL_RE.test(email) || email.length > 254)
         return jsonResponse({ error: "Emailul nu este valid." }, 400);
       // Optional on purpose (owner, 27 October 2026): a lesson imported from
       // Google is one he already arranged with the student himself, and a
@@ -2919,7 +2911,7 @@ Deno.serve(async (req) => {
       const requestId = body.id;
       if (
         typeof requestId !== "string" ||
-        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        !UUID_RE.test(
           requestId,
         ) ||
         typeof body.seen !== "boolean"
@@ -3084,7 +3076,7 @@ Deno.serve(async (req) => {
                 )
                 .filter(
                   (e) =>
-                    /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 254,
+                    EMAIL_RE.test(e) && e.length <= 254,
                 ),
             ),
           ).slice(0, 60)
@@ -3416,7 +3408,7 @@ Deno.serve(async (req) => {
             .filter((e): e is string => typeof e === "string")
             .map((e) => e.trim().toLowerCase())
             .filter(
-              (e) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) && e.length <= 254,
+              (e) => EMAIL_RE.test(e) && e.length <= 254,
             )
             .slice(0, 30)
         : [];
@@ -4928,7 +4920,7 @@ Deno.serve(async (req) => {
 
       if (studentName.length < 2)
         return jsonResponse({ error: "Numele este obligatoriu." });
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(studentEmail)) {
+      if (!EMAIL_RE.test(studentEmail)) {
         return jsonResponse({ error: "Emailul nu este valid." });
       }
       if (!Number.isFinite(Date.parse(startAt))) {

@@ -10,6 +10,7 @@
 // client drops that header. A Bearer token equal to this function's
 // service-role key is still accepted too.
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
+import { isServiceRoleCall, sameSecret } from "../_shared/auth.ts";
 
 const ALLOWED_TEMPLATES = new Set([
   "admin-contact-message",
@@ -24,29 +25,14 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-/** Compares two strings without stopping at the first difference. */
-function sameSecret(a: string, b: string): boolean {
-  const x = new TextEncoder().encode(a);
-  const y = new TextEncoder().encode(b);
-  let diff = x.length ^ y.length;
-  for (let i = 0; i < Math.max(x.length, y.length); i++) {
-    diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
-  }
-  return diff === 0;
-}
-
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
 
   const siteSecret = Deno.env.get("SITE_EMAIL_SECRET") ?? "";
   const sentSecret = req.headers.get("x-site-email-secret") ?? "";
-  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
   const bySecret =
     !!siteSecret && !!sentSecret && sameSecret(sentSecret, siteSecret);
-  const byServiceKey =
-    !!serviceKey && !!bearer && sameSecret(bearer, serviceKey);
+  const byServiceKey = isServiceRoleCall(req);
   if (!bySecret && !byServiceKey) {
     return json({ error: "unauthorized" }, 401);
   }

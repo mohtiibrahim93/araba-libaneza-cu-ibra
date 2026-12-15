@@ -6,6 +6,7 @@
 // here checks identity again, and nothing here runs without that gate.
 import { sendTemplateEmail } from "./managed-email.ts";
 import { canResendNotify } from "./contact-resend.ts";
+import { UUID_RE as UUID } from "./uuid.ts";
 
 export const CONTACT_ACTIONS = [
   "list_contact_messages",
@@ -23,8 +24,6 @@ export interface AdminContactContext {
 
 const COLUMNS =
   "id, created_at, name, email, phone, message, language, source, handled_at, notify_status, notify_error, notified_at, confirm_status, confirm_error, confirmed_at";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Returns the response for a contact action, or null for any other action. */
 export async function handleAdminContactAction(

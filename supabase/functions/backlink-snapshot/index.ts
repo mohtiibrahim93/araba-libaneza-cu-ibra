@@ -1,5 +1,10 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import {
+  confirmedCallerEmail,
+  hasCronSecret,
+  isAdminEmail,
+} from "../_shared/auth.ts";
 
 const TARGET_DOMAIN = "centruldearabalibaneza.com";
 const GATEWAY_BASE = "https://connector-gateway.lovable.dev/semrush";
@@ -12,11 +17,6 @@ function jsonResponseWith(cors: Record<string, string>) {
       status,
       headers: { ...cors, "Content-Type": "application/json" },
     });
-}
-
-function isAdminEmail(email: string | undefined | null, adminEmails: string[]) {
-  if (!email) return false;
-  return adminEmails.includes(email.trim().toLowerCase());
 }
 
 function normalizeNumber(value: unknown): number | null {
@@ -80,34 +80,23 @@ Deno.serve(async (req) => {
     );
 
     // Auth: admin user OR scheduled cron job (shared secret header)
-    const providedCronSecret = req.headers.get("x-cron-secret");
-    const cronSecrets = [
+    const isCron = hasCronSecret(req, [
       Deno.env.get("BACKLINK_CRON_SECRET"),
       Deno.env.get("BACKLINK_CRON_SECRET_V2"),
-    ].filter((s): s is string => Boolean(s));
-    const isCron = Boolean(
-      providedCronSecret && cronSecrets.some((s) => s === providedCronSecret),
-    );
+    ]);
 
-    const authHeader = req.headers.get("Authorization") || "";
-    const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-    const { data: userData } = token
-      ? await supabase.auth.getUser(token)
-      : { data: { user: null } };
-    const callerEmail = userData?.user?.email?.toLowerCase();
-    const adminEmails = (Deno.env.get("ADMIN_EMAILS") || "")
-      .split(",")
-      .map((e) => e.trim().toLowerCase())
-      .filter(Boolean);
+    // Same admin rule as admin-registrations: a confirmed, non-anonymous
+    // address in ADMIN_EMAILS (_shared/auth.ts).
+    const callerEmail = await confirmedCallerEmail(supabase, req);
 
-    if (!isCron && !isAdminEmail(callerEmail, adminEmails)) {
+    if (!isCron && !isAdminEmail(callerEmail)) {
       return jsonResponse({ error: "Neautorizat" }, 403);
     }
 
     // Cron callers may only trigger the live refresh.
     if (
       isCron &&
-      !isAdminEmail(callerEmail, adminEmails) &&
+      !isAdminEmail(callerEmail) &&
       action !== "fetch_live" &&
       action !== "fetch_free"
     ) {

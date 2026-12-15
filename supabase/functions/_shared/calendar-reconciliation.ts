@@ -1,4 +1,5 @@
 import { lessonNumber } from "./cohort-sessions.ts";
+import { EMAIL_RE } from "./email-format.ts";
 const GATEWAY =
   "https://connector-gateway.lovable.dev/google_calendar/calendar/v3";
 type Config = {
@@ -595,7 +596,7 @@ export function lessonGuest(
       a.organizer !== true &&
       a.self !== true &&
       typeof a.email === "string" &&
-      /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(a.email)),
+      EMAIL_RE.test(String(a.email)),
   );
   if (guests.length !== 1) return null;
   const guest = guests[0]!;

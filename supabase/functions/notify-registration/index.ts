@@ -7,8 +7,8 @@ import {
   emailLanguage,
   type EmailLanguage,
 } from "../_shared/transactional-email-templates/language.ts";
+import { ADMIN_RECIPIENT } from "../_shared/admin-recipient.ts";
 
-const ADMIN_RECIPIENT = "marhaba@centruldearabalibaneza.com";
 const SITE_URL = "https://centruldearabalibaneza.com";
 // Days and dates in the email's own language (owner, 30 Nov 2026): an English
 // confirmation used to say "Start: 9 ian. 2027" and "sâmbătă, 11:00".

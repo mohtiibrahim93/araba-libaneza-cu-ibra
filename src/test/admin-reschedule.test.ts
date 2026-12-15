@@ -31,10 +31,9 @@ const ui =
 describe("the availability exemption", () => {
   it("is earned by the service-role key, not assumed", () => {
     expect(manage).toContain("const admin = internalCall(req);");
-    // internalCall compares the bearer against the service-role key.
-    expect(manage).toContain(
-      "serviceRoleKey.length > 0 && bearer === serviceRoleKey",
-    );
+    // internalCall compares the bearer against the service-role key
+    // (_shared/auth.ts, in constant time).
+    expect(manage).toContain("return isServiceRoleCall(req);");
   });
 
   it("still binds a student to the offered slots", () => {

@@ -22,6 +22,7 @@ import {
   monthPaymentCheck,
   type MonthPaymentRefusal,
 } from "../_shared/month-payment.ts";
+import { UUID_RE } from "../_shared/uuid.ts";
 
 /** A Stripe payment the student can still finish. */
 const OPEN_STATES = [
@@ -64,7 +65,7 @@ serve(async (req) => {
     const registrationId = body?.registrationId;
     if (
       typeof registrationId !== "string" ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      !UUID_RE.test(
         registrationId,
       )
     ) {

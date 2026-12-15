@@ -14,9 +14,9 @@ import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 import { privateLessonStarts } from "../_shared/private-series.ts";
 import { mergeChargeRefund } from "../_shared/refund-ledger.ts";
+import { ADMIN_RECIPIENT } from "../_shared/admin-recipient.ts";
 
 // Where the owner reads their mail. Same address notify-registration uses.
-const ADMIN_RECIPIENT = "marhaba@centruldearabalibaneza.com";
 /** Money that already settled; a late failure/expiry event must never overwrite it. */
 // free (given by the owner) and card_saved (a trial's saved card) are not
 // money in flight either: an expired or declined event must not downgrade them.

@@ -26,6 +26,7 @@ import {
   physicalDayAllowed,
 } from "../_shared/schedule-rules.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { isServiceRoleCall } from "../_shared/auth.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate-limit.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
 import {
@@ -48,6 +49,7 @@ import {
   type DedupeBooking,
   type DedupeRow,
 } from "../_shared/trial-dedupe.ts";
+import { EMAIL_RE } from "../_shared/email-format.ts";
 
 interface CreateBody {
   event_type: string;
@@ -127,7 +129,7 @@ Deno.serve(async (req) => {
     if (!body.gdpr_consent) {
       return json({ error: "gdpr consent required" }, 400);
     }
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.student_email)) {
+    if (!EMAIL_RE.test(body.student_email)) {
       return json({ error: "invalid email" }, 400);
     }
     if (body.student_email.length > 254) {
@@ -170,12 +172,7 @@ Deno.serve(async (req) => {
     // an hour, failing silently after that with a card saved and no booking.
     // The webhook has its own gate: Stripe verifies the event signature before
     // it runs at all.
-    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-    const bearer = (req.headers.get("Authorization") ?? "").replace(
-      /^Bearer\s+/i,
-      "",
-    );
-    const internalCall = serviceRoleKey.length > 0 && bearer === serviceRoleKey;
+    const internalCall = isServiceRoleCall(req);
 
     const clientIp = getClientIp(req);
     if (clientIp && !internalCall) {

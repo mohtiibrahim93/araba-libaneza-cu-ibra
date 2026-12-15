@@ -10,6 +10,7 @@ import { stripeClient } from "../_shared/stripe.ts";
 import { processGroupHolds } from "../_shared/group-holds.ts";
 import { processCreditReminders } from "../_shared/credit-reminders.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { hasCronSecret } from "../_shared/auth.ts";
 import { lessonOfPackage } from "../_shared/package-lessons.ts";
 import { packageLessonNumber } from "../_shared/package-titles.ts";
 import {
@@ -40,8 +41,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
 
   // Cron-only endpoint: require the shared secret header (fail-closed).
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+  if (!hasCronSecret(req)) {
     return json({ error: "Unauthorized" }, 401);
   }
 

@@ -2,13 +2,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate-limit.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
+import { EMAIL_RE } from "../_shared/email-format.ts";
 
 // Self-service GDPR erasure request: the visitor submits their email and the
 // school inbox gets an actionable notification (the actual deletion is done by
 // the admin, who can verify identity — an unauthenticated endpoint must never
 // delete data directly, or anyone could erase someone else's registration).
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 Deno.serve(async (req) => {
   const corsHeaders = buildCorsHeaders(req);

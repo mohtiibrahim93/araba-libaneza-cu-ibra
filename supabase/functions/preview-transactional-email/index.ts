@@ -2,6 +2,7 @@ import * as React from "npm:react@19.3.1";
 import { render } from "npm:@react-email/components@1.0.12";
 import { TEMPLATES } from "../_shared/transactional-email-templates/registry.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { hasBearerSecret } from "../_shared/auth.ts";
 
 // Renders all registered templates with their previewData.
 // Gated by LOVABLE_API_KEY — only the Go API calls this.
@@ -24,9 +25,7 @@ Deno.serve(async (req) => {
   }
 
   // Verify the caller is authorized with LOVABLE_API_KEY
-  const authHeader = req.headers.get("Authorization");
-  const token = authHeader?.replace(/^Bearer\s+/i, "");
-  if (token !== apiKey) {
+  if (!hasBearerSecret(req, apiKey)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

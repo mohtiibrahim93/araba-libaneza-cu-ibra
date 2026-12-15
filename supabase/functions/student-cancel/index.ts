@@ -51,10 +51,9 @@ import {
   type CancelKind,
   type CancelPreview,
 } from "../_shared/cancel-request.ts";
+import { UUID_RE as UUID } from "../_shared/uuid.ts";
+import { ADMIN_RECIPIENT } from "../_shared/admin-recipient.ts";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-const ADMIN_RECIPIENT = "marhaba@centruldearabalibaneza.com";
 
 /** Groups a student can move to: open for sign-ups and not full. */
 const JOINABLE = ["forming", "minimum_reached", "confirmed"];

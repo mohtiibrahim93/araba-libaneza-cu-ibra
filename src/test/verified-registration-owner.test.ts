@@ -103,9 +103,7 @@ describe("verified registration ownership", () => {
       "supabase/functions/booking-create/index.ts",
       "utf8",
     );
-    expect(src).toContain(
-      "serviceRoleKey.length > 0 && bearer === serviceRoleKey",
-    );
+    expect(src).toContain("const internalCall = isServiceRoleCall(req);");
     expect(code(src)).toContain(
       code(
         "!internalCall && (!reg || !(await verifiedRegistrationOwner(req, reg, supabase.auth)))",

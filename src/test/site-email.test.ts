@@ -141,7 +141,10 @@ describe("site-email authentication", () => {
   it("compares in constant time with the same helper for both", () => {
     const src = read("supabase/functions/site-email/index.ts");
     expect(src).toContain("sameSecret(sentSecret, siteSecret)");
-    expect(src).toContain("sameSecret(bearer, serviceKey)");
+    expect(src).toContain("const byServiceKey = isServiceRoleCall(req);");
+    expect(read("supabase/functions/_shared/auth.ts")).toContain(
+      "sameSecret(bearer, secret)",
+    );
     expect(src).not.toMatch(/sentSecret\s*===|===\s*siteSecret/);
   });
 });

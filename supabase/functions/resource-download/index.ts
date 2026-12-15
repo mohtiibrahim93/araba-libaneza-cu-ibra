@@ -2,11 +2,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate-limit.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
+import { EMAIL_RE } from "../_shared/email-format.ts";
 
 // Free-resource lead magnet: the visitor submits name + email on the Arabizi
 // pages, we store the lead and email them the cheat-sheet PDF link.
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const RESOURCES: Record<string, { template: string }> = {
   "arabizi-cheat-sheet": { template: "arabizi-cheat-sheet" },
   "100-expresii-libaneze": { template: "expresii-libaneze" },

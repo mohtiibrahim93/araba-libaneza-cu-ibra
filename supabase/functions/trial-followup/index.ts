@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { hasCronSecret } from "../_shared/auth.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 
 /**
@@ -18,8 +19,7 @@ Deno.serve(async (req) => {
     return new Response(null, { headers: corsHeaders });
 
   // Cron-only endpoint: require the shared secret header (fail-closed).
-  const cronSecret = Deno.env.get("CRON_SECRET");
-  if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+  if (!hasCronSecret(req)) {
     return new Response(JSON.stringify({ error: "Unauthorized" }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },

@@ -20,6 +20,7 @@ import {
   sendAdminBookingEmail,
 } from "../_shared/booking-emails.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
+import { isServiceRoleCall } from "../_shared/auth.ts";
 import { syncPackageTitles } from "../_shared/package-titles.ts";
 import { stripeClient } from "../_shared/stripe.ts";
 import {
@@ -79,12 +80,7 @@ function tooLateToChange(startAt: string) {
  * the visitor's browser with only the anon key.
  */
 function internalCall(req: Request) {
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-  const bearer = (req.headers.get("Authorization") ?? "").replace(
-    /^Bearer\s+/i,
-    "",
-  );
-  return serviceRoleKey.length > 0 && bearer === serviceRoleKey;
+  return isServiceRoleCall(req);
 }
 
 function client() {

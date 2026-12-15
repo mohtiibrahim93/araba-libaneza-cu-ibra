@@ -30,10 +30,10 @@
 import { GROUP_HOLD_MINUTES } from "./group-enrolment.ts";
 import { sendTemplateEmail } from "./managed-email.ts";
 import { closeStripePayment } from "./stripe-close.ts";
+import { ADMIN_RECIPIENT } from "./admin-recipient.ts";
 
 export const HOLD_REMINDER_AFTER_MINUTES = 15;
 export const SITE_ORIGIN = "https://centruldearabalibaneza.com";
-const ADMIN_RECIPIENT = "marhaba@centruldearabalibaneza.com";
 
 type Lang = "ro" | "en";
 

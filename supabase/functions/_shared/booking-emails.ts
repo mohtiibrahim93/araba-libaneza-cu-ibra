@@ -1,5 +1,6 @@
 import { utcToZonedParts, SITE_URL } from "./booking.ts";
 import { sendTemplateEmail } from "./managed-email.ts";
+import { ADMIN_RECIPIENT } from "./admin-recipient.ts";
 
 export function fmtBookingLocal(iso: string, lang: "ro" | "en" = "ro") {
   const p = utcToZonedParts(new Date(iso));
@@ -42,7 +43,7 @@ export function manageUrl(token: string) {
   return `${SITE_URL}/booking/manage/${token}`;
 }
 
-export const ADMIN_RECIPIENT = "marhaba@centruldearabalibaneza.com";
+export { ADMIN_RECIPIENT };
 
 export function sendAdminBookingEmail(
   action: "new" | "cancelled" | "rescheduled",

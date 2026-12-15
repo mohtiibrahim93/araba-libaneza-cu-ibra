@@ -26,8 +26,8 @@ import {
   type DedupeBooking,
   type DedupeRow,
 } from "../_shared/trial-dedupe.ts";
+import { EMAIL_RE } from "../_shared/email-format.ts";
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function str(v: unknown, max: number): string | null {
   if (typeof v !== "string") return null;

@@ -122,7 +122,7 @@ describe("the trial slot is paid for with a card, not a promise", () => {
     expect(create).toContain("internalCall");
     expect(create).toContain("if (clientIp && !internalCall)");
     // The exemption must be earned by the service-role key, not assumed.
-    expect(create).toContain("bearer === serviceRoleKey");
+    expect(create).toContain("const internalCall = isServiceRoleCall(req);");
   });
 
   it("tells a human when the booking fails after the card is saved", () => {

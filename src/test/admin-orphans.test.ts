@@ -109,7 +109,7 @@ describe("the two orphaned features now have screens", () => {
 
   it("force delete is owner-only and counts money by what was received", () => {
     const fn = read("supabase/functions/admin-registrations/index.ts");
-    expect(fn).toContain('Deno.env.get("OWNER_EMAIL")');
+    expect(fn).toContain('emailList("OWNER_EMAIL")');
     expect(fn).toContain("if (force && !isOwner)");
     expect(fn).toContain("Ștergerea forțată este doar pentru proprietar.");
     expect(fn).toContain("(lipsește OWNER_EMAIL)");

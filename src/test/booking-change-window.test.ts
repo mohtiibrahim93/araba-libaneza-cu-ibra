@@ -108,7 +108,7 @@ describe("changes close 24 hours before the lesson", () => {
       "!internalCall(req) && tooLateToChange(booking.start_at)",
     );
     // Earned by the key, not assumed — the manage token travels in email.
-    expect(manage).toContain("bearer === serviceRoleKey");
+    expect(manage).toContain("return isServiceRoleCall(req);");
     const admin = read("supabase/functions/admin-registrations/index.ts");
     expect(admin).toContain("/functions/v1/booking-manage/");
     expect(admin).toContain("SUPABASE_SERVICE_ROLE_KEY");

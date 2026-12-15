@@ -48,9 +48,7 @@ describe("the ownership gate", () => {
     // booking-create's exemption is the service-role call from stripe-webhook,
     // and nothing else. AGENTS.md says "preserve only the existing trusted
     // webhook booking path".
-    expect(booking).toContain(
-      "const internalCall = serviceRoleKey.length > 0 && bearer === serviceRoleKey",
-    );
+    expect(booking).toContain("const internalCall = isServiceRoleCall(req);");
     expect(code(booking)).toContain(
       code("if (!internalCall && (!reg || !(await verifiedRegistrationOwner("),
     );
