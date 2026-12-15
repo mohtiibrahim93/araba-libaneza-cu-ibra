@@ -121,3 +121,26 @@ describe("shared admin, cron and format rules are not copied", () => {
     expect(shared("booking-emails.ts")).not.toMatch(/const ADMIN_RECIPIENT =/);
   });
 });
+
+describe("supabase/config.toml (audit F5)", () => {
+  const toml = readFileSync(resolve(process.cwd(), "supabase/config.toml"), "utf8");
+  it("every function has an explicit entry", () => {
+    for (const fn of functions) {
+      expect(toml, fn).toContain(`[functions.${fn}]`);
+    }
+  });
+  it("the public / cron ones are verify_jwt = false, with the reason", () => {
+    for (const fn of [
+      "backlink-snapshot",
+      "create-checkout",
+      "get-payment-status",
+      "mcp",
+      "verify-recaptcha",
+      "registration-submit",
+    ]) {
+      expect(toml, fn).toMatch(
+        new RegExp(`\\[functions\\.${fn}\\]\\n(\\s*#.*\\n)+\\s*verify_jwt = false`),
+      );
+    }
+  });
+});

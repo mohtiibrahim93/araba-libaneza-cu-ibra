@@ -58,3 +58,29 @@ project_id = "pzouzxgswccyhxhpgfwb"
     verify_jwt = false
   [functions.calendar-sync]
     verify_jwt = false
+  [functions.backlink-snapshot]
+    # Called by the weekly pg_cron job with only the x-cron-secret header (no
+    # JWT) and by the admin's own session; the function checks both itself
+    # (_shared/auth.ts: cron secret, or a confirmed admin address).
+    verify_jwt = false
+  [functions.create-checkout]
+    # Checks the signed-in student itself (verified-registration-owner.ts),
+    # like the other payment functions (asymmetric JWTs fail the gateway).
+    verify_jwt = false
+  [functions.get-payment-status]
+    # Public payment-status page, called with the publishable key; the
+    # function requires the server-signed link (registration-access.ts).
+    verify_jwt = false
+  [functions.mcp]
+    # Public MCP endpoint for AI assistants: read-only public data (prices,
+    # contact, curriculum), no account and no personal data.
+    verify_jwt = false
+  [functions.verify-recaptcha]
+    # Anonymous visitors before any account exists; it only asks Google about
+    # a reCAPTCHA token with the server-side secret.
+    verify_jwt = false
+  [functions.registration-submit]
+    # Anonymous registration form: no account exists yet. The function checks
+    # reCAPTCHA server-side, validates its input against the same allow-list
+    # as the registrations trigger, rate-limits per IP and returns only the id.
+    verify_jwt = false
