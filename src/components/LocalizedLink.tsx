@@ -1,4 +1,5 @@
-import { Link as RouterLink, type LinkProps } from "@/lib/router-compat";
+import type { ComponentProps } from "react";
+import { Link as RouterLink } from "@tanstack/react-router";
 import { useI18n } from "@/lib/i18n";
 import { languageCounterpart } from "@/lib/languageRoutes";
 
@@ -20,7 +21,33 @@ import { languageCounterpart } from "@/lib/languageRoutes";
  * instead. When none exists the original is kept, which is correct — a
  * Romanian-only guide should still be reachable rather than silently dropped.
  * Query strings and hashes are preserved.
+ *
+ * Renders TanStack's own Link: `to` is still written as one string
+ * ("/blog?page=2", "/#faq"), split here into the path, search and hash that
+ * Link takes. Search values stay text (see src/router.tsx).
  */
+export type LinkProps = Omit<ComponentProps<typeof RouterLink>, "to"> & {
+  to: string;
+};
+
+export function splitTarget(to: string): {
+  pathname: string;
+  search: Record<string, string> | undefined;
+  hash: string | undefined;
+} {
+  const [beforeHash = "", hashStr] = to.split("#");
+  const [pathname = "", searchStr] = beforeHash.split("?");
+  return {
+    // A hash-only or search-only target ("#faq", "?page=2") stays on the
+    // current page, which is what "." means to TanStack.
+    pathname: pathname || ".",
+    search: searchStr
+      ? Object.fromEntries(new URLSearchParams(searchStr))
+      : undefined,
+    hash: hashStr || undefined,
+  };
+}
+
 export const Link = ({ to, ...rest }: LinkProps) => {
   const { lang } = useI18n();
 
@@ -38,7 +65,15 @@ export const Link = ({ to, ...rest }: LinkProps) => {
     if (counterpart) dest = counterpart + tail;
   }
 
-  return <RouterLink to={dest} {...rest} />;
+  const { pathname, search, hash } = splitTarget(dest);
+  return (
+    <RouterLink
+      {...(rest as Record<string, unknown>)}
+      to={pathname as never}
+      search={search as never}
+      {...(hash !== undefined ? { hash } : {})}
+    />
+  );
 };
 
 export default Link;

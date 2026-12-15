@@ -51,7 +51,7 @@ describe("localized in-article links", () => {
     // would map /blog back to /en/blog and strand the reader where they were.
     const src = read("src/pages/blog/BlogIndex.tsx");
     expect(src).toContain(
-      'import { Link as CrossLanguageLink } from "@/lib/router-compat"',
+      'import { Link as CrossLanguageLink } from "@tanstack/react-router"',
     );
     expect(src).toMatch(
       /<CrossLanguageLink\s+to=\{lang === "en" \? "\/blog" : "\/en\/blog"\}/,

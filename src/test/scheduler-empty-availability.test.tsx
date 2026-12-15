@@ -5,11 +5,13 @@ import { I18nProvider } from "@/lib/i18n";
 import NativeScheduler from "@/components/NativeScheduler";
 
 vi.mock("@/hooks/useSiteTexts", () => ({ useSiteTexts: () => [] }));
-vi.mock("@/lib/router-compat", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => (
+// The scheduler's links are LocalizedLink; no router is mounted here.
+vi.mock("@/components/LocalizedLink", () => {
+  const Link = ({ children }: { children: React.ReactNode }) => (
     <span>{children}</span>
-  ),
-}));
+  );
+  return { Link, default: Link };
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getUser: async () => ({ data: { user: null } }) },

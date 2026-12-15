@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   User,
 } from "lucide-react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import EmailSettingsForm from "./EmailSettingsForm";
 import TestEmailForm from "./TestEmailForm";

@@ -50,11 +50,17 @@ vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { error: api.toastError, success: vi.fn() }),
 }));
 vi.mock("@/hooks/useSiteTexts", () => ({ useSiteTexts: () => [] }));
-vi.mock("@/lib/router-compat", () => ({
-  Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
-    <a href={to}>{children}</a>
-  ),
-}));
+// The scheduler's links are LocalizedLink; no router is mounted here.
+vi.mock("@/components/LocalizedLink", () => {
+  const Link = ({
+    to,
+    children,
+  }: {
+    to: string;
+    children: React.ReactNode;
+  }) => <a href={to}>{children}</a>;
+  return { Link, default: Link };
+});
 
 function Booking({ eventType }: { eventType: "trial" | "verificare-nivel" }) {
   return (

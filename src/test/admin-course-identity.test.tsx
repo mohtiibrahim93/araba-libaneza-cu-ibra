@@ -6,7 +6,9 @@ import type { Registration } from "@/components/admin/types";
 vi.mock("@/lib/adminAuth", () => ({
   invokeAdmin: async () => ({ data: { data: [] }, error: null }),
 }));
-vi.mock("@/lib/router-compat", () => ({
+// No router is mounted here: TanStack's Link is swapped for plain markup.
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-router")>()),
   Link: ({ children }: { children: React.ReactNode }) => (
     <span>{children}</span>
   ),

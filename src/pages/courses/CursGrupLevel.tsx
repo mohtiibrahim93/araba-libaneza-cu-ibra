@@ -3,8 +3,12 @@ import GroupStartRule from "@/components/GroupStartRule";
 import FormingGroups from "@/components/courses/FormingGroups";
 import { useMemo } from "react";
 import { Helmet } from "react-helmet-async";
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Link } from "@/lib/router-compat";
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router";
 import {
   ChevronRight,
   MessageCircle,

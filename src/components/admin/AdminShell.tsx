@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
   LogOut,

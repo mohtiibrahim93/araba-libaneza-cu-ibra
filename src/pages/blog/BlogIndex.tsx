@@ -1,7 +1,7 @@
 import { useSearch } from "@tanstack/react-router";
 import { Helmet } from "react-helmet-async";
 import { Link } from "@/components/LocalizedLink";
-import { Link as CrossLanguageLink } from "@/lib/router-compat";
+import { Link as CrossLanguageLink } from "@tanstack/react-router";
 import { ChevronRight } from "lucide-react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";

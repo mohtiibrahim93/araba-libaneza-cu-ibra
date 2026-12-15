@@ -1,6 +1,6 @@
 import { Pager, usePaged } from "./Pager";
 import { useEffect, useState } from "react";
-import { Link } from "@/lib/router-compat";
+import { Link } from "@tanstack/react-router";
 import { ExternalLink, Loader2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -808,7 +808,7 @@ const RegistrationsTable = ({
               <TableCell className="align-top">
                 {r.form_type === "private" ? (
                   <Button asChild variant="outline" size="sm">
-                    <Link to={`/admin/private-leads/${r.id}`}>
+                    <Link to="/admin/private-leads/$id" params={{ id: r.id }}>
                       <ExternalLink className="h-4 w-4" />
                       Detalii
                     </Link>
