@@ -64,7 +64,7 @@ describe("what counts against a package", () => {
   });
 
   it("writes the Google title the owner chose", () => {
-    expect(packageTitle(" Ioan ", 3, 10)).toBe("Ioan - Araba libaneza- L3/10");
+    expect(packageTitle(" Sorin ", 3, 10)).toBe("Sorin - Araba libaneza- L3/10");
   });
 });
 
@@ -227,8 +227,8 @@ describe("private package series (owner, 8 Nov 2026)", () => {
     const { packageTitle: t, packageSeries } = await import(
       "../../supabase/functions/_shared/package-lessons"
     );
-    expect(t("Ioan", 3, 20, 2)).toBe("Ioan - Araba libaneza Serie 2- L3/20");
-    expect(t("Ioan", 3, 20, 1)).toBe("Ioan - Araba libaneza- L3/20");
+    expect(t("Sorin", 3, 20, 2)).toBe("Sorin - Araba libaneza Serie 2- L3/20");
+    expect(t("Sorin", 3, 20, 1)).toBe("Sorin - Araba libaneza- L3/20");
     const regs = [
       { id: "b", created_at: "2026-11-01T00:00:00Z" },
       { id: "a", created_at: "2026-09-01T00:00:00Z" },

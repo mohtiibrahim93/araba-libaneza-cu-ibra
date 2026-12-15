@@ -67,7 +67,7 @@ describe("reading lesson events", () => {
     // Private lessons share the word but not the course name.
     expect(
       lessonNumber(
-        "Ioan , lectia 26 araba libaneza- 1/20",
+        "Sorin , lectia 26 araba libaneza- 1/20",
         "Curs A1 online Araba Libaneza",
       ),
     ).toBeNull();
