@@ -42,8 +42,8 @@ interface Props {
   /**
    * Root-relative EN counterpart of this page. Drives the hreflang cluster, so
    * it must name a *true* equivalent whose own `roHref` points back here —
-   * hreflang has to be 1:1 and reciprocal, and the build fails the check in
-   * scripts/seoPrerender.ts if it isn't. Defaults to null (no cluster).
+   * hreflang has to be 1:1 and reciprocal, and src/test/route-heads.test.ts
+   * fails if it isn't. Defaults to null (no cluster).
    *
    * The previous default made every page that forgot to set it claim
    * /en/learn-lebanese-arabic, which put six Romanian pages on the same

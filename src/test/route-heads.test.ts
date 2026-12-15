@@ -98,7 +98,7 @@ describe("per-page heads", () => {
 
   it("stamps every tag the way the prerender script did", () => {
     // data-rh marks the served head as react-helmet-async's own, exactly as
-    // scripts/seoPrerender.ts wrote it. It is a marker, not a de-duplicator:
+    // the retired scripts/seoPrerender.ts wrote it. It is a marker, not a de-duplicator:
     // under React 19 Helmet renders through React and cannot replace a served
     // tag, which is why no component renders one any more — see
     // src/test/single-head.test.ts.

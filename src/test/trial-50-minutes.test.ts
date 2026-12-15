@@ -134,7 +134,6 @@ describe("the trial is 50 minutes in the copy", () => {
     "src/pages/seo/CursuriAraba.tsx",
     "src/pages/blog/CulturaLibaneza.tsx",
     "src/pages/blog/CumAlegiProfesor.tsx",
-    "scripts/seoPrerender.ts",
     "public/llms.txt",
     "src/lib/email-templates/arabizi-cheat-sheet.tsx",
     "supabase/functions/_shared/transactional-email-templates/arabizi-cheat-sheet.tsx",

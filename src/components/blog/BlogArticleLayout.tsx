@@ -94,7 +94,7 @@ const BlogArticleLayout = ({
   const url = `${BASE}${canonicalPath(`/blog/${slug}`, lang)}`;
   // A post that consolidates into another canonicalises to the survivor. Read
   // from the shared registry rather than a prop so the runtime head and the
-  // one scripts/seoPrerender.ts writes cannot disagree — that drift is what
+  // served one (src/lib/seoHead.ts) cannot disagree — that drift is what
   // made /cursuri-araba serve two different titles to two kinds of crawler.
   const registryPost = BLOG_POSTS.find((p) => p.slug === slug);
   const consolidatesInto = registryPost?.canonicalTo;

@@ -14,8 +14,8 @@ import { StudentAccountBox, useStudentSync } from "@/components/StudentAccount";
 /**
  * /joc — free practice, and the one page on the site that asks for nothing.
  *
- * Head comes from src/lib/pageMeta.ts, shared with scripts/seoPrerender.ts so
- * the static and runtime <title> cannot drift apart — the same arrangement the
+ * Head comes from src/lib/pageMeta.ts, shared with src/lib/seoHead.ts so
+ * the served and runtime <title> cannot drift apart — the same arrangement the
  * homepage and /cursuri-limba-araba use.
  *
  * The chrome is bilingual because the navbar is, but the game itself is

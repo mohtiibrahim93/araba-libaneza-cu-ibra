@@ -4,7 +4,7 @@
  * now redirects to the Romanian member.
  *
  * Every other annotated page is a plain reciprocal RO/EN pair (see
- * landingAnnotations in scripts/seoPrerender.ts). This group is the exception:
+ * LANDING_PAIRS in src/lib/seoHead.ts). This group is the exception:
  * /de/arabisch-lernen used to catch German searches and named Romanian and
  * English alternates, but neither named it back, so a crawl reported "Some
  * pages don't include hreflang links to all the other pages of the group". A

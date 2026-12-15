@@ -156,9 +156,10 @@ describe("language pairs stay reciprocal", () => {
 describe("kids' ages and price are the same everywhere", () => {
   it("nothing says 6–10 any more", () => {
     const offenders: string[] = [];
+    // src/ includes src/lib/seoHead.ts, which carries every page's head
+    // (the retired scripts/seoPrerender.ts used to).
     const files = [
       ...sourceFiles(resolve(process.cwd(), "src")),
-      resolve(process.cwd(), "scripts/seoPrerender.ts"),
       resolve(process.cwd(), "public/llms.txt"),
     ];
     for (const file of files) {

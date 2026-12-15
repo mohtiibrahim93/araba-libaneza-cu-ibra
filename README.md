@@ -63,8 +63,10 @@ here from the old handoff:
 - Do not modify `public/4ce740356d5ab7d75677bda846853184.txt` (IndexNow key)
   or `public/robots.txt` (one `User-agent: *` group, deliberately; no per-bot
   groups).
-- Do not modify `scripts/seoPrerender.ts` or `scripts/prerenderBody.tsx`
-  without explicit instruction.
+- Page heads live in `src/lib/seoHead.ts`, read by each route's `head()`.
+  The old build-time prerender scripts (`scripts/seoPrerender.ts`,
+  `scripts/prerenderBody.tsx`) were retired with the owner's approval
+  (Dec 2026): nothing ran them under TanStack Start.
 - Keep RO ↔ EN reciprocity: a new or changed route needs both halves.
 - All Vitest tests stay green. Never weaken the ownership gate to fix a 403:
   add the step that lets an honest visitor through.

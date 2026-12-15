@@ -15,8 +15,8 @@ import { PRICE } from "@/lib/pricing";
  * (limits, canonicals, reciprocal hreflang), not against the script.
  *
  * Every tag carries data-rh="true", the attribute react-helmet-async marks its
- * own tags with, and the same stamp scripts/seoPrerender.ts writes — which is
- * why it stays. It does not dedupe anything: under React 19 Helmet renders
+ * own tags with, and the same stamp the retired scripts/seoPrerender.ts wrote
+ * — which is why it stays. It does not dedupe anything: under React 19 Helmet renders
  * through React rather than patching the head itself, so a component that
  * renders a <title> adds one next to the served one instead of replacing it,
  * on the server as well as in the browser. That is where the duplicate titles

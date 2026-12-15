@@ -5,18 +5,9 @@
     "src/server.ts",
     "src/routes/**/*.tsx",
     "src/**/*.test.{ts,tsx}",
-    "vite.config.ts",
-    "scripts/seoPrerender.ts"
+    "vite.config.ts"
   ],
-  "project": [
-    "src/**/*.{ts,tsx}",
-    "scripts/**/*.ts"
-  ],
-  "ignore": [
-    "supabase/functions/**",
-    "src/lib/mcp/**"
-  ],
-  "ignoreDependencies": [
-    "knip"
-  ]
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts"],
+  "ignore": ["supabase/functions/**", "src/lib/mcp/**"],
+  "ignoreDependencies": ["knip"]
 }

@@ -153,6 +153,6 @@ rules for numbers against text.
 
 - `public/4ce740356d5ab7d75677bda846853184.txt` (IndexNow key) — do not touch.
 - `public/robots.txt` — the single wildcard group is deliberate.
-- `scripts/seoPrerender.ts`, `scripts/prerenderBody.tsx` — not without instruction.
+- Page heads: `src/lib/seoHead.ts` (the old prerender scripts were retired in Dec 2026 with the owner's approval).
 - RO ↔ EN reciprocity: a new or changed route needs both halves.
 - The full Vitest suite must stay green.
