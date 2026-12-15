@@ -107,10 +107,11 @@ describe("no sender anywhere uses the project slug", () => {
     .map((f) => ({ f, src: read(f) }))
     .filter(({ src }) => /\$\{(\w+)\} <noreply@/.test(src));
 
-  it("finds the four senders", () => {
+  // src/lib/email-templates/send-email.ts was a fourth, never imported: it
+  // was removed (audit F4).
+  it("finds the three senders", () => {
     expect(senders.map((s) => s.f).sort()).toEqual(
       [
-        "src/lib/email-templates/send-email.ts",
         "src/routes/lovable/email/auth/webhook.ts",
         "supabase/functions/_shared/managed-email.ts",
         "supabase/functions/auth-email-hook/index.ts",
@@ -118,7 +119,7 @@ describe("no sender anywhere uses the project slug", () => {
     );
   });
 
-  it.each(["send-email", "webhook", "managed-email", "auth-email-hook"])(
+  it.each(["webhook", "managed-email", "auth-email-hook"])(
     "%s names the sender Centrul de Arabă Libaneză",
     (which) => {
       const { src } = senders.find((s) => s.f.includes(which))!;
@@ -136,8 +137,6 @@ describe("no sender anywhere uses the project slug", () => {
       ]),
     );
     expect(domains).toEqual({
-      "src/lib/email-templates/send-email.ts":
-        "notify.centruldearabalibaneza.com",
       "src/routes/lovable/email/auth/webhook.ts":
         "notify.centruldearabalibaneza.com",
       "supabase/functions/_shared/managed-email.ts":
