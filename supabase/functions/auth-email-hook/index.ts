@@ -387,9 +387,9 @@ Deno.serve(async (req) => {
     return withCors(await handleWebhook(req));
   } catch (error) {
     console.error("Webhook handler error:", error);
-    const message = error instanceof Error ? error.message : "Unknown error";
+    // The caller gets a generic text; the details stay in the log.
     return withCors(
-      new Response(JSON.stringify({ error: message }), {
+      new Response(JSON.stringify({ error: "Internal server error" }), {
         status: 500,
         headers: { "Content-Type": "application/json" },
       }),

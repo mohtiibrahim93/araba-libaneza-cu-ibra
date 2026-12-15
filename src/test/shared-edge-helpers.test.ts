@@ -163,3 +163,13 @@ describe("one supabase-js version (audit F6)", () => {
     }
   });
 });
+
+describe("no raw error text to the caller (audit F7)", () => {
+  it("auth-email-hook, stripe-webhook signature and backlink-snapshot answer generically", () => {
+    expect(src("auth-email-hook")).not.toMatch(/JSON\.stringify\(\{ error: message \}\)/);
+    const hook = src("stripe-webhook");
+    const sig = hook.slice(hook.indexOf("Webhook signature verification failed"));
+    expect(sig.slice(0, 300)).toContain('{ error: "Invalid signature" }');
+    expect(src("backlink-snapshot")).not.toContain("details: message");
+  });
+});

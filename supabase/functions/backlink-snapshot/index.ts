@@ -497,6 +497,6 @@ Deno.serve(async (req) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("backlink-snapshot error:", message);
-    return jsonResponse({ error: "Eroare internă", details: message }, 500);
+    return jsonResponse({ error: "Eroare internă" }, 500);
   }
 });

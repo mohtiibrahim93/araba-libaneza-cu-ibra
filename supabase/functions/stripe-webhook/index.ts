@@ -312,7 +312,8 @@ serve(async (req) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Invalid signature";
     console.error("Webhook signature verification failed:", message);
-    return new Response(JSON.stringify({ error: message }), {
+    // Anyone can reach this URL: the SDK's text stays in the log.
+    return new Response(JSON.stringify({ error: "Invalid signature" }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
