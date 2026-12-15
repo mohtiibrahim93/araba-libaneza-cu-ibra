@@ -17,10 +17,12 @@ import {
   bookingFieldErrors,
   bookingMissing,
   serverFieldError,
+  bookingRefusalMessage,
   type BookingFieldErrors,
 } from "@/lib/bookingFields";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { toast } from "sonner";
+import { LEVEL_CHECK_SLUG } from "../../supabase/functions/_shared/schedule-rules";
 import GdprCheckbox from "@/components/GdprCheckbox";
 import { buildIcs, downloadIcs } from "@/lib/ics";
 import { Button } from "@/components/ui/button";
@@ -195,6 +197,11 @@ interface Props {
    * keeps saying "choose a day and time" while you are paying.
    */
   onPhaseChange?: (phase: "pick" | "pay") => void;
+  /**
+   * A time to select once the times load, if it is still offered — the slot
+   * a visitor had chosen before leaving Stripe's card page without saving.
+   */
+  initialSlot?: string | null;
 }
 
 interface AvailabilityResp {
@@ -288,6 +295,7 @@ const NativeScheduler = ({
   registrationId,
   purchase,
   onPhaseChange,
+  initialSlot,
 }: Props) => {
   const { t, lang } = useI18n();
   const showLocalTz = useShowLocalTz();
@@ -474,6 +482,20 @@ const NativeScheduler = ({
     const to = localDateKey(toDate);
     return { from, to };
   }, []);
+
+  // The slot brought back from Stripe's card page: selected once, on the
+  // first load that still offers it.
+  const initialSlotApplied = useRef(false);
+  useEffect(() => {
+    if (initialSlotApplied.current || !initialSlot || !data) return;
+    initialSlotApplied.current = true;
+    const ms = Date.parse(initialSlot);
+    if (!Number.isFinite(ms)) return;
+    const iso = new Date(ms).toISOString();
+    if (!data.slots.includes(iso)) return;
+    setSelectedDate(localDateKey(new Date(iso)));
+    setSelectedSlot(iso);
+  }, [data, initialSlot]);
 
   const selectedSlotRef = useRef<string | null>(null);
   // The format the shown times were loaded for.
@@ -683,11 +705,22 @@ const NativeScheduler = ({
         return;
       }
       console.error("[scheduler] could not open the card step", fnError);
+      if (payload?.code === "invalid_slot") {
+        toast.error(t.schedulerSlotTaken);
+        setVerifyFor(null);
+        setSelectedSlot(null);
+        await loadAvailability();
+        return;
+      }
+      // By code, in the visitor's language — never the server's own text.
       toast.error(
-        payload?.error ??
-          (lang === "ro"
+        bookingRefusalMessage(
+          payload?.code,
+          lang,
+          lang === "ro"
             ? "Nu am putut deschide pagina Stripe. Intervalul nu a fost rezervat — încearcă din nou."
-            : "Could not open the Stripe page. Your slot was not reserved — please try again."),
+            : "Could not open the Stripe page. Your slot was not reserved — please try again.",
+        ),
       );
       return;
     }
@@ -730,6 +763,122 @@ const NativeScheduler = ({
     }
     setResendIn(60);
     return true;
+  };
+
+  /**
+   * Creates the booking itself (booking-create). Used for everything that is
+   * booked here directly — the level check, a paid lesson — and, for the
+   * level check, again after the email code is confirmed. Throws an Error
+   * carrying the visitor's message; the caller shows it.
+   */
+  const bookSlot = async (regId: string | null, slotIso: string) => {
+    const res = await supabase.functions.invoke("booking-create", {
+      body: {
+        registration_id: regId,
+        event_type: eventType,
+        start_at: slotIso,
+        format,
+        student_name: name.trim(),
+        student_email: email.trim(),
+        student_phone: phone.trim(),
+        notes: notes.trim() || undefined,
+        language: lang,
+        gdpr_consent: true,
+      },
+    });
+    if (res.error) {
+      // Non-2xx responses arrive as a FunctionsHttpError with the original
+      // Response on .context — pull the JSON body out so the structured
+      // codes (conflict / trial_used) survive instead of degrading to a
+      // generic failure toast.
+      const ctx = (res.error as { context?: Response }).context;
+      let errPayload: { code?: string; error?: string } | null = null;
+      if (ctx && typeof ctx.json === "function") {
+        try {
+          errPayload = await ctx.json();
+        } catch {
+          errPayload = null;
+        }
+      }
+      if (errPayload?.code === "conflict") {
+        toast.error(t.schedulerSlotTaken);
+        setSelectedSlot(null);
+        await loadAvailability();
+        return;
+      }
+      if (errPayload?.code === "trial_used") {
+        setTrialUsed(true);
+        return;
+      }
+      if (errPayload?.code === "lessons_used_up") {
+        setLessonsUsedUp(true);
+        return;
+      }
+      // A refusal about one field goes under that field.
+      const onField = serverFieldError(errPayload?.error, lang);
+      if (onField) {
+        showFieldErrors(onField);
+        return;
+      }
+      // By code, in the visitor's language — never the server's own text.
+      throw new Error(
+        bookingRefusalMessage(errPayload?.code, lang, t.schedulerBookingFailed),
+      );
+    }
+    const payload = res.data as {
+      ok: boolean;
+      booking_id: string;
+      manage_token: string;
+      meet_link?: string | null;
+      start_at: string;
+      end_at?: string;
+      code?: string;
+      error?: string;
+    };
+    if (!payload?.ok) {
+      if (payload?.code === "conflict") {
+        toast.error(t.schedulerSlotTaken);
+        setSelectedSlot(null);
+        await loadAvailability();
+        return;
+      }
+      if (payload?.code === "lessons_used_up") {
+        setLessonsUsedUp(true);
+        return;
+      }
+      if (payload?.code === "trial_used") {
+        setTrialUsed(true);
+        return;
+      }
+      throw new Error(
+        bookingRefusalMessage(payload?.code, lang, t.schedulerBookingFailed),
+      );
+    }
+    setConfirmed({
+      start_at: payload.start_at,
+      end_at: payload.end_at,
+      meet_link: payload.meet_link ?? null,
+      manage_token: payload.manage_token,
+      booking_id: payload.booking_id,
+    });
+    onBooked?.({
+      booking_id: payload.booking_id,
+      manage_token: payload.manage_token,
+      meet_link: payload.meet_link,
+    });
+  };
+
+  /** bookSlot for the code screen, which has no try/catch of its own. */
+  const bookSlotAfterCode = async (regId: string, slotIso: string) => {
+    try {
+      await bookSlot(regId, slotIso);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : t.schedulerBookingFailed);
+    } finally {
+      // The email is confirmed now: back to the form (or its confirmation),
+      // where a refused time can be changed and booked again.
+      setVerifyFor(null);
+    }
   };
 
   const handleConfirm = async () => {
@@ -776,14 +925,20 @@ const NativeScheduler = ({
       //
       // The lead is already safe: ensureRegistration wrote name, email and
       // phone above, so an abandoned card step still leaves someone to contact.
+      //
+      // The free level check is booked here directly, but booking-create
+      // asks for the same confirmed email (AGENTS.md), so it goes through the
+      // same code screen first; it was refused with 403 for every visitor who
+      // was not already signed in.
       if (
-        eventType === "trial" &&
+        (eventType === "trial" || eventType === LEVEL_CHECK_SLUG) &&
         mode === "create" &&
         resolvedRegistrationId
       ) {
-        // The card step needs a confirmed email, so it is asked for here if
-        // Auth does not already have one. The slot and the typed details stay
-        // in state; nothing is repeated afterwards.
+        // The card step (or the level check's booking) needs a confirmed
+        // email, so it is asked for here if Auth does not already have one.
+        // The slot and the typed details stay in state; nothing is repeated
+        // afterwards.
         const addr = email.trim().toLowerCase();
         if (!(await alreadyVerified(addr))) {
           setCodeError(null);
@@ -800,107 +955,16 @@ const NativeScheduler = ({
           setSubmitting(false);
           return;
         }
+        if (eventType === LEVEL_CHECK_SLUG) {
+          await bookSlot(resolvedRegistrationId, selectedSlot);
+          return;
+        }
         await startTrialCardStep(resolvedRegistrationId, selectedSlot);
         setSubmitting(false);
         return;
       }
 
-      const res = await supabase.functions.invoke("booking-create", {
-        body: {
-          registration_id: resolvedRegistrationId,
-          event_type: eventType,
-          start_at: selectedSlot,
-          format,
-          student_name: name.trim(),
-          student_email: email.trim(),
-          student_phone: phone.trim(),
-          notes: notes.trim() || undefined,
-          language: lang,
-          gdpr_consent: true,
-        },
-      });
-      if (res.error) {
-        // Non-2xx responses arrive as a FunctionsHttpError with the original
-        // Response on .context — pull the JSON body out so the structured
-        // codes (conflict / trial_used) survive instead of degrading to a
-        // generic failure toast.
-        const ctx = (res.error as { context?: Response }).context;
-        let errPayload: { code?: string; error?: string } | null = null;
-        if (ctx && typeof ctx.json === "function") {
-          try {
-            errPayload = await ctx.json();
-          } catch {
-            errPayload = null;
-          }
-        }
-        if (errPayload?.code === "conflict") {
-          toast.error(t.schedulerSlotTaken);
-          setSelectedSlot(null);
-          await loadAvailability();
-          return;
-        }
-        if (errPayload?.code === "trial_used") {
-          setTrialUsed(true);
-          return;
-        }
-        if (errPayload?.code === "lessons_used_up") {
-          setLessonsUsedUp(true);
-          return;
-        }
-        if (errPayload?.code === "payment_required") {
-          throw new Error(
-            lang === "ro"
-              ? "Lecția se poate programa după plată. Rezervă lecțiile din pagina lecțiilor private."
-              : "The lesson can be booked once it is paid. Book your lessons from the private lessons page.",
-          );
-        }
-        // A refusal about one field goes under that field.
-        const onField = serverFieldError(errPayload?.error, lang);
-        if (onField) {
-          showFieldErrors(onField);
-          return;
-        }
-        throw new Error(errPayload?.error ?? t.schedulerBookingFailed);
-      }
-      const payload = res.data as {
-        ok: boolean;
-        booking_id: string;
-        manage_token: string;
-        meet_link?: string | null;
-        start_at: string;
-        end_at?: string;
-        code?: string;
-        error?: string;
-      };
-      if (!payload?.ok) {
-        if (payload?.code === "conflict") {
-          toast.error(t.schedulerSlotTaken);
-          setSelectedSlot(null);
-          await loadAvailability();
-          return;
-        }
-        if (payload?.code === "lessons_used_up") {
-          setLessonsUsedUp(true);
-          return;
-        }
-        if (payload?.code === "trial_used") {
-          setTrialUsed(true);
-          return;
-        }
-        throw new Error(payload?.error ?? t.schedulerBookingFailed);
-      }
-      setConfirmed({
-        start_at: payload.start_at,
-        end_at: payload.end_at,
-        meet_link: payload.meet_link ?? null,
-        manage_token: payload.manage_token,
-        booking_id: payload.booking_id,
-      });
-      onBooked?.({
-        booking_id: payload.booking_id,
-        manage_token: payload.manage_token,
-        meet_link: payload.meet_link,
-      });
+      await bookSlot(resolvedRegistrationId, selectedSlot);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : t.schedulerBookingFailed);
     } finally {
@@ -1011,8 +1075,12 @@ const NativeScheduler = ({
         setSubmitting(false);
         return;
       }
-      // Confirmed: straight on to the card step with the slot still selected.
-      await startTrialCardStep(verifyFor.registrationId, selectedSlot ?? "");
+      // Confirmed: straight on with the slot still selected — the card step
+      // for the trial, the booking itself for the level check.
+      if (eventType === LEVEL_CHECK_SLUG)
+        await bookSlotAfterCode(verifyFor.registrationId, selectedSlot ?? "");
+      else
+        await startTrialCardStep(verifyFor.registrationId, selectedSlot ?? "");
       setSubmitting(false);
     };
 
