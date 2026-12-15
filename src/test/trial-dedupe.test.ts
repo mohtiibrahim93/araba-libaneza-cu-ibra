@@ -133,10 +133,15 @@ describe("the duplicate-trial rules exist in one place only", () => {
 
 describe("trial-registration never overwrites someone else's lead", () => {
   const fn = readFileSync("supabase/functions/trial-registration/index.ts", "utf8");
-  it("on reuse it only fills empty fields", () => {
-    expect(fn).not.toContain(".update({ name, phone, format, language })");
-    expect(fn).toContain("if (!cur?.name) fill.name = name;");
-    expect(fn).toContain("if (!cur?.phone) fill.phone = phone;");
+  it("returns the reused id without changing even an empty contact field", () => {
+    const reuse = fn.slice(
+      fn.indexOf("if (reuse)"),
+      fn.indexOf("const id = crypto.randomUUID()"),
+    );
+    expect(reuse).toContain("return json({ id: reuse.id })");
+    expect(reuse).not.toContain(".update(");
+    expect(reuse).not.toContain("fill.name");
+    expect(reuse).not.toContain("fill.phone");
   });
 });
 

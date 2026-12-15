@@ -18,36 +18,47 @@ serve(async (req) => {
 
   try {
     const url = new URL(req.url);
-    const sessionId = url.searchParams.get("session_id");
-    if (!sessionId) throw new Error("Missing session_id");
+    const sessionId = url.searchParams.get("session_id") ?? "";
+    // Besides rejecting malformed input, this makes the exact-value OR query
+    // below safe: no caller-controlled PostgREST operators can enter it.
+    if (!/^cs_(?:test|live)_[A-Za-z0-9]{8,}$/.test(sessionId)) {
+      return new Response(
+        JSON.stringify({ error: "Could not read the payment session" }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 400,
+        },
+      );
+    }
 
-    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
-      apiVersion: "2025-08-27.basil",
-    });
-
-    const session = await stripe.checkout.sessions.retrieve(sessionId, {
-      expand: ["line_items"],
-    });
     const supabaseAdmin = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
     );
-    const registrationId = session.metadata?.registration_id;
-    const { data: reg } = registrationId
-      ? await supabaseAdmin
-          .from("registrations")
-          .select("email")
-          .eq("id", registrationId)
-          .maybeSingle()
-      : { data: null };
-    // Legacy standalone deposit sessions use the stored Stripe customer email.
-    // Never fall back when a registration is referenced but cannot be found.
-    const owner = registrationId
-      ? reg
-      : { email: session.customer_email || session.customer_details?.email };
+
+    // Resolve the owner from our own payment record before calling Stripe.
+    // Every active checkout creator stores its session id on the registration.
+    const { data: registration, error: registrationError } =
+      await supabaseAdmin
+        .from("registrations")
+        .select("id, email")
+        .or(
+          `stripe_session_id.eq.${sessionId},deposit_session_id.eq.${sessionId}`,
+        )
+        .limit(1)
+        .maybeSingle();
+    if (registrationError) throw registrationError;
+    if (!registration) {
+      return new Response(
+        JSON.stringify({ error: "Could not read the payment session" }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 404,
+        },
+      );
+    }
     if (
-      !owner ||
-      !(await verifiedRegistrationOwner(req, owner, supabaseAdmin.auth))
+      !(await verifiedRegistrationOwner(req, registration, supabaseAdmin.auth))
     ) {
       return new Response(
         JSON.stringify({
@@ -56,6 +67,27 @@ serve(async (req) => {
         {
           status: 403,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+
+    // No outbound Stripe request happens until mailbox-backed ownership has
+    // been established from the registration stored above.
+    const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
+      apiVersion: "2025-08-27.basil",
+    });
+    const session = await stripe.checkout.sessions.retrieve(sessionId, {
+      expand: ["line_items"],
+    });
+    if (
+      session.id !== sessionId ||
+      session.metadata?.registration_id !== registration.id
+    ) {
+      return new Response(
+        JSON.stringify({ error: "Could not read the payment session" }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 404,
         },
       );
     }
@@ -92,8 +124,6 @@ serve(async (req) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("get-checkout-session error:", message);
-    // The visitor gets a plain message; the real one stays in the log
-    // (audit A12).
     return new Response(
       JSON.stringify({ error: "Could not read the payment session" }),
       {

@@ -5,7 +5,8 @@
  * YALLA_STORAGE_KEY and knows nothing about accounts. The site, on the same
  * origin, reads that, merges it with the row in student_progress, and writes
  * the result back to both — so a student who signs in on a second device gets
- * the same progress there.
+ * the same progress there. This is self-reported device sync, not a verified
+ * assessment, and no browser-supplied score is shown to staff.
  *
  * mergeStates follows the game's own import rules (public/yalla/transfer.js):
  * the higher XP and round count win, each item keeps its most recent answer,
@@ -91,19 +92,6 @@ export function mergeStates(
     ...(local.daily || remote.daily ? { daily } : {}),
     ...(local.badges || remote.badges ? { badges } : {}),
     ...(placementResult ? { placementResult } : {}),
-  };
-}
-
-/** The summary columns written next to the state, for the admin list. */
-export function summarize(state: GameState) {
-  const items = Object.values(state.progress ?? {});
-  const lastMs = items.reduce((m, p) => Math.max(m, num(p.last)), 0);
-  return {
-    xp: Math.round(num(state.xp)),
-    rounds: Math.round(num(state.rounds)),
-    items_seen: items.filter((p) => seenOf(p) > 0).length,
-    last_played_at: lastMs > 0 ? new Date(lastMs).toISOString() : null,
-    placement: state.placementResult ?? null,
   };
 }
 

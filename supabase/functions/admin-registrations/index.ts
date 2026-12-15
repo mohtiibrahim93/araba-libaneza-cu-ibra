@@ -783,15 +783,12 @@ Deno.serve(async (req) => {
       return jsonResponse({ isAdmin: true, isOwner });
     }
 
-    // Student accounts: each student's saved Yalla progress (summary columns
-    // only, not the full game state), with their registrations matched by
-    // email so the owner sees a level next to a lead.
+    // Student accounts and their registrations. Browser-synced game scores and
+    // placement are deliberately not staff-facing: they are self-reported.
     if (action === "list_student_progress") {
       const { data: rows, error: rowsErr } = await supabase
         .from("student_progress")
-        .select(
-          "user_id, email, placement, xp, rounds, items_seen, last_played_at, created_at, updated_at",
-        )
+        .select("user_id, email, created_at, updated_at")
         .order("updated_at", { ascending: false })
         .limit(500);
       if (rowsErr) {
@@ -804,7 +801,7 @@ Deno.serve(async (req) => {
         });
       }
       // Every account shows, also those who never played yet (owner, 9 Nov
-      // 2026): auth users without a progress row join with zero progress.
+      // 2026): auth users without a progress row join with their account dates.
       const seen = new Set((rows ?? []).map((r: { user_id: string }) => r.user_id));
       const extra: Array<Record<string, unknown>> = [];
       for (let page = 1; page <= 10; page++) {
@@ -819,11 +816,6 @@ Deno.serve(async (req) => {
           extra.push({
             user_id: u.id,
             email: u.email ?? null,
-            placement: null,
-            xp: 0,
-            rounds: 0,
-            items_seen: 0,
-            last_played_at: null,
             created_at: u.created_at,
             updated_at: u.created_at,
           });
@@ -5247,14 +5239,15 @@ Deno.serve(async (req) => {
         typeof body.recipient_email === "string"
           ? body.recipient_email.trim().toLowerCase()
           : "";
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
-        return jsonResponse({ error: "Email destinatar invalid" });
+      // A test goes only to the authenticated admin's own confirmed mailbox.
+      // The branded message and its destination link are both fixed server-side.
+      if (recipient !== callerEmail) {
+        return jsonResponse({
+          error: "Emailul de test poate fi trimis doar la adresa contului tău de administrator",
+        });
       }
       const statusUrl =
-        typeof body.status_url === "string" &&
-        /^https?:\/\//.test(body.status_url)
-          ? body.status_url
-          : "https://centruldearabalibaneza.com/private-status/exemplu";
+        "https://centruldearabalibaneza.com/private-status/exemplu";
       try {
         const result = await sendTemplateEmail(
           "private-registration-confirmation",

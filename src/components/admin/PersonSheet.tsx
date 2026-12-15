@@ -30,7 +30,7 @@ import {
  *
  * Everything the admin already knew about someone was spread over three tabs:
  * the registration and its status in Înscrieri, where they are in Parcurs, and
- * their level test in Elevi cu cont. This puts it together, with the three ways
+ * whether they have a Yalla account. This puts it together, with the three ways
  * to reach them on top. It only reads, plus the status change the table
  * already makes; refunds, cancellations and deletion stay in the table, where
  * their confirmations are.
@@ -38,11 +38,6 @@ import {
 
 interface Progress {
   email: string | null;
-  placement: { level?: string; date?: string } | null;
-  xp: number;
-  rounds: number;
-  items_seen: number;
-  last_played_at: string | null;
 }
 
 // Loaded once per visit: the same list Elevi cu cont shows.
@@ -216,10 +211,6 @@ const PersonSheet = ({
             ? "Abonament anulat"
             : "Retras din grupă",
           when: person.canceled_at,
-        },
-        progress?.placement?.date && {
-          what: `Test de nivel în Jocul Yalla: ${progress.placement.level ?? "—"}`,
-          when: progress.placement.date,
         },
       ]
         .filter((h): h is { what: string; when: string } => !!h)
@@ -488,23 +479,11 @@ const PersonSheet = ({
                         <Loader2 className="h-4 w-4 animate-spin" /> Se caută…
                       </p>
                     ) : progress ? (
-                      <>
-                        <p className="font-display text-xl font-semibold">
-                          Test de nivel:{" "}
-                          {progress.placement?.level ?? "nefăcut"}
-                        </p>
-                        <div className="flex flex-wrap gap-2 pt-1 text-sm">
-                          <span className="rounded-full bg-muted px-2.5 py-1">
-                            {progress.xp} XP
-                          </span>
-                          <span className="rounded-full bg-muted px-2.5 py-1">
-                            {progress.rounds} runde
-                          </span>
-                          <span className="rounded-full bg-muted px-2.5 py-1">
-                            {progress.items_seen} expresii
-                          </span>
-                        </div>
-                      </>
+                      <p className="text-sm">
+                        Are cont Yalla. Progresul auto-raportat sincronizează
+                        dispozitivele elevului și nu este afișat ca evaluare
+                        verificată.
+                      </p>
                     ) : (
                       <p className="text-sm">
                         Nu are cont în joc cu acest email.

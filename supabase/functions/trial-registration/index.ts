@@ -107,27 +107,9 @@ Deno.serve(async (req) => {
 
     const reuse = pickReusable(list, email, formType, bookings);
     if (reuse) {
-      // Nothing proves the caller owns this email, so a reused row is never
-      // overwritten: anyone who knew an address could otherwise replace that
-      // person's name and phone. Only fields still empty are filled in.
-      const { data: cur, error: cErr } = await supabase
-        .from("registrations")
-        .select("name, phone, format, language")
-        .eq("id", reuse.id)
-        .single();
-      if (cErr) throw cErr;
-      const fill: Record<string, string> = {};
-      if (!cur?.name) fill.name = name;
-      if (!cur?.phone) fill.phone = phone;
-      if (!cur?.format) fill.format = format;
-      if (!cur?.language) fill.language = language;
-      if (Object.keys(fill).length) {
-        const { error: uErr } = await supabase
-          .from("registrations")
-          .update(fill)
-          .eq("id", reuse.id);
-        if (uErr) throw uErr;
-      }
+      // Reuse only prevents duplicate rows. Anonymous callers have not proved
+      // control of this mailbox, so they must never change the saved contact
+      // details — including fields that happen to be empty.
       return json({ id: reuse.id });
     }
 

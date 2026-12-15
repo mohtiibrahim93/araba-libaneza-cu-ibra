@@ -117,12 +117,27 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const { data: reg } = await supabase
+    const { data: reg, error: regError } = await supabase
       .from("registrations")
-      .select("id, form_type, name, format, cohort_id, kids_slot_id, level")
+      .select(
+        "id, form_type, name, format, cohort_id, kids_slot_id, level, canceled_at, anonymized_at",
+      )
       .eq("id", id)
       .maybeSingle();
-    if (!reg)
+    if (regError) throw regError;
+    if (!reg || reg.canceled_at || reg.anonymized_at)
+      return new Response("not found", { status: 404, headers: corsHeaders });
+
+    // A withdrawal or cancellation revokes the signed calendar link at once.
+    // Transfers keep access because the student remains enrolled.
+    const { data: withdrawn, error: withdrawalError } = await supabase
+      .from("cancellation_requests")
+      .select("id")
+      .eq("registration_id", id)
+      .in("kind", ["withdrawal", "cancellation"])
+      .limit(1);
+    if (withdrawalError) throw withdrawalError;
+    if (withdrawn?.length)
       return new Response("not found", { status: 404, headers: corsHeaders });
 
     const zoomUrl = Deno.env.get("ZOOM_MEETING_URL") ?? "";
