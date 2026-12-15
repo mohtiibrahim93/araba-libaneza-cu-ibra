@@ -29,6 +29,7 @@
 
 import { GROUP_HOLD_MINUTES } from "./group-enrolment.ts";
 import { sendTemplateEmail } from "./managed-email.ts";
+import { closeStripePayment } from "./stripe-close.ts";
 
 export const HOLD_REMINDER_AFTER_MINUTES = 15;
 export const SITE_ORIGIN = "https://centruldearabalibaneza.com";
@@ -145,47 +146,7 @@ async function cohortsById(db: any, ids: string[]) {
   return map;
 }
 
-/**
- * Close the open Stripe payment of a hold that ran out (or of a sign-up the
- * student withdrew from, student-cancel). Returns false when Stripe has
- * taken (or is still taking) the money: then nothing is released, the
- * webhook records the payment.
- */
-export async function closeStripePayment(
-  // deno-lint-ignore no-explicit-any
-  stripe: any,
-  r: Pick<HoldRow, "stripe_session_id" | "stripe_subscription_id">,
-) {
-  if (!stripe) return true;
-  const pi = r.stripe_session_id?.startsWith("pi_")
-    ? r.stripe_session_id
-    : null;
-  const cs = r.stripe_session_id?.startsWith("cs_")
-    ? r.stripe_session_id
-    : null;
-  const sub = r.stripe_subscription_id?.startsWith("sub_")
-    ? r.stripe_subscription_id
-    : null;
-  if (pi) {
-    const intent = await stripe.paymentIntents.retrieve(pi);
-    if (["succeeded", "processing", "requires_capture"].includes(intent.status))
-      return false;
-    if (intent.status !== "canceled") await stripe.paymentIntents.cancel(pi);
-  }
-  if (cs) {
-    const session = await stripe.checkout.sessions.retrieve(cs);
-    if (session.status === "complete") return false;
-    if (session.status === "open") await stripe.checkout.sessions.expire(cs);
-  }
-  if (sub) {
-    const subscription = await stripe.subscriptions.retrieve(sub);
-    if (subscription.status === "incomplete")
-      await stripe.subscriptions.cancel(sub);
-    else if (!["incomplete_expired", "canceled"].includes(subscription.status))
-      return false;
-  }
-  return true;
-}
+export { closeStripePayment } from "./stripe-close.ts";
 
 /**
  * The rows whose student has not left: no canceled_at (filtered in the

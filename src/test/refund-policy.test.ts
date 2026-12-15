@@ -431,7 +431,9 @@ describe("the admin refund button applies the policy", () => {
   );
 
   it("passes an explicit amount to Stripe", () => {
-    const call = handler.match(/stripe\.refunds\.create\(\{[\s\S]{0,200}?\}\)/);
+    const call = handler.match(
+      /stripe\.refunds\.create\(\s*\{[\s\S]{0,200}?breakdown\.refundBani[\s\S]{0,40}?\}/,
+    );
     expect(call, "no stripe.refunds.create call found").toBeTruthy();
     expect(call![0]).toContain("amount:");
     expect(call![0]).toContain("breakdown.refundBani");

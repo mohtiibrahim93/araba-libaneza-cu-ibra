@@ -435,16 +435,29 @@ serve(async (req) => {
       reg.subscription_status !== "canceled"
     ) {
       try {
-        const live = (
-          await stripe.subscriptions.retrieve(reg.stripe_subscription_id)
-        ).status;
+        const sub = await stripe.subscriptions.retrieve(
+          reg.stripe_subscription_id,
+        );
+        const live = sub.status;
         if (live === "incomplete") {
           await stripe.subscriptions.cancel(reg.stripe_subscription_id);
           subscriptionStopped = true;
         } else if (isLiveSubscription(live)) {
-          await stripe.subscriptions.update(reg.stripe_subscription_id, {
-            cancel_at_period_end: true,
-          });
+          // Course subscriptions carry cancel_at (the course end), and Stripe
+          // refuses cancel_at_period_end alongside it (audit A10). Move
+          // cancel_at to the end of the period already paid instead. Under
+          // the basil API current_period_end lives on the subscription item.
+          const periodEnd =
+            sub.items?.data?.[0]?.current_period_end ??
+            (sub as unknown as { current_period_end?: number })
+              .current_period_end ??
+            null;
+          await stripe.subscriptions.update(
+            reg.stripe_subscription_id,
+            sub.cancel_at && periodEnd
+              ? { cancel_at: periodEnd }
+              : { cancel_at_period_end: true },
+          );
           subscriptionStopped = true;
         }
         if (subscriptionStopped)

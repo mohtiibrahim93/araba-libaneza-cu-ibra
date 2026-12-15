@@ -126,6 +126,8 @@ export interface GroupCancelBreakdown {
   refundBani: number;
   /** One line per Stripe charge to refund. */
   refunds: GroupRefundLine[];
+  /** Paid months whose period had not begun at the cancellation (after the start), in bani. */
+  futureMonthsBani?: number;
 }
 
 const DAY_MS = 86_400_000;
@@ -412,10 +414,37 @@ export function computeGroupCancelRefund(
     };
   }
 
-  // Started (or no start date known): only the month now paid for counts:
-  // the latest one paid (for a sign-up invoice that paid several months,
-  // its last month, with that month's own lessons and price).
-  const current = charges[charges.length - 1]!;
+  // Started (or no start date known). The month now under way is the charge
+  // whose period contains the cancellation (audit A7: it used to be simply
+  // the latest charge, so a month paid in advance was taken for the current
+  // one and the real current month was ignored); without one, the latest
+  // charge whose period has begun. Months paid whose period has not begun
+  // yet come back in full, minus the Stripe fee (Terms section 4: "Lunile
+  // viitoare plătite în avans ... care nu au început încă se returnează
+  // integral pe card, minus comisionul de procesare Stripe").
+  const begun = charges.filter((c) => periodOf(c).from <= cancelMs);
+  const current =
+    charges.find((c) => {
+      const p = periodOf(c);
+      return p.from <= cancelMs && cancelMs < p.to;
+    }) ??
+    begun[begun.length - 1] ??
+    charges[charges.length - 1]!;
+  const future = charges.filter(
+    (c) => c !== current && periodOf(c).from > cancelMs,
+  );
+  const futureLines: GroupRefundLine[] = [];
+  let futureCharged = 0;
+  let futureFee = 0;
+  for (const c of future) {
+    const amount = remaining(c);
+    if (amount <= 0) continue;
+    const lineFee = Math.min(feeOf(c), amount);
+    futureCharged += amount;
+    futureFee += lineFee;
+    if (amount - lineFee > 0)
+      futureLines.push({ paymentId: c.paymentId, amountBani: amount - lineFee });
+  }
   const { from: startMs, to: endMs } = periodOf(current);
   const periodStart = new Date(startMs).toISOString();
   const periodEnd = new Date(endMs).toISOString();
@@ -442,18 +471,37 @@ export function computeGroupCancelRefund(
     eligibleBani: eligible,
   };
 
+  // The months not begun yet, on top of whatever the current month gives.
+  const withFuture = {
+    ...base,
+    chargedBani: amount + futureCharged,
+    eligibleBani: eligible + futureCharged,
+    futureMonthsBani: futureCharged,
+  };
+
   if (courseLessonsHeld > TEST_LESSONS) {
-    return { ...base, case: "credit", creditBani: eligible };
+    return {
+      ...withFuture,
+      case: "credit",
+      creditBani: eligible,
+      feeBani: futureFee,
+      refundBani: futureCharged - futureFee,
+      refunds: byPayment(futureLines),
+    };
   }
 
   const fee = Math.min(feeOf(current), eligible);
   const refund = eligible - fee;
   return {
-    ...base,
+    ...withFuture,
     case: "current_month",
-    feeBani: fee,
-    refundBani: refund,
-    refunds:
-      refund > 0 ? [{ paymentId: current.paymentId, amountBani: refund }] : [],
+    feeBani: fee + futureFee,
+    refundBani: refund + futureCharged - futureFee,
+    refunds: byPayment([
+      ...(refund > 0
+        ? [{ paymentId: current.paymentId, amountBani: refund }]
+        : []),
+      ...futureLines,
+    ]),
   };
 }

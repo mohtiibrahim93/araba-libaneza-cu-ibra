@@ -13,11 +13,14 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 import { privateLessonStarts } from "../_shared/private-series.ts";
+import { mergeChargeRefund } from "../_shared/refund-ledger.ts";
 
 // Where the owner reads their mail. Same address notify-registration uses.
 const ADMIN_RECIPIENT = "marhaba@centruldearabalibaneza.com";
 /** Money that already settled; a late failure/expiry event must never overwrite it. */
-const SETTLED_PAYMENT_STATES = '("paid","refunded")';
+// free (given by the owner) and card_saved (a trial's saved card) are not
+// money in flight either: an expired or declined event must not downgrade them.
+const SETTLED_PAYMENT_STATES = '("paid","refunded","free","card_saved")';
 
 type PaidRegistration = {
   id: string;
@@ -223,6 +226,52 @@ async function paySubscriptionOwner(
   return { rows: rows ?? [], elsewhere };
 }
 
+/** Audit action: a one-time payment landed on a sign-up already paid by another one. */
+const SECOND_ONE_TIME_PAYMENT = "second_payment_paid";
+
+/**
+ * A one-time payment (embedded PaymentIntent or hosted Checkout) that lands
+ * on a sign-up already paid through a DIFFERENT instrument is a double
+ * payment (audit 14 Dec 2026, A4): the owner is told through audit_logs, to
+ * refund one. The same payment seen twice (the Checkout session and its own
+ * PaymentIntent) is not. `before` is the row as it was before this event.
+ */
+async function alertSecondOneTimePayment(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  stripe: Stripe,
+  before: { id: string; payment_status: string | null; stripe_session_id: string | null } | null,
+  paid: { sessionId?: string | null; paymentIntentId?: string | null },
+) {
+  if (!before || before.payment_status !== "paid") return;
+  const stored = before.stripe_session_id ?? "";
+  if (!stored) return;
+  if (stored === paid.sessionId || stored === paid.paymentIntentId) return;
+  try {
+    if (stored.startsWith("cs_") && paid.paymentIntentId) {
+      const s = await stripe.checkout.sessions.retrieve(stored);
+      const pi = typeof s.payment_intent === "string" ? s.payment_intent : s.payment_intent?.id;
+      if (pi === paid.paymentIntentId) return;
+    }
+  } catch (e) {
+    console.warn(`Registration ${before.id}: stored session not read`, e);
+  }
+  console.error(
+    `Registration ${before.id}: second one-time payment (${paid.sessionId ?? paid.paymentIntentId}); already paid by ${stored}`,
+  );
+  const { error } = await supabase.from("audit_logs").insert({
+    actor: "system",
+    action: SECOND_ONE_TIME_PAYMENT,
+    registration_id: before.id,
+    details: {
+      paid_session: paid.sessionId ?? null,
+      paid_payment_intent: paid.paymentIntentId ?? null,
+      registration_payment: stored,
+    },
+  });
+  if (error) console.error(`Registration ${before.id}: second payment not audited`, error);
+}
+
 serve(async (req) => {
   // Stripe calls this server-to-server (no browser Origin), so CORS is not
   // the real protection here — the Stripe signature check below is.
@@ -356,7 +405,14 @@ serve(async (req) => {
                 );
               }
             }
-            if (trialRow && trialRow.payment_status !== "paid") {
+            // Paid, refunded or given free by the owner stays as it is: a
+            // saved card is not a payment (audit A9).
+            if (
+              trialRow &&
+              !["paid", "refunded", "free"].includes(
+                String(trialRow.payment_status ?? ""),
+              )
+            ) {
               await supabase
                 .from("registrations")
                 .update({
@@ -627,6 +683,16 @@ serve(async (req) => {
           previousSubscription = before?.stripe_subscription_id ?? null;
         }
 
+        // The row as it was, to spot a second one-time payment (A4).
+        const { data: rowBefore } =
+          session.mode === "payment"
+            ? await supabase
+                .from("registrations")
+                .select("id, payment_status, stripe_session_id")
+                .eq(matchColumn, matchValue)
+                .maybeSingle()
+            : { data: null };
+
         const sessionPatch = {
           payment_status: "paid",
           paid_at: new Date().toISOString(),
@@ -685,6 +751,14 @@ serve(async (req) => {
         } else {
           console.log(`Registration ${updated.id} marked as paid`);
         }
+        if (updated && session.mode === "payment")
+          await alertSecondOneTimePayment(supabase, stripe, rowBefore, {
+            sessionId,
+            paymentIntentId:
+              typeof session.payment_intent === "string"
+                ? session.payment_intent
+                : (session.payment_intent?.id ?? null),
+          });
         if (
           updated &&
           subId &&
@@ -892,6 +966,12 @@ serve(async (req) => {
         const registrationId = intent.metadata?.registration_id;
         const matchColumn = registrationId ? "id" : "stripe_session_id";
         const matchValue = registrationId || intent.id;
+        // The row as it was, to spot a second one-time payment (A4).
+        const { data: rowBefore } = await supabase
+          .from("registrations")
+          .select("id, payment_status, stripe_session_id")
+          .eq(matchColumn, matchValue)
+          .maybeSingle();
 
         const { data: updated, error: updateError } = await supabase
           .from("registrations")
@@ -917,6 +997,10 @@ serve(async (req) => {
             `No registration found for PI ${matchColumn}=${matchValue}`,
           );
         }
+        if (updated)
+          await alertSecondOneTimePayment(supabase, stripe, rowBefore, {
+            paymentIntentId: intent.id,
+          });
 
         // Embedded private payment (the day-and-time picker): the slot rides on
         // the PaymentIntent's metadata. A hosted-Checkout payment's intent
@@ -1135,11 +1219,20 @@ serve(async (req) => {
             e,
           );
         }
+        // A renewal that fails on a paying student is past_due; the FIRST
+        // invoice of a subscription that was never paid (default_incomplete,
+        // card declined at sign-up) is a failed attempt, not a lapsed
+        // student (audit A6).
         await supabase
           .from("registrations")
           .update({ payment_status: "past_due" })
           .eq("stripe_subscription_id", subId)
-          .neq("payment_status", "refunded");
+          .eq("payment_status", "paid");
+        await supabase
+          .from("registrations")
+          .update({ payment_status: "failed" })
+          .eq("stripe_subscription_id", subId)
+          .not("payment_status", "in", '("paid","past_due","refunded","free","card_saved")');
         break;
       }
 
@@ -1215,6 +1308,51 @@ serve(async (req) => {
             .maybeSingle();
           registrationId = byIntent?.id ?? null;
         }
+        // A subscription month: under the basil API the invoice's
+        // PaymentIntent carries no registration_id and no `invoice` field, so
+        // a refund made in the Stripe dashboard was dropped (audit A8). Find
+        // the invoice through its payment, then the sign-up through the
+        // subscription. Defensive: a failed lookup falls through to the
+        // checks below. (Not verified against a live basil payload.)
+        let invoiceCharge = false;
+        if (!registrationId && !noShowFee && !monthPayment && !catchUpFee) {
+          try {
+            // Older API versions still put the invoice on the intent.
+            const legacyInvoice = (
+              intent as unknown as { invoice?: string | { id?: string } | null }
+            ).invoice;
+            let invoiceId: string | null =
+              typeof legacyInvoice === "string"
+                ? legacyInvoice
+                : (legacyInvoice?.id ?? null);
+            if (!invoiceId) {
+              // deno-lint-ignore no-explicit-any
+              const payments = await (stripe as any).invoicePayments.list({
+                payment: { type: "payment_intent", payment_intent: intentId },
+                limit: 1,
+              });
+              const inv = payments?.data?.[0]?.invoice;
+              invoiceId = typeof inv === "string" ? inv : (inv?.id ?? null);
+            }
+            if (invoiceId) {
+              const invoice = await stripe.invoices.retrieve(invoiceId);
+              const subId = invoiceSubscriptionId(invoice);
+              if (subId) {
+                invoiceCharge = true;
+                const { data: bySub } = await supabase
+                  .from("registrations")
+                  .select("id")
+                  .eq("stripe_subscription_id", subId)
+                  .maybeSingle();
+                registrationId =
+                  bySub?.id ??
+                  (invoiceSubscriptionMetadata(invoice).registration_id || null);
+              }
+            }
+          } catch (e) {
+            console.warn(`Refund for ${intentId}: invoice lookup failed`, e);
+          }
+        }
         if (!registrationId) {
           const sessions = await stripe.checkout.sessions.list({
             payment_intent: intentId,
@@ -1286,12 +1424,40 @@ serve(async (req) => {
         // when it started the refund, so this is idempotent for it.
         // One month paid from the student's account is never the whole
         // sign-up: refunding it records the amount and keeps the sign-up paid.
+        // One subscription month is not the whole sign-up either.
         const fullyRefunded =
-          !monthPayment && charge.amount_refunded >= charge.amount;
+          !monthPayment &&
+          !invoiceCharge &&
+          charge.amount_refunded >= charge.amount;
+        // refunded_amount is the sum over every refunded charge, kept per
+        // charge in refunded_by_charge (audit A8: each event used to
+        // overwrite it with its own charge's amount).
+        const { data: ledgerRow, error: ledgerErr } = await supabase
+          .from("registrations")
+          .select("refunded_by_charge, refunded_amount")
+          .eq("id", registrationId)
+          .maybeSingle();
+        if (ledgerErr) throw ledgerErr;
+        let stored = ledgerRow?.refunded_by_charge ?? {};
+        // A row refunded before the ledger existed: its old total belongs to
+        // another charge only when this one is a month (a one-time payment
+        // has a single charge, whose amount_refunded already includes it).
+        if (
+          (monthPayment || invoiceCharge) &&
+          Object.keys(stored).length === 0 &&
+          Number(ledgerRow?.refunded_amount) > 0
+        )
+          stored = { legacy: Number(ledgerRow?.refunded_amount) };
+        const { ledger, total } = mergeChargeRefund(
+          stored,
+          charge.id,
+          charge.amount_refunded,
+        );
         const { error: refundErr } = await supabase
           .from("registrations")
           .update({
-            refunded_amount: charge.amount_refunded,
+            refunded_amount: total,
+            refunded_by_charge: ledger,
             refunded_at: new Date(event.created * 1000).toISOString(),
             ...(fullyRefunded ? { payment_status: "refunded" } : {}),
           })

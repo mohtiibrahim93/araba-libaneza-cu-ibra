@@ -343,11 +343,15 @@ async function refundInputsFor(
 
   // How many lessons the whole course holds, so a pro-rata share means something.
   const formType = String(reg.form_type ?? "");
+  const isPrivatePurchase = formType === "private" || formType === "trial";
   const level = String(reg.level ?? "").toUpperCase();
   let totalLessons: number;
   if (formType === "kids") {
     totalLessons = KIDS_GROUP_MONTHS * 8; // a kids "month" is 8 lessons, as for groups
-  } else if (formType === "private") {
+  } else if (isPrivatePurchase) {
+    // A trial lead that paid is a private-lesson purchase (create-payment-intent
+    // accepts form_type "trial" for courseType "private"), not a 32-lesson
+    // group (audit A3).
     totalLessons = Math.max(1, Number(reg.quantity ?? 1));
   } else {
     totalLessons = COURSE_LESSONS[level] ?? GROUP_MONTHS.A1 * 8;
@@ -376,7 +380,7 @@ async function refundInputsFor(
       cancelledAt,
       stripeFeeBani: await stripeFeeFor(stripe, paymentIntentId),
       // Private lessons have no monthly rule: unused ones always come back.
-      lessonsPerMonth: formType === "private" ? null : LESSONS_PER_MONTH,
+      lessonsPerMonth: isPrivatePurchase ? null : LESSONS_PER_MONTH,
       // The 10% on months not started is for sign-ups made from the day the
       // new Terms are published; anyone enrolled before keeps their rule.
       cancelFeeRate: cancelFeeRateFor(
@@ -6148,14 +6152,39 @@ Deno.serve(async (req) => {
         });
       }
 
+      // Claim the refund before calling Stripe (audit A2): two clicks, two
+      // tabs or two admins used to read refunded_at = null and both refund.
+      // Only the request whose conditional update wins goes on; Stripe's
+      // idempotency key makes a retry of the same refund return the first one.
+      const claimedAt = new Date().toISOString();
+      const { data: claim, error: claimErr } = await supabase
+        .from("registrations")
+        .update({ refunded_at: claimedAt })
+        .eq("id", id)
+        .is("refunded_at", null)
+        .eq("payment_status", "paid")
+        .select("id");
+      if (claimErr) throw claimErr;
+      if (!claim || claim.length === 0)
+        return jsonResponse({ error: "Deja rambursat" });
+
       let refund;
       try {
-        refund = await stripe.refunds.create({
-          payment_intent: paymentIntentId,
-          amount: breakdown.refundBani,
-        });
+        refund = await stripe.refunds.create(
+          {
+            payment_intent: paymentIntentId,
+            amount: breakdown.refundBani,
+          },
+          { idempotencyKey: `refund_${id}_${paymentIntentId}` },
+        );
       } catch (stripeErr) {
         console.error("[admin-registrations] stripe refund failed", stripeErr);
+        // Nothing went back: release the claim so the refund can be retried.
+        await supabase
+          .from("registrations")
+          .update({ refunded_at: null })
+          .eq("id", id)
+          .eq("refunded_at", claimedAt);
         const msg =
           stripeErr instanceof Error ? stripeErr.message : "Eroare Stripe";
         return jsonResponse({ error: `Rambursare eșuată: ${msg}` });
@@ -6165,7 +6194,7 @@ Deno.serve(async (req) => {
         .from("registrations")
         .update({
           payment_status: "refunded",
-          refunded_at: new Date().toISOString(),
+          refunded_at: claimedAt,
           refund_reason: refund_reason || null,
           // What actually went back, so the admin list and any later
           // reconciliation show the policy amount rather than the full charge.
@@ -6223,14 +6252,16 @@ Deno.serve(async (req) => {
     }
 
     // ============ Group subscription cancel + refund ============
-    // Owner's rule (27 October 2026), applied by _shared/group-refund.ts and
-    // published in the Terms, section 4. Cancelling always stops every future
-    // monthly charge. Before the start date the month(s) paid come back, in
-    // full 7+ days ahead and minus 10% after that; once the course has
-    // started, only the current month comes back, for its lessons not yet
-    // held, minus 10%, and only within 7 days of that month's charge. The
-    // lessons are the cohort's real ones (cohort_sessions). Everything is
-    // computed here, never taken from the browser.
+    // Owner's rule (8 November 2026, replacing the 10% fee and 7-day window
+    // of 27 October), applied by _shared/group-refund.ts and published in the
+    // Terms, section 4. Cancelling always stops every future monthly charge.
+    // Before the start date everything paid comes back minus only the fee
+    // Stripe kept; within the first two lessons the current month comes back
+    // for its lessons not yet held, minus the Stripe fee; after the second
+    // lesson those lessons become credit instead of money. Paid months not yet
+    // begun come back in full minus the Stripe fee. The lessons are the cohort's real ones
+    // (cohort_sessions). Everything is computed here, never taken from the
+    // browser.
     if (
       action === "cancel_subscription" ||
       action === "preview_cancel_subscription"

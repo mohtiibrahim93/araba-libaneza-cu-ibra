@@ -10,6 +10,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 import { offeredSlot } from "../_shared/booking.ts";
+import { closeOtherStripePayments } from "../_shared/stripe-close.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
 import { signRegistrationId } from "../_shared/registration-access.ts";
@@ -69,7 +70,7 @@ serve(async (req) => {
     const { data: regRow, error: regErr } = await supabaseAdmin
       .from("registrations")
       .select(
-        "id, created_at, form_type, payment_status, stripe_session_id, email, quantity, level, cohort_id, format, lead_status, plan",
+        "id, created_at, form_type, payment_status, stripe_session_id, stripe_subscription_id, email, quantity, level, cohort_id, format, lead_status, plan",
       )
       .eq("id", registrationId)
       .maybeSingle();
@@ -279,6 +280,24 @@ serve(async (req) => {
               unitAmount * quantity * (1 - privateDiscountFor(quantity)),
             );
 
+    // Two flows can open payments on one row (this embedded form, the hosted
+    // Checkout page, the subscription form). Close what the others left open
+    // before opening a new one (audit A4); if one of them took money, stop.
+    if (
+      !(await closeOtherStripePayments(stripe, regRow, "pi_").catch((e) => {
+        console.warn("could not close the other open payments:", e);
+        return false;
+      }))
+    ) {
+      return new Response(
+        JSON.stringify({ error: "A payment for this registration is already in progress" }),
+        {
+          status: 409,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
+    }
+
     // If a PaymentIntent already exists for this registration, reuse it when
     // the amount still matches. Otherwise (e.g. price was updated after the
     // stale intent was created, or the customer changed quantity) cancel it
@@ -343,11 +362,9 @@ serve(async (req) => {
                 ),
                 level: regRow.level || "",
                 format: regRow.format || "",
-                discount_applied: discountApplied
-                  ? courseType === "private"
-                    ? "15"
-                    : "10"
-                  : "0",
+                // Every discount is 15% (private from 20 lessons, group/kids
+                // paid in full); "10" was left from an older rule (audit A11).
+                discount_applied: discountApplied ? "15" : "0",
                 // A new pick replaces the old one; "" clears a key in Stripe,
                 // so switching weekly off really switches it off.
                 ...(hasBooking
@@ -416,11 +433,7 @@ serve(async (req) => {
           quantity: String(courseType === "group" ? groupMonths : quantity),
           level: regRow.level || "",
           format: regRow.format || "",
-          discount_applied: discountApplied
-            ? courseType === "private"
-              ? "15"
-              : "10"
-            : "0",
+          discount_applied: discountApplied ? "15" : "0",
           ...bookingMeta,
         },
       },
@@ -437,13 +450,16 @@ serve(async (req) => {
 
     // Persist the new intent id — this covers first-time create AND the
     // recreate-after-cancel path above, so a stale id doesn't linger.
+    // Never downgrade a row the webhook (or the owner) settled meanwhile
+    // (audit A5), as create-subscription already does.
     await supabaseAdmin
       .from("registrations")
       .update({
         stripe_session_id: intent.id,
         payment_status: "pending",
       })
-      .eq("id", registrationId);
+      .eq("id", registrationId)
+      .not("payment_status", "in", '("paid","free","refunded")');
 
     return new Response(
       JSON.stringify({

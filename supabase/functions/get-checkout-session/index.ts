@@ -92,9 +92,14 @@ serve(async (req) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("get-checkout-session error:", message);
-    return new Response(JSON.stringify({ error: message }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 400,
-    });
+    // The visitor gets a plain message; the real one stays in the log
+    // (audit A12).
+    return new Response(
+      JSON.stringify({ error: "Could not read the payment session" }),
+      {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 400,
+      },
+    );
   }
 });

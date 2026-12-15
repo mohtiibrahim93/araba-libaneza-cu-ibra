@@ -68,6 +68,8 @@ const ACTION_LABELS: Record<string, string> = {
     "Recuperare plătită de două ori: verifică și rambursează una",
   second_subscription_paid:
     "Al doilea abonament plătit pentru aceeași înscriere: verifică în Stripe",
+  second_payment_paid:
+    "A doua plată pentru aceeași înscriere: verifică în Stripe și rambursează una",
   update_status: "Schimbare status",
   reschedule_booking: "Mutare lecție",
   update_booking_details: "Lecție modificată",

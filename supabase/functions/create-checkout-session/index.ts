@@ -21,6 +21,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { offeredSlot } from "../_shared/booking.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { closeOtherStripePayments } from "../_shared/stripe-close.ts";
 import { buildCorsHeaders, resolveReturnOrigin } from "../_shared/cors.ts";
 import { signRegistrationId } from "../_shared/registration-access.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
@@ -83,7 +84,7 @@ serve(async (req) => {
     const { data: reg } = await supabaseAdmin
       .from("registrations")
       .select(
-        "id, created_at, form_type, payment_status, email, name, quantity, level, cohort_id, format, stripe_session_id, lead_status, plan, language",
+        "id, created_at, form_type, payment_status, email, name, quantity, level, cohort_id, format, stripe_session_id, stripe_subscription_id, lead_status, plan, language",
       )
       .eq("id", registrationId)
       .maybeSingle();
@@ -297,6 +298,24 @@ serve(async (req) => {
       } catch (_e) {
         // fall through to create a new one
       }
+    }
+
+    // Two flows can open payments on one row (this hosted page, the embedded
+    // card form, the subscription form). Close what the others left open
+    // before opening a new one (audit A4); if one of them took money, stop.
+    if (
+      !(await closeOtherStripePayments(stripe, reg, "cs_").catch((e) => {
+        console.warn("could not close the other open payments:", e);
+        return false;
+      }))
+    ) {
+      return new Response(
+        JSON.stringify({ error: "A payment for this registration is already in progress" }),
+        {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+          status: 409,
+        },
+      );
     }
 
     const quantity = Math.max(
@@ -627,13 +646,16 @@ serve(async (req) => {
     // Persist the session id so /payment-status and repeated calls can find
     // it. The webhook already marks the registration paid on
     // checkout.session.completed by matching registration_id metadata.
+    // Never downgrade a row the webhook (or the owner) settled meanwhile
+    // (audit A5), as create-subscription already does.
     await supabaseAdmin
       .from("registrations")
       .update({
         stripe_session_id: session.id,
         payment_status: "pending",
       })
-      .eq("id", registrationId);
+      .eq("id", registrationId)
+      .not("payment_status", "in", '("paid","free","refunded")');
 
     return new Response(
       JSON.stringify({ url: session.url, sessionId: session.id }),

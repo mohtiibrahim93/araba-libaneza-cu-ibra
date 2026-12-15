@@ -32,30 +32,34 @@ are never trusted.
   per month — online A1 500 → C2 1000 RON; fizic = online × 1.4. Billed
   monthly by a Stripe subscription that **stops automatically** after
   `groupMonthsFor(level)` charges via `cancel_at`.
-- **Pay in full**: whole course upfront with **10% off** —
-  `round(monthly × months × 0.9)` as one PaymentIntent.
+- **Pay in full**: whole course upfront with **15% off**
+  (`GROUP_FULL_COURSE_DISCOUNT`) — `groupFullCourseUnitAmount(level, format)`
+  = `round(monthly × months × 0.85)` as one PaymentIntent.
 
 A "month" = 8 lessons (2 lessons/week). Months per level = `ceil(lessons / 8)`:
 
 | Level | Lessons | Monthly charges |
 |---|---|---|
 | A1 | 32 | 4 |
-| A2 | 54 | 7 |
-| B1 / B2 / C1 | 70 | 9 |
-| C2 | 80 | 10 |
+| A2 | 56 | 7 |
+| B1 / B2 / C1 / C2 | 72 | 9 |
 
-**Kids group** — 3-month course at 500 RON/month: monthly subscription
-(3 × 500) or pay-in-full 1350 RON (−10%). Waitlist deposit stays a separate
-125 RON hosted-checkout payment (`create-checkout`, `kids_deposit`).
+(`GROUP_MONTHS` in `_shared/prices.ts`; a group with its own monthly price
+uses that instead of the table — `groupOwnPrice`.)
 
-**Private lessons** — one-time PaymentIntent, **150 RON flat per lesson in
-every format** (the ×1.4 fizic surcharge applies to group only). Packs of
-20+ lessons get **15% off**.
+**Kids group** — 3-month course at 500 RON/month online (fizic × 1.4 = 700):
+monthly subscription or pay-in-full with the same 15% off
+(`kidsGroupFullCourseUnitAmount`). The seat deposit is 25% of one month
+(`KIDS_DEPOSIT_SHARE`: 125 RON online, 175 RON fizic), a separate hosted
+Checkout payment (`create-checkout`, `kids_deposit`) — accepted only while
+`KIDS_COURSE_OPEN` is true (currently false: notify-me only).
 
-**Legacy note:** `create-subscription` still contains a `quantity >= 3 → −10%`
-monthly discount branch. It is **dead code in practice** — production group
-registrations always persist `quantity = 1` (PR #15). Do not "fix" prices by
-touching it; if you remove it, remove it knowingly.
+**Private lessons** — one-time PaymentIntent, **150 RON per lesson online,
+210 RON fizic** (`privateLessonUnitAmount`: × 1.4 rounded to 10). Packs of
+20+ lessons get **15% off** (`PRIVATE_DISCOUNT_TIERS`).
+
+There is no other discount: the old `quantity >= 3 → −10%` group branch is
+gone.
 
 ## 2. Payment flows (which function does what)
 
@@ -63,7 +67,7 @@ touching it; if you remove it, remove it knowingly.
 |---|---|---|
 | Group/kids **monthly** | `create-subscription` | Subscription (`payment_behavior: default_incomplete`, first invoice confirmed in-page; client secret read from `invoice.confirmation_secret` — API `2025-08-27.basil`) |
 | Group/kids **pay-in-full**, **private** | `create-payment-intent` | PaymentIntent (embedded PaymentElement) |
-| Kids waitlist **deposit** | `create-checkout` | Hosted Checkout Session (125 RON) |
+| Kids seat **deposit** | `create-checkout` (takes only `kids_deposit`; anything else → 410) | Hosted Checkout Session (25% of a month) |
 | **Hosted fallback** (any flow) | `create-checkout-session` | Hosted Checkout Session on stripe.com |
 
 The hosted fallback exists because ad blockers / privacy browsers can block
@@ -81,14 +85,22 @@ set a fixed end date at creation.
 
 Admin-only, via the **"Anulează abonament"** button in `/admin`
 (`admin-registrations` actions `preview_cancel_subscription` /
-`cancel_subscription`):
+`cancel_subscription`). The rule is the owner's of 8 November 2026, in
+`_shared/group-refund.ts` and the Terms, section 4:
 
 - Cancelling always stops all future charges immediately.
-- The current already-paid month is refunded **only within a 5-calendar-day
-  grace window** from the billing period start, prorated by unused days:
-  `round(amount_paid × remainingDays / daysInPeriod)` — computed server-side
-  against the latest paid invoice's charge. Outside the window: no refund.
-- `canceled_at` and `refunded_amount` are recorded on the registration row.
+- Within the 14-day right of withdrawal: everything paid comes back (lessons
+  held are kept only if the student asked to start early).
+- Before the course start: everything paid comes back minus the Stripe fee.
+- Within the first two lessons: the current month comes back for its lessons
+  not yet held, minus the Stripe fee.
+- After the second lesson: the current month's unheld lessons become credit
+  (6 months), not money; earlier months never come back.
+- In every case after the start, paid months whose period has not begun yet
+  come back in full minus the Stripe fee.
+- `canceled_at` and `refunded_amount` are recorded on the registration row;
+  `refunded_amount` is the sum over every refunded charge
+  (`refunded_by_charge`, kept by the webhook).
 
 ## 4. Required configuration (recoverable nowhere else)
 
@@ -117,10 +129,11 @@ Set in Supabase → Edge Functions → Secrets. `SUPABASE_URL` /
   - `payment_intent.succeeded`
   - `payment_intent.payment_failed`
   - `invoice.paid` ← marks subscription months paid ("Abonament: N/M luni")
-  - `invoice.payment_failed` ← sets `past_due`
+  - `invoice.payment_failed` ← sets `past_due` (a paying student) or `failed` (a first invoice never paid)
+  - `customer.subscription.updated` ← keeps `subscription_status` in step (a lapse without an `invoice.payment_failed`)
   - `customer.subscription.deleted` ← marks the subscription ended/canceled
   - `charge.refunded`
-- Symptom when the three `invoice.*`/`subscription.*` events are missing: a
+- Symptom when the `invoice.*`/`customer.subscription.*` events are missing: a
   paid monthly subscription stays "În așteptare / 0/N luni" in `/admin`.
   Fix: add the events to the existing endpoint (do **not** create a second
   endpoint or roll the signing secret), then Stripe → the event → "Resend".

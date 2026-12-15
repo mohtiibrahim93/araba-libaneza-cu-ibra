@@ -241,7 +241,17 @@ function setup(
     subscriptions = {
       retrieve: async (id: string) => (
         stripeLog.push(["subscriptions.retrieve", id]),
-        { id, status: statusOf(id) }
+        {
+          id,
+          status: statusOf(id),
+          // A course subscription ends on its own (cancel_at) — audit A10.
+          ...(id.startsWith("sub_course")
+            ? {
+                cancel_at: 1_790_000_000,
+                items: { data: [{ current_period_end: 1_767_225_600 }] },
+              }
+            : {}),
+        }
       ),
       update: async (...a: unknown[]) => (
         stripeLog.push(["subscriptions.update", String(a[0])]),
@@ -465,6 +475,26 @@ describe("sending it", () => {
       (await s.call({ action: "request", kind: "withdrawal", confirm: true }))
         .status,
     ).toBe(409);
+  });
+
+  it("a course subscription with cancel_at is ended at the period end via cancel_at (A10)", async () => {
+    vi.setSystemTime(new Date("2026-11-25T10:00:00.000Z"));
+    const s = setup(
+      tables({
+        created_at: "2026-11-20T10:00:00.000Z",
+        stripe_subscription_id: "sub_course1",
+        subscription_status: "active",
+      }),
+    );
+    const { status } = await s.call({
+      action: "request",
+      kind: "withdrawal",
+      confirm: true,
+    });
+    expect(status).toBe(200);
+    expect(s.stripeCalls).toEqual([
+      ["sub_course1", { cancel_at: 1_767_225_600 }],
+    ]);
   });
 
   it("within the 14 days: the withdrawal, and a card subscription stops charging", async () => {
