@@ -350,8 +350,9 @@ describe("the route that records the request", () => {
   });
 
   it("the admin's history names it", () => {
-    expect(read("src/components/admin/AuditLogAdmin.tsx")).toContain(
-      'student_early_start: "Cerere de începere în cele 14 zile bifată în Contul meu",',
+    // Whitespace-insensitive: prettier may wrap the entry onto two lines.
+    expect(read("src/components/admin/AuditLogAdmin.tsx")).toMatch(
+      /student_early_start:\s+"Cerere de începere în cele 14 zile bifată în Contul meu",/,
     );
   });
 });
