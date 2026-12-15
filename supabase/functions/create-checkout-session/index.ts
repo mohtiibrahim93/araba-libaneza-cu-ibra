@@ -394,8 +394,11 @@ serve(async (req) => {
           ...(summary ? { custom_text: { submit: { message: summary } } } : {}),
           customer: customerId,
           currency: "ron",
-          success_url: `${origin}${confirmedPath}?${confirmed}`,
-          cancel_url: `${origin}/?trial_card=canceled`,
+          // session_id lets the page check that the booking was really made.
+          success_url: `${origin}${confirmedPath}?${confirmed}&session_id={CHECKOUT_SESSION_ID}`,
+          // Back to the trial page in the visitor's language, which offers
+          // the same time and format again (src/pages/Trial.tsx).
+          cancel_url: `${origin}${bookingMeta.booking_language === "en" ? "/en/trial" : "/trial"}?${new URLSearchParams({ trial_card: "canceled", ...(bookingMeta.booking_start_at ? { start: bookingMeta.booking_start_at } : {}), ...(bookingMeta.booking_format ? { format: bookingMeta.booking_format } : {}) })}`,
           metadata: {
             registration_id: registrationId,
             course_type: "trial",

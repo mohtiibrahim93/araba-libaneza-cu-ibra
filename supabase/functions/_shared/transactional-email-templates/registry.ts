@@ -39,6 +39,7 @@ import { template as adminCancelRequest } from "./admin-cancel-request.tsx";
 import { template as adminContactMessage } from "./admin-contact-message.tsx";
 import { template as contactConfirmation } from "./contact-confirmation.tsx";
 import { template as bookingsAccess } from "./bookings-access.tsx";
+import { template as trialSlotTaken } from "./trial-slot-taken.tsx";
 
 export const TEMPLATES: Record<string, TemplateEntry> = {
   "registration-confirmation": registrationConfirmation,
@@ -69,4 +70,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "admin-contact-message": adminContactMessage,
   "contact-confirmation": contactConfirmation,
   "bookings-access": bookingsAccess,
+  "trial-slot-taken": trialSlotTaken,
 };

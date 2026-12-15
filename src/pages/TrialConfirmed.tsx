@@ -1,7 +1,8 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "@/lib/router-compat";
 import { Link } from "@/components/LocalizedLink";
 import {
+  AlertTriangle,
   CalendarCheck,
   CheckCircle2,
   Clock,
@@ -13,6 +14,11 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { useI18n } from "@/lib/i18n";
 import { sessionEmail, setUserData, trackEvent } from "@/lib/tracking";
+import { supabase } from "@/integrations/supabase/client";
+
+/** How often, and how many times, the page asks whether the booking exists. */
+const CHECK_EVERY_MS = 3000;
+const CHECK_TIMES = 10;
 
 const TZ = "Europe/Bucharest";
 
@@ -37,6 +43,42 @@ const TrialConfirmed = () => {
       : null;
   const online = params.get("format") !== "physical";
   const minutes = Number.parseInt(params.get("min") || "", 10);
+  const sessionId = params.get("session_id");
+
+  // The booking is made by stripe-webhook a few seconds after the card is
+  // saved, and can be refused there: the time may have been taken while the
+  // visitor was on Stripe's page. So the page asks get-checkout-session
+  // (session_id comes back in the return URL) until the booking exists or a
+  // refusal is recorded, and says so instead of "booked" when it was refused.
+  // Without a session id (an old link) or an answer, the page stays as it was.
+  const [refused, setRefused] = useState<string | null>(null);
+  useEffect(() => {
+    if (!sessionId) return;
+    let alive = true;
+    let tries = 0;
+    let timer: number | undefined;
+    const check = async () => {
+      tries++;
+      const { data } = await supabase.functions
+        .invoke<{ trialBooking?: string; trialBookingError?: string | null }>(
+          `get-checkout-session?session_id=${encodeURIComponent(sessionId)}`,
+          { method: "GET" },
+        )
+        .catch(() => ({ data: null }));
+      if (!alive) return;
+      if (data?.trialBooking === "failed") {
+        setRefused(data.trialBookingError || "failed");
+        return;
+      }
+      if (data?.trialBooking === "pending" && tries < CHECK_TIMES)
+        timer = window.setTimeout(() => void check(), CHECK_EVERY_MS);
+    };
+    void check();
+    return () => {
+      alive = false;
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [sessionId]);
 
   // The trial conversion: the return from saving the card (it used to fire
   // from the homepage toast).
@@ -72,6 +114,67 @@ const TrialConfirmed = () => {
       }).format(start)
     : null;
   const manageHref = en ? "/en/my-bookings" : "/rezervari";
+
+  if (refused) {
+    const used = refused === "trial_used" || refused === "trial_card_used";
+    return (
+      <div className="min-h-screen bg-background">
+        <Navbar />
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-2xl px-gutter pb-28 pt-36"
+        >
+          <div className="mb-8 text-center">
+            <AlertTriangle
+              className="mx-auto mb-4 h-14 w-14 text-amber-600"
+              aria-hidden="true"
+            />
+            <h1 className="font-display text-display-md font-bold tracking-tight text-foreground">
+              {used
+                ? en
+                  ? "The free trial was already used"
+                  : "Proba gratuită a fost deja folosită"
+                : en
+                  ? "That time was just taken"
+                  : "Ora aleasă tocmai a fost ocupată"}
+            </h1>
+            <p className="mt-3 text-muted-foreground">
+              {used
+                ? en
+                  ? "The trial is for the first lesson only, and this email or card already had one. Nothing was charged. You can book a paid lesson, or message us on WhatsApp at +40 763 124 514."
+                  : "Proba e doar pentru prima lecție, iar acest email sau card a avut deja una. Nu s-a încasat nimic. Poți programa o lecție plătită sau ne poți scrie pe WhatsApp la +40 763 124 514."
+                : en
+                  ? "Someone booked it while you were on the card page, so your trial was not booked. Your card is saved and nothing was charged. Pick another time."
+                  : "Cineva a rezervat-o cât timp erai pe pagina cardului, așa că proba nu s-a programat. Cardul e salvat și nu s-a încasat nimic. Alege altă oră."}
+            </p>
+          </div>
+          <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center">
+            <Link
+              to={
+                used
+                  ? en
+                    ? "/en/courses/private"
+                    : "/cursuri/private"
+                  : en
+                    ? "/en/trial"
+                    : "/trial"
+              }
+              className="inline-flex items-center justify-center rounded-md bg-primary px-5 py-2.5 font-semibold text-primary-foreground hover:bg-primary/90"
+            >
+              {used
+                ? en
+                  ? "Private lessons"
+                  : "Lecțiile private"
+                : en
+                  ? "Pick another time"
+                  : "Alege altă oră"}
+            </Link>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   const row = (icon: React.ReactNode, label: string, value: string) => (
     <div className="flex items-start gap-3">

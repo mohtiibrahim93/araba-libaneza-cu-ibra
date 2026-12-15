@@ -427,6 +427,11 @@ serve(async (req) => {
                 console.log(
                   `Registration ${registrationId}: trial booked for ${startAt} after card save`,
                 );
+                await supabase
+                  .from("registrations")
+                  .update({ trial_booking_error: null })
+                  .eq("id", registrationId)
+                  .not("trial_booking_error", "is", null);
               } else {
                 // Never throw: Stripe would retry the whole event and the card
                 // update above would run again. The card is saved either way.
@@ -451,6 +456,47 @@ serve(async (req) => {
                 console.error(
                   `Registration ${registrationId}: booking-create failed — ${detail}`,
                 );
+
+                // Read by /proba-confirmata (through get-checkout-session),
+                // which then says the time was not booked instead of
+                // "booked". Best-effort: never throws.
+                const failCode = typeof code === "string" && code ? code : "failed";
+                const { error: markErr } = await supabase
+                  .from("registrations")
+                  // "<code>:<session id>", so a refusal of an earlier
+                  // attempt is never read as this one's.
+                  .update({
+                    trial_booking_error: `${failCode.slice(0, 40)}:${sessionId}`,
+                  })
+                  .eq("id", registrationId);
+                if (markErr)
+                  console.error(
+                    `Registration ${registrationId}: could not record the trial failure`,
+                    markErr,
+                  );
+                // The visitor believed the lesson was booked: tell them too,
+                // in their language, with a link to pick another time. Only
+                // for a refusal (a 4xx with a code), not when booking-create
+                // could not be reached — then the owner fixes it by hand.
+                if (res && typeof code === "string" && code) {
+                  await sendTemplateEmail("trial-slot-taken", trialRow.email, {
+                    templateData: {
+                      name: trialRow.name,
+                      reason: code,
+                      lang:
+                        (session.metadata?.booking_language ||
+                          trialRow.language) === "en"
+                          ? "en"
+                          : "ro",
+                    },
+                    idempotencyKey: `trial-slot-taken-${registrationId}-${startAt}`,
+                  }).catch((e) =>
+                    console.error(
+                      `Registration ${registrationId}: could not tell the visitor`,
+                      e,
+                    ),
+                  );
+                }
 
                 // This is the one failure that strands a person: the card is on
                 // file and they have been told their spot is confirmed, but no
