@@ -11,6 +11,12 @@ import type { UIMessage } from "ai";
  */
 export const STORAGE_KEY = "ask-ibra-chat-v1";
 export const MAX_STORED = 40;
+/**
+ * Turns sent with each question. One fewer than the server accepts
+ * (src/routes/api/chat.ts keeps the last MAX_STORED), so a full saved
+ * transcript never reaches the limit.
+ */
+export const MAX_SENT = MAX_STORED - 1;
 
 export const COPY = {
   ro: {
@@ -27,6 +33,8 @@ export const COPY = {
     loading: "Se încarcă…",
     error:
       "Nu am putut răspunde acum. Încearcă din nou în câteva momente sau scrie-ne pe WhatsApp.",
+    blocked:
+      "Verificarea de securitate a browserului a eșuat, așa că nu pot răspunde. Reîncarcă pagina și încearcă din nou, sau scrie-ne pe WhatsApp.",
     disclaimer: "Asistent automat. Pentru confirmări, vorbește cu Ibra.",
     suggestions: [
       "Cât costă cursul de grup?",
@@ -48,6 +56,8 @@ export const COPY = {
     loading: "Loading…",
     error:
       "I couldn't answer just now. Try again in a moment, or message us on WhatsApp.",
+    blocked:
+      "Your browser didn't pass the security check, so I can't answer. Reload the page and try again, or message us on WhatsApp.",
     disclaimer: "Automated assistant. For confirmations, talk to Ibra.",
     suggestions: [
       "How much is the group course?",

@@ -67,6 +67,7 @@ const EN_FOR_RO: Record<string, string> = {
   "/fara-alfabet-arab": "/en/how-to-learn-lebanese-arabic",
   // Conversion and legal pages: bilingual components, one URL per language.
   "/trial": "/en/trial",
+  "/proba-confirmata": "/en/trial-confirmed",
   "/booking": "/en/booking",
   "/quiz": "/en/quiz",
   "/preturi": "/en/prices",
@@ -171,6 +172,7 @@ const RO_FOR_EN: Record<string, string> = {
   "/en/how-to-learn-lebanese-arabic": "/blog/cum-inveti-araba-libaneza",
   "/de/arabisch-lernen": "/cursuri-limba-araba",
   "/en/trial": "/trial",
+  "/en/trial-confirmed": "/proba-confirmata",
   "/en/booking": "/booking",
   "/en/quiz": "/quiz",
   "/en/prices": "/preturi",

@@ -256,7 +256,7 @@ const Footer = () => {
             </li>
             <li>
               <AnchorLink
-                to="#about"
+                to="#why"
                 className="hover:text-foreground transition-colors"
               >
                 {t.navWhy}

@@ -21,9 +21,11 @@ const ALIASES: Record<string, string> = {
   // Homepage sections
   "/contact": "/#contact",
   "/contacte": "/#contact",
-  "/despre": "/#about",
-  "/despre-noi": "/#about",
-  "/about": "/#about",
+  // About: the homepage has no #about section; /despre-noi and
+  // /en/about-us are the real pages (/despre-noi is a route, so it never
+  // reaches this map).
+  "/despre": "/despre-noi",
+  "/about": "/despre-noi",
   "/faq": "/#faq",
   "/intrebari": "/#faq",
   "/intrebari-frecvente": "/#faq",
@@ -115,7 +117,7 @@ const ALIASES: Record<string, string> = {
   "/en/blog": "/blog",
   "/en/articles": "/blog",
   "/en/contact": "/#contact",
-  "/en/about": "/#about",
+  "/en/about": "/en/about-us",
   "/en/faq": "/#faq",
   "/en/reviews": "/#testimonials",
   // /preturi is bilingual with no English twin, so an English reader gets

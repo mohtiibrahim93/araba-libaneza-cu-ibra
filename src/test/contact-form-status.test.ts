@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { loadEdgeModule } from "./helpers/edge-handler";
@@ -20,11 +20,14 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: async () => ({ data: true, error: null }),
     from: () => ({
-      insert: () => ({
-        select: () => ({
-          single: async () => ({ data: { id: "msg-1" }, error: null }),
-        }),
-      }),
+      insert: (row: Record<string, unknown>) => {
+        inserts.push(row);
+        return {
+          select: () => ({
+            single: async () => ({ data: { id: "msg-1" }, error: null }),
+          }),
+        };
+      },
       update: (patch: Record<string, unknown>) => {
         updates.push(patch);
         return { eq: async () => ({ error: null }) };
@@ -33,7 +36,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   },
 }));
 
-async function post() {
+const inserts: Record<string, unknown>[] = [];
+const siteverify = vi.fn();
+
+async function post(
+  extra: Record<string, unknown> = { recaptchaToken: "tok" },
+) {
   const { Route } = await import("@/routes/api/public/contact");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handlers = (Route as any).options.server.handlers;
@@ -48,6 +56,7 @@ async function post() {
         message: "Bună, vreau detalii despre grupe.",
         language: "en",
         gdpr: true,
+        ...extra,
       }),
     }),
   });
@@ -56,6 +65,57 @@ async function post() {
 beforeEach(() => {
   sendSiteEmail.mockReset();
   updates.length = 0;
+  inserts.length = 0;
+  siteverify.mockReset();
+  siteverify.mockResolvedValue({ success: true, score: 0.9 });
+  vi.stubEnv("RECAPTCHA_SECRET_KEY", "secret");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (String(url).includes("recaptcha/api/siteverify"))
+        return new Response(JSON.stringify(await siteverify()));
+      throw new Error(`unexpected fetch ${url}`);
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+describe("the contact route's bot check runs on the server (audit D4)", () => {
+  it("refuses a message without a reCAPTCHA token and stores nothing", async () => {
+    const res = await post({});
+    expect(res.status).toBe(403);
+    expect(inserts).toEqual([]);
+    expect(sendSiteEmail).not.toHaveBeenCalled();
+  });
+
+  it("refuses a token Google rejects or scores low", async () => {
+    siteverify.mockResolvedValue({ success: true, score: 0.1 });
+    expect((await post()).status).toBe(403);
+    siteverify.mockResolvedValue({ success: false });
+    expect((await post()).status).toBe(403);
+    expect(inserts).toEqual([]);
+  });
+
+  it("answers 503 when the secret is not configured", async () => {
+    vi.stubEnv("RECAPTCHA_SECRET_KEY", "");
+    expect((await post()).status).toBe(503);
+    expect(inserts).toEqual([]);
+  });
+
+  it("the page sends its token to the route and maps each refusal", () => {
+    const src = read("src/pages/Contact.tsx");
+    expect(src).toContain("recaptchaToken ? { recaptchaToken }");
+    expect(src).not.toContain('"verify-recaptcha"');
+    expect(src).toContain("response.status === 429");
+    expect(src).toContain("c.errTooMany");
+    expect(src).toContain("c.errUnavailable");
+    expect(src.match(/errTooMany:/g)?.length).toBe(2);
+    expect(src.match(/errUnavailable:/g)?.length).toBe(2);
+  });
 });
 
 describe("the contact route", () => {
@@ -176,9 +236,9 @@ describe("the migration", () => {
     );
     // The route still limits each visitor before inserting.
     const route = read("src/routes/api/public/contact.ts");
-    expect(
-      route.match(/check_and_record_rate_limit/g)?.length,
-    ).toBeGreaterThanOrEqual(2);
+    expect(route).toContain("rateLimitClosed(");
+    expect(route).toContain("contact_form_ip:");
+    expect(route).toContain("contact_form_email:");
   });
 
   it("nothing but the server route writes to contact_messages", () => {
@@ -508,7 +568,6 @@ describe("the pages", () => {
     expect(src).toContain("within 48 hours at most.");
     expect(src).not.toMatch(/aceeași zi|same day|same working day/);
     expect(src).toContain('getRecaptchaToken("contact")');
-    expect(src).toContain('"verify-recaptcha"');
   });
 
   it("the admin has a Mesaje tab with the unhandled badge", () => {

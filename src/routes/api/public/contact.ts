@@ -1,5 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import {
+  clientIp,
+  rateLimitClosed,
+  sha256Hex,
+} from "../../../../supabase/functions/_shared/public-route-guards";
+import { verifyRecaptchaToken } from "../../../../supabase/functions/_shared/recaptcha-verify";
 
 /**
  * Contact form endpoint. It records the message in contact_messages, emails
@@ -15,15 +21,9 @@ const requestSchema = z.object({
   message: z.string().trim().min(5).max(2000),
   language: z.enum(["ro", "en"]).default("ro"),
   gdpr: z.literal(true),
+  // reCAPTCHA v3 token from the browser, verified below with the secret.
+  recaptchaToken: z.string().max(4000).optional(),
 });
-
-async function digest(value: string): Promise<string> {
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-  return Buffer.from(bytes).toString("hex");
-}
 
 export const Route = createFileRoute("/api/public/contact")({
   server: {
@@ -35,46 +35,60 @@ export const Route = createFileRoute("/api/public/contact")({
         if (!parsed.success)
           return Response.json({ error: "invalid request" }, { status: 400 });
 
-        const { name, email, phone, message, language } = parsed.data;
-        const ip =
-          request.headers.get("cf-connecting-ip") ??
-          request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-          "unknown";
+        const { name, email, phone, message, language, recaptchaToken } =
+          parsed.data;
+
+        // Bot check on the server (it used to be advisory, in the browser):
+        // no token, or one Google does not accept, and nothing is stored.
+        const human = await verifyRecaptchaToken({
+          secret: process.env["RECAPTCHA_SECRET_KEY"],
+          token: recaptchaToken,
+          minScore: 0.5,
+        });
+        if (!human.ok)
+          return Response.json(
+            {
+              error:
+                human.status === 503
+                  ? "service unavailable"
+                  : "verification failed",
+            },
+            { status: human.status },
+          );
 
         const { supabaseAdmin } =
           await import("@/integrations/supabase/client.server");
 
         // Same abuse guard the table trigger applied for direct inserts: five
         // messages per hour per connection, and three per email address.
+        // check_and_record_rate_limit, failing closed (public-route-guards.ts).
         const [ipBucket, emailBucket] = await Promise.all([
-          digest(ip),
-          digest(email.toLowerCase()),
+          sha256Hex(clientIp(request.headers)),
+          sha256Hex(email.toLowerCase()),
         ]);
-        const [ipLimit, emailLimit] = await Promise.all([
-          supabaseAdmin.rpc("check_and_record_rate_limit", {
-            p_bucket: `contact_form_ip:${ipBucket}`,
-            p_max: 5,
-            p_window_seconds: 3600,
-          }),
-          supabaseAdmin.rpc("check_and_record_rate_limit", {
-            p_bucket: `contact_form_email:${emailBucket}`,
-            p_max: 3,
-            p_window_seconds: 3600,
-          }),
-        ]);
-        if (ipLimit.error || emailLimit.error) {
-          console.error(
-            "[contact] rate limit check failed",
-            ipLimit.error ?? emailLimit.error,
-          );
+        const limit = await rateLimitClosed(
+          supabaseAdmin,
+          [
+            {
+              bucket: `contact_form_ip:${ipBucket}`,
+              max: 5,
+              windowSeconds: 3600,
+            },
+            {
+              bucket: `contact_form_email:${emailBucket}`,
+              max: 3,
+              windowSeconds: 3600,
+            },
+          ],
+          "contact",
+        );
+        if (limit === "unavailable")
           return Response.json(
             { error: "service unavailable" },
             { status: 503 },
           );
-        }
-        if (!ipLimit.data || !emailLimit.data) {
+        if (limit === "limited")
           return Response.json({ error: "too many requests" }, { status: 429 });
-        }
 
         const { data: inserted, error: insertError } = await supabaseAdmin
           .from("contact_messages")

@@ -22,7 +22,13 @@ import {
 } from "@/components/ai-elements/prompt-input";
 import { Shimmer } from "@/components/ai-elements/shimmer";
 import { getRecaptchaToken } from "@/lib/recaptcha";
-import { COPY, MAX_STORED, STORAGE_KEY, textOf } from "@/components/ask/copy";
+import {
+  COPY,
+  MAX_SENT,
+  MAX_STORED,
+  STORAGE_KEY,
+  textOf,
+} from "@/components/ask/copy";
 
 /**
  * The conversation itself: the transcript, the composer, and the markdown
@@ -41,16 +47,25 @@ export default function AskChat({
 }) {
   const copy = COPY[lang];
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  // A 403 means the bot check refused this browser: say so, not "try later".
+  const [blocked, setBlocked] = useState(false);
   const [transport] = useState(
     () =>
       new DefaultChatTransport({
         api: "/api/chat",
+        // Only the most recent turns travel; the server keeps at most
+        // MAX_STORED, so a long saved transcript is never refused.
+        prepareSendMessagesRequest: ({ id, messages, body }) => ({
+          body: { ...body, id, messages: messages.slice(-MAX_SENT) },
+        }),
         // Each question carries an invisible bot-check token.
         fetch: async (input, init) => {
           const token = await getRecaptchaToken("chat");
           const headers = new Headers(init?.headers);
           if (token) headers.set("x-recaptcha-token", token);
-          return fetch(input, { ...init, headers });
+          const response = await fetch(input, { ...init, headers });
+          setBlocked(response.status === 403);
+          return response;
         },
       }),
   );
@@ -150,7 +165,7 @@ export default function AskChat({
           )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
-              {copy.error}
+              {blocked ? copy.blocked : copy.error}
             </p>
           )}
         </ConversationContent>

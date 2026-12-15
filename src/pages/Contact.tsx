@@ -44,7 +44,6 @@ import {
 import { PhoneInput } from "@/components/ui/phone-input";
 import { trackGenerateLead } from "@/lib/tracking";
 import { getRecaptchaToken } from "@/lib/recaptcha";
-import { supabase } from "@/integrations/supabase/client";
 import {
   GOOGLE_MAPS_PROFILE_URL,
   GOOGLE_REVIEW_URL,
@@ -90,6 +89,10 @@ const COPY = {
       "Verificarea de securitate a eșuat. Te rugăm să încerci din nou.",
     errSend:
       "Mesajul nu a putut fi trimis. Încearcă din nou sau scrie-ne pe WhatsApp.",
+    errTooMany:
+      "Ai trimis deja mai multe mesaje în ultima oră. Încearcă din nou mai târziu sau scrie-ne pe WhatsApp.",
+    errUnavailable:
+      "Formularul nu funcționează momentan. Încearcă din nou în câteva minute sau scrie-ne pe WhatsApp.",
     alt: "Preferi să vorbim direct? Rezervă o lecție de probă gratuită.",
     altCta: "Lecție de probă gratuită",
     reviewLead:
@@ -128,6 +131,10 @@ const COPY = {
     errRecaptcha: "Security check failed. Please try again.",
     errSend:
       "The message couldn't be sent. Please try again, or message us on WhatsApp.",
+    errTooMany:
+      "You've already sent several messages in the last hour. Please try again later, or message us on WhatsApp.",
+    errUnavailable:
+      "The form isn't working right now. Please try again in a few minutes, or message us on WhatsApp.",
     alt: "Rather talk in person? Book a free trial lesson.",
     altCta: "Free trial lesson",
     reviewLead: "Learned with us? A Google review helps others find us.",
@@ -217,35 +224,9 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
     if (!gdpr) return;
     setSubmitting(true);
     try {
-      // reCAPTCHA v3, the same soft check the registration form uses: block
-      // only on Google's own verdict (a low score, no error codes). A missing
-      // token, a failed verify call or a broken key lets the message through;
-      // the per-IP and per-email rate limits in the route are the hard gate.
+      // reCAPTCHA v3: the browser only obtains the token; the server route
+      // verifies it with the secret and refuses a message without one.
       const recaptchaToken = await getRecaptchaToken("contact");
-      if (recaptchaToken) {
-        const { data: verify, error: verifyErr } =
-          await supabase.functions.invoke("verify-recaptcha", {
-            body: { token: recaptchaToken },
-          });
-        const configProblem =
-          !verify ||
-          (Array.isArray(verify.errors) && verify.errors.length > 0) ||
-          Boolean(verify.error);
-        if (verifyErr || configProblem) {
-          console.warn(
-            "[contact] recaptcha unavailable, proceeding",
-            verifyErr ?? verify,
-          );
-        } else if (verify.success === false) {
-          toast.error(c.errRecaptcha);
-          setSubmitting(false);
-          return;
-        }
-      } else {
-        console.warn(
-          "[contact] no recaptcha token — proceeding without verification",
-        );
-      }
 
       // The server route records the message, emails the centre's inbox with
       // the visitor's address as Reply-To and sends the visitor a confirmation.
@@ -259,10 +240,23 @@ const Contact = ({ lang }: { lang: "ro" | "en" }) => {
           message: message.trim(),
           language: lang,
           gdpr: true,
+          ...(recaptchaToken ? { recaptchaToken } : {}),
         }),
       });
-      if (!response.ok)
-        throw new Error(`contact endpoint returned ${response.status}`);
+      if (!response.ok) {
+        // Each refusal gets its own message instead of the generic one.
+        const message =
+          response.status === 403
+            ? c.errRecaptcha
+            : response.status === 429
+              ? c.errTooMany
+              : response.status === 503
+                ? c.errUnavailable
+                : c.errSend;
+        console.error("[contact] send refused", response.status);
+        toast.error(message);
+        return;
+      }
       trackGenerateLead(
         "contact_form",
         { context: "contact_page" },

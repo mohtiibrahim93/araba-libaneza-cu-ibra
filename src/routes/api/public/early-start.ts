@@ -3,6 +3,11 @@ import {
   needsEarlyStartRequest,
   type AccountRegistrationRow,
 } from "@/lib/myAccount";
+import {
+  bearerToken,
+  rateLimitClosed,
+} from "../../../../supabase/functions/_shared/public-route-guards";
+import { confirmedAuthUser } from "../../../../supabase/functions/_shared/verified-registration-owner";
 
 /**
  * The student's request, made in "Contul meu", for the lessons to start
@@ -25,9 +30,7 @@ export const Route = createFileRoute("/api/public/early-start")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const token = /^Bearer\s+(\S+)$/i.exec(
-          request.headers.get("authorization") ?? "",
-        )?.[1];
+        const token = bearerToken(request);
         if (!token) return answer(401, { error: "sign in" });
 
         const body = (await request.json().catch(() => null)) as {
@@ -43,29 +46,19 @@ export const Route = createFileRoute("/api/public/early-start")({
 
         const { supabaseAdmin } =
           await import("@/integrations/supabase/client.server");
-        const { data: auth, error: authError } =
-          await supabaseAdmin.auth.getUser(token);
-        const user = auth?.user;
-        const email = user?.email?.trim().toLowerCase();
-        if (
-          authError ||
-          !user ||
-          !email ||
-          !user.email_confirmed_at ||
-          user.is_anonymous
-        )
-          return answer(401, { error: "sign in" });
+        const user = await confirmedAuthUser(token, supabaseAdmin.auth);
+        if (!user) return answer(401, { error: "sign in" });
+        const email = user.email;
 
-        const limit = await supabaseAdmin.rpc("check_and_record_rate_limit", {
-          p_bucket: `early_start:${user.id}`,
-          p_max: 30,
-          p_window_seconds: 3600,
-        });
-        if (limit.error) {
-          console.error("[early-start] rate limit check failed", limit.error);
+        const limit = await rateLimitClosed(
+          supabaseAdmin,
+          [{ bucket: `early_start:${user.id}`, max: 30, windowSeconds: 3600 }],
+          "early-start",
+        );
+        if (limit === "unavailable")
           return answer(503, { error: "service unavailable" });
-        }
-        if (!limit.data) return answer(429, { error: "too many requests" });
+        if (limit === "limited")
+          return answer(429, { error: "too many requests" });
 
         const { data: reg, error: regError } = await supabaseAdmin
           .from("registrations")
