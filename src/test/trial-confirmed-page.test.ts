@@ -25,9 +25,38 @@ describe("trial confirmation screen", () => {
     expect(fn).toContain('"/en/trial-confirmed"');
     expect(fn).toContain('"/proba-confirmata"');
     expect(fn).toContain(
-      "success_url: `${origin}${confirmedPath}?${confirmed}`",
+      "success_url: `${origin}${confirmedPath}?${confirmed}&session_id={CHECKOUT_SESSION_ID}`",
     );
     expect(fn).not.toContain("success_url: `${origin}/?trial_card=saved`");
+  });
+
+  it("a card page left without saving goes back to the trial page, in the visitor's language, with the slot", () => {
+    const fn = read("supabase/functions/create-checkout-session/index.ts");
+    expect(fn).not.toContain("cancel_url: `${origin}/?trial_card=canceled`");
+    expect(fn).toContain('"/en/trial" : "/trial"');
+    expect(fn).toContain('trial_card: "canceled"');
+    expect(fn).toContain("start: bookingMeta.booking_start_at");
+    const page = read("src/pages/Trial.tsx");
+    expect(page).toContain('params.get("trial_card") === "canceled"');
+    expect(page).toContain("initialSlot={canceledSlot}");
+    expect(page).toContain("No card, no booking");
+    expect(page).toContain("Fără card, fără rezervare");
+  });
+
+  it("checks that the booking exists, and says so when the time was taken", () => {
+    const page = read("src/pages/TrialConfirmed.tsx");
+    expect(page).toContain("get-checkout-session?session_id=");
+    expect(page).toContain('data?.trialBooking === "failed"');
+    expect(page).toContain("Ora aleasă tocmai a fost ocupată");
+    expect(page).toContain("That time was just taken");
+    const fn = read("supabase/functions/get-checkout-session/index.ts");
+    expect(fn).toContain('trialBooking = booked ? "booked" : failed ? "failed" : "pending"');
+    const hook = read("supabase/functions/stripe-webhook/index.ts");
+    expect(hook).toContain("trial_booking_error: `${failCode.slice(0, 40)}:${sessionId}`");
+    expect(hook).toContain('sendTemplateEmail("trial-slot-taken", trialRow.email');
+    expect(
+      read("supabase/functions/_shared/transactional-email-templates/registry.ts"),
+    ).toContain('"trial-slot-taken": trialSlotTaken');
   });
 
   it("shows the booking, Bucharest time, the place, the next steps, the 24 h rule and the manage link", () => {

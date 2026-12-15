@@ -1,7 +1,7 @@
 import { useRef } from "react";
-import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useI18n } from "@/lib/i18n";
+import { bookingRefusalMessage } from "@/lib/bookingFields";
 
 /**
  * Creates the lead row at the moment of booking, from the details the
@@ -36,7 +36,7 @@ export function useTrialRegistration(
     /** "online" or "fizic", as registrations stores it. Required: no
      *  registration is created without one (owner's rule, 27 October 2026). */
     format?: string;
-  }) => {
+  }): Promise<string | null> => {
     const emailKey = d.email.trim().toLowerCase();
     if (registrationIdRef.current?.email === emailKey)
       return registrationIdRef.current.id;
@@ -61,8 +61,17 @@ export function useTrialRegistration(
     const id = data?.id ?? null;
     if (!id) {
       console.error("[trial] registration failed", error);
-      toast.error(t.schedulerBookingFailed);
-      return null;
+      // Not toasted here: the scheduler's catch shows this one message
+      // (it used to be shown twice, once here and once there). Too many
+      // attempts gets its own "try again later" text.
+      const status = (error as { context?: Response } | null)?.context?.status;
+      throw new Error(
+        bookingRefusalMessage(
+          status === 429 ? "rate_limited" : null,
+          lang,
+          t.schedulerBookingFailed,
+        ),
+      );
     }
     registrationIdRef.current = { email: emailKey, id };
     return id;

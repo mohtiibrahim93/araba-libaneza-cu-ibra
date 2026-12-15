@@ -30,31 +30,47 @@ describe("the trial slot is paid for with a card, not a promise", () => {
   const checkout = read("supabase/functions/create-checkout-session/index.ts");
   const webhook = read("supabase/functions/stripe-webhook/index.ts");
 
+  // handleConfirm, where the visitor's confirm goes. booking-create itself
+  // is called from bookSlot, defined above it (shared with the level check's
+  // code screen).
+  const confirm = (() => {
+    const all = code(scheduler);
+    const start = all.indexOf(code("const handleConfirm = async () => {"));
+    return all.slice(start, all.indexOf(code("if (lessonsUsedUp) {"), start));
+  })();
+
   it("sends a trial to the card step instead of booking it", () => {
-    expect(code(scheduler)).toContain(
+    const trialBranch = confirm.indexOf(
       code(
-        'if (eventType === "trial" && mode === "create" && resolvedRegistrationId)',
+        '(eventType === "trial" || eventType === LEVEL_CHECK_SLUG) && mode === "create" && resolvedRegistrationId',
       ),
     );
-    // The redirect has to happen before booking-create is reached.
-    const all = code(scheduler);
-    const cardStep = all.indexOf(
-      code('eventType === "trial" && mode === "create"'),
+    // The redirect has to happen before booking-create is reached: inside
+    // the branch, the trial goes to Stripe and returns.
+    const cardStep = confirm.indexOf(
+      code("await startTrialCardStep(resolvedRegistrationId, selectedSlot);"),
     );
-    const bookingCall = all.indexOf(
+    const booking = confirm.lastIndexOf(
+      code("await bookSlot(resolvedRegistrationId, selectedSlot);"),
+    );
+    expect(trialBranch).toBeGreaterThan(-1);
+    expect(cardStep).toBeGreaterThan(trialBranch);
+    expect(booking).toBeGreaterThan(cardStep);
+    // Only the level check books inside the branch.
+    expect(confirm).toContain(
+      code(
+        "if (eventType === LEVEL_CHECK_SLUG) { await bookSlot(resolvedRegistrationId, selectedSlot); return; }",
+      ),
+    );
+    expect(code(scheduler)).toContain(
       code('supabase.functions.invoke("booking-create"'),
     );
-    expect(cardStep).toBeGreaterThan(-1);
-    expect(bookingCall).toBeGreaterThan(cardStep);
   });
 
   it("still captures the lead before the redirect", () => {
     // An abandoned card step must leave someone to contact.
-    const all = code(scheduler);
-    const ensure = all.indexOf(code("ensureRegistration?.("));
-    const cardStep = all.indexOf(
-      code('eventType === "trial" && mode === "create"'),
-    );
+    const ensure = confirm.indexOf(code("ensureRegistration?.("));
+    const cardStep = confirm.indexOf(code("await startTrialCardStep("));
     expect(ensure).toBeGreaterThan(-1);
     expect(ensure).toBeLessThan(cardStep);
   });

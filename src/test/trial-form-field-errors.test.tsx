@@ -231,15 +231,29 @@ describe("the /trial booking form", () => {
   });
 });
 
+const VERIFIED = {
+  data: {
+    user: {
+      email_confirmed_at: "2026-12-15T00:00:00Z",
+      is_anonymous: false,
+      email: "visitor@example.test",
+    },
+  },
+};
+
 describe("a refusal from the server", () => {
-  async function submitAndRefuse(error: string) {
+  async function submitAndRefuse(error: string, code?: string) {
     api.invoke.mockResolvedValue({
       data: null,
       error: {
-        context: new Response(JSON.stringify({ error }), { status: 400 }),
+        context: new Response(JSON.stringify({ error, code }), {
+          status: 400,
+        }),
       },
     });
-    // The level check books straight through booking-create.
+    // The level check books straight through booking-create once the email
+    // is confirmed (here: already, by a live session).
+    api.getUser.mockResolvedValue(VERIFIED);
     await openForm("ro", "verificare-nivel");
     fill("ro", {
       name: "Test Visitor",
@@ -262,8 +276,85 @@ describe("a refusal from the server", () => {
   it("about anything else stays a general message", async () => {
     await submitAndRefuse("Internal server error");
     await waitFor(() => expect(api.toastError).toHaveBeenCalled());
+    // The visitor's own language, never the server's text.
+    expect(api.toastError).toHaveBeenCalledWith(
+      expect.not.stringContaining("Internal server error"),
+    );
     expect(screen.getByPlaceholderText("email@…")).not.toHaveAttribute(
       "aria-invalid",
+    );
+  });
+
+  it("is told by its code, in the page's language", async () => {
+    await submitAndRefuse("slot not offered", "slot_not_offered");
+    await waitFor(() =>
+      expect(api.toastError).toHaveBeenCalledWith(
+        "Ora aleasă nu mai este disponibilă. Alege altă oră.",
+      ),
+    );
+    expect(api.toastError).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the level check", () => {
+  it("asks for the email code first, then books it (no 403 for a new visitor)", async () => {
+    api.invoke.mockResolvedValue({
+      data: {
+        ok: true,
+        booking_id: "b1",
+        manage_token: "token-token-token-token",
+        start_at: new Date().toISOString(),
+      },
+      error: null,
+    });
+    api.verifyOtp.mockResolvedValue({ error: null });
+    await openForm("ro", "verificare-nivel");
+    fill("ro", {
+      name: "Test Visitor",
+      email: "visitor@example.test",
+      phone: "+40722123456",
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: L.ro.confirm }));
+    const input = await screen.findByLabelText("Codul din email");
+    expect(api.signInWithOtp).toHaveBeenCalledTimes(1);
+    expect(api.invoke).not.toHaveBeenCalled();
+
+    fireEvent.change(input, { target: { value: "12345678" } });
+    fireEvent.click(screen.getByRole("button", { name: /Confirmă și continuă/ }));
+    await waitFor(() =>
+      expect(api.invoke).toHaveBeenCalledWith(
+        "booking-create",
+        expect.objectContaining({
+          body: expect.objectContaining({ event_type: "verificare-nivel" }),
+        }),
+      ),
+    );
+    expect(api.invoke).not.toHaveBeenCalledWith(
+      "create-checkout-session",
+      expect.anything(),
+    );
+  });
+});
+
+describe("a failed registration", () => {
+  it("shows one message, and 'try again later' for too many attempts", async () => {
+    api.ensure.mockResolvedValue({
+      data: null,
+      error: { context: new Response("{}", { status: 429 }) },
+    });
+    await openForm("en");
+    fill("en", {
+      name: "Test Visitor",
+      email: "visitor@example.test",
+      phone: "+40722123456",
+    });
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: L.en.confirm }));
+    await waitFor(() => expect(api.toastError).toHaveBeenCalled());
+    expect(api.toastError).toHaveBeenCalledTimes(1);
+    expect(api.toastError).toHaveBeenCalledWith(
+      "Too many attempts in a short time. Please try again later.",
     );
   });
 });

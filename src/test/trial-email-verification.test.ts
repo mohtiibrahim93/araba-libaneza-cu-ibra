@@ -62,14 +62,16 @@ describe("the confirmation step", () => {
     // Compared with formatting removed; 700 characters of that is roughly
     // the first 900 as written.
     const all = code(scheduler);
-    const branch = all.slice(
-      all.indexOf(
-        code(
-          'if (eventType === "trial" && mode === "create" && resolvedRegistrationId) {',
-        ),
+    // The level check goes through the same branch (booking-create needs
+    // the same confirmed email; it answered 403 to every new visitor).
+    const at = all.indexOf(
+      code(
+        'if ((eventType === "trial" || eventType === LEVEL_CHECK_SLUG) && mode === "create" && resolvedRegistrationId) {',
       ),
     );
-    const head = branch.slice(0, 700);
+    expect(at).toBeGreaterThan(-1);
+    const branch = all.slice(at);
+    const head = branch.slice(0, 1200);
     expect(head).toContain(code("await alreadyVerified(addr)"));
     expect(head).toContain(code("setVerifyFor("));
     // The card step is reached only past that check.

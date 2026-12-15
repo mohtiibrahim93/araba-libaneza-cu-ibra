@@ -21,9 +21,12 @@ describe("a free trial reads Gratuit in the admin", () => {
 });
 
 import { readFileSync } from "node:fs";
-describe("a booked trial is saved as free", () => {
-  it("booking-create moves a trial from unpaid to free, never over a saved card", () => {
+describe("a booked trial is not written as free", () => {
+  // "free" is set by the admin only (AGENTS.md); a trial is booked by the
+  // webhook after the card is saved, so the old unpaid → free write never
+  // ran for one. The admin shows an unpaid trial as free on display (above).
+  it("booking-create never sets payment_status", () => {
     const src = readFileSync("supabase/functions/booking-create/index.ts", "utf8");
-    expect(src).toMatch(/update\(\{ payment_status: "free" \}\)[\s\S]{0,120}\.eq\("form_type", "trial"\)\s*\.eq\("payment_status", "unpaid"\)/);
+    expect(src).not.toContain('payment_status: "free"');
   });
 });

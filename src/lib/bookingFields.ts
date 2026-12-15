@@ -115,3 +115,66 @@ export function serverFieldError(
       return null;
   }
 }
+
+/**
+ * What a visitor is told when booking-create, create-checkout-session or
+ * trial-registration refuses, by the error code (never the server's own
+ * text, which is for logs and was partly in one language only). RO and EN.
+ * Unknown codes get the generic message the caller passes in.
+ */
+const REFUSAL_COPY = {
+  ro: {
+    rate_limited:
+      "Prea multe încercări într-un timp scurt. Încearcă din nou mai târziu.",
+    not_verified:
+      "Nu am putut confirma adresa de email. Reîncarcă pagina și încearcă din nou.",
+    trial_card_used:
+      "Cardul a mai fost folosit pentru o probă gratuită, cu alt email.",
+    day_off: "Ziua nu este disponibilă pentru programări. Alege altă zi.",
+    physical_trial_weekend_only:
+      "Lecția la centru nu se poate programa în această zi. Alege altă zi.",
+    slot_not_offered: "Ora aleasă nu mai este disponibilă. Alege altă oră.",
+    invalid_slot: "Ora aleasă nu mai este disponibilă. Alege altă oră.",
+    level_check_hours: "Ora aleasă nu mai este disponibilă. Alege altă oră.",
+    too_soon: "Ora aleasă e prea aproape. Alege o oră mai târzie.",
+    too_far: "Ora aleasă e prea departe în viitor. Alege o oră mai apropiată.",
+    past: "Ora aleasă a trecut deja. Alege altă oră.",
+    calendar_unavailable:
+      "Nu am putut verifica calendarul chiar acum. Încearcă din nou în câteva minute.",
+    payment_required:
+      "Lecția se poate programa după plată. Rezervă lecțiile din pagina lecțiilor private.",
+  },
+  en: {
+    rate_limited: "Too many attempts in a short time. Please try again later.",
+    not_verified:
+      "We could not confirm your email address. Reload the page and try again.",
+    trial_card_used:
+      "This card was already used for a free trial, with another email.",
+    day_off: "That day is not open for bookings. Pick another day.",
+    physical_trial_weekend_only:
+      "An in-person lesson cannot be booked on that day. Pick another day.",
+    slot_not_offered: "That time is no longer available. Pick another one.",
+    invalid_slot: "That time is no longer available. Pick another one.",
+    level_check_hours: "That time is no longer available. Pick another one.",
+    too_soon: "That time is too soon. Pick a later one.",
+    too_far: "That time is too far ahead. Pick an earlier one.",
+    past: "That time has already passed. Pick another one.",
+    calendar_unavailable:
+      "We could not check the calendar just now. Please try again in a few minutes.",
+    payment_required:
+      "The lesson can be booked once it is paid. Book your lessons from the private lessons page.",
+  },
+} as const;
+
+export type BookingRefusalCode = keyof (typeof REFUSAL_COPY)["ro"];
+
+export function bookingRefusalMessage(
+  code: string | null | undefined,
+  lang: Lang,
+  fallback: string,
+): string {
+  const copy = REFUSAL_COPY[lang] as Record<string, string>;
+  return code && Object.prototype.hasOwnProperty.call(copy, code)
+    ? (copy[code] as string)
+    : fallback;
+}

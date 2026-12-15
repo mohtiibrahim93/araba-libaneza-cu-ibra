@@ -9,6 +9,9 @@ import { sendTemplateEmail } from "../_shared/managed-email.ts";
  * Each stage is deduped by its own *_sent_at flag so each booking receives
  * each stage at most once.
  */
+/** Booking statuses of a trial that took place (see runStage). */
+const FOLLOWUP_STATUSES = ["confirmed", "completed"] as const;
+
 Deno.serve(async (req) => {
   const corsHeaders = buildCorsHeaders(req);
   if (req.method === "OPTIONS")
@@ -59,7 +62,12 @@ Deno.serve(async (req) => {
     const { data: rows, error } = await supabase
       .from("bookings")
       .select("id, student_name, student_email, language, " + stage.flag)
-      .eq("status", "confirmed")
+      // A lesson that took place: still "confirmed", or "completed" — by the
+      // student's "lesson done" click or by booking-reminders 48 h after it
+      // ended, which is before stage 2 ever looks. Never one marked lost
+      // (no-show) or excused, and never a cancelled one (not in the list).
+      .in("status", [...FOLLOWUP_STATUSES])
+      .or("trial_outcome.is.null,trial_outcome.not.in.(lost,excused)")
       .eq("event_type_slug", "trial")
       .gte("end_at", stage.lo)
       .lte("end_at", stage.hi)

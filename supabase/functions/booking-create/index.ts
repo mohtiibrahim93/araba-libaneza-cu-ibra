@@ -6,9 +6,11 @@ import {
   gcalCreateEvent,
   gcalBusyOrNull,
   overlaps,
-  candidateSlotsForDays,
-  slotStepFor,
+  offeredSlot,
+  cohortBusyForDays,
   utcToZonedParts,
+  ACTIVE_COHORT_SELECT,
+  ACTIVE_COHORT_STATUSES,
 } from "../_shared/booking.ts";
 import {
   fmtBookingLocal,
@@ -19,12 +21,9 @@ import {
 // The free level check with Ibra (oral, and written in arabizi), booked
 // without a card — unlike the trial, it is not a lesson.
 import {
-  LEVEL_CHECK_RULES,
   LEVEL_CHECK_SLUG,
-  inBlackout,
   minNoticeHours,
   physicalDayAllowed,
-  rulesForEventType,
 } from "../_shared/schedule-rules.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate-limit.ts";
@@ -188,7 +187,7 @@ Deno.serve(async (req) => {
       );
       if (!allowed) {
         return json(
-          { error: "Too many booking attempts. Please try again later." },
+          { error: "too many booking attempts", code: "rate_limited" },
           429,
         );
       }
@@ -209,7 +208,10 @@ Deno.serve(async (req) => {
       (!reg || !(await verifiedRegistrationOwner(req, reg, supabase.auth)))
     ) {
       return json(
-        { error: "Sign in with your verified registration email to continue" },
+        {
+          error: "Sign in with your verified registration email to continue",
+          code: "not_verified",
+        },
         403,
       );
     }
@@ -311,8 +313,7 @@ Deno.serve(async (req) => {
       if (usedBy === "card") {
         return json(
           {
-            error:
-              "Cardul a mai fost folosit pentru o probă gratuită, cu alt email.",
+            error: "card already used for a free trial",
             code: "trial_card_used",
           },
           409,
@@ -321,7 +322,7 @@ Deno.serve(async (req) => {
       if (usedBy) {
         return json(
           {
-            error: "Proba gratuită a fost deja folosită pentru acest email.",
+            error: "free trial already used",
             code: "trial_used",
           },
           409,
@@ -356,7 +357,7 @@ Deno.serve(async (req) => {
       !internalCall &&
       startMs < now + minNoticeHours(et, body.format ?? "online") * 3_600_000
     ) {
-      return json({ error: "slot too soon" }, 409);
+      return json({ error: "slot too soon", code: "too_soon" }, 409);
     }
     if (startMs < now - 60_000) {
       return json({ error: "slot in the past", code: "past" }, 409);
@@ -367,7 +368,10 @@ Deno.serve(async (req) => {
       !internalCall &&
       startMs > now + (et.max_advance_days ?? 30) * 86_400_000
     ) {
-      return json({ error: "slot too far in advance" }, 409);
+      return json(
+        { error: "slot too far in advance", code: "too_far" },
+        409,
+      );
     }
 
     // Re-check availability against DB & GCal (with buffers)
@@ -378,7 +382,7 @@ Deno.serve(async (req) => {
       endMs + et.buffer_after_min * 60_000,
     ).toISOString();
 
-    const [busy, { data: clashes }] = await Promise.all([
+    const [busy, { data: clashes }, { data: cohorts }] = await Promise.all([
       gcalBusyOrNull(checkStart, checkEnd),
       supabase
         .from("bookings")
@@ -386,6 +390,14 @@ Deno.serve(async (req) => {
         .eq("status", "confirmed")
         .lt("start_at", checkEnd)
         .gt("end_at", checkStart),
+      // Group lessons are not bookings: without this a visitor could post a
+      // time on top of a running cohort (booking-availability never offers it,
+      // but this endpoint takes any start_at).
+      supabase
+        .from("group_cohorts")
+        .select(ACTIVE_COHORT_SELECT)
+        .eq("is_active", true)
+        .in("status", ACTIVE_COHORT_STATUSES),
     ]);
     const s = startMs - et.buffer_before_min * 60_000;
     const e = endMs + et.buffer_after_min * 60_000;
@@ -412,6 +424,17 @@ Deno.serve(async (req) => {
         break;
       }
     }
+    {
+      const zp = utcToZonedParts(new Date(startMs));
+      for (const b of cohortBusyForDays(cohorts ?? [], [
+        { y: zp.year, m: zp.month, d: zp.day },
+      ])) {
+        if (overlaps(s, e, b.start, b.end)) {
+          found.push("group_lesson");
+          break;
+        }
+      }
+    }
     // A visitor is refused, exactly as before. The owner is refused once with
     // the reasons and goes through on a second call carrying force, so
     // double-booking himself is a decision rather than an accident.
@@ -424,58 +447,24 @@ Deno.serve(async (req) => {
 
     const format = body.format ?? "online";
     // The rules the owner edits in Disponibilitate, enforced here too:
-    // booking-availability never offers these slots, but this endpoint is
-    // unauthenticated and a client can post any start_at.
-    const zp = utcToZonedParts(new Date(startMs));
-    const dayKey = `${zp.year}-${String(zp.month).padStart(2, "0")}-${String(zp.day).padStart(2, "0")}`;
-    const [{ data: scheduleRules }, { data: daysOff }] = await Promise.all([
-      supabase
-        .from("availability_rules")
-        .select("weekday,start_time,end_time,event_type_slug")
-        .eq("is_active", true),
-      supabase
-        .from("availability_blackouts")
-        .select("start_date,end_date")
-        .lte("start_date", dayKey)
-        .gte("end_date", dayKey),
-    ]);
-    // A lesson type with hours of its own (the level check) may only be
-    // booked inside them, by anyone.
-    const ownHours = (scheduleRules ?? []).some(
-      (rule) => rule.event_type_slug === et.slug,
-    );
-    if (ownHours || et.slug === LEVEL_CHECK_SLUG) {
-      const offered = candidateSlotsForDays(
-        [{ y: zp.year, m: zp.month, d: zp.day }],
-        rulesForEventType(
-          scheduleRules ?? [],
-          et.slug,
-          et.slug === LEVEL_CHECK_SLUG ? LEVEL_CHECK_RULES : undefined,
-        ),
-        et.duration_min,
-        slotStepFor(et),
-      );
-      if (!offered.includes(startISO))
-        return json(
-          { error: "slot not offered", code: "level_check_hours" },
-          409,
-        );
-    }
-    // A day off closes the site's booking; the owner booking from the panel
-    // is not bound by it.
-    if (!internalCall && inBlackout(startISO, daysOff ?? [])) {
-      return json(
-        {
-          error: "Ziua nu este disponibilă pentru programări.",
-          code: "day_off",
-        },
-        409,
-      );
+    // booking-availability never offers other slots, but this endpoint is
+    // unauthenticated and a client can post any start_at. One shared check
+    // (_shared/booking.ts offeredSlot) for every lesson type: inside the
+    // published hours, the notice and advance windows, off the days off.
+    // The owner booking from the panel (and the webhook, whose slot the
+    // payment functions already checked) is bound only by the hours of a
+    // lesson type that has its own — the level check.
+    if (
+      !(await offeredSlot(supabase, et.slug, format, startISO, {
+        onlyOwnHours: internalCall,
+      }))
+    ) {
+      return json({ error: "slot not offered", code: "slot_not_offered" }, 409);
     }
     if (!physicalDayAllowed(et, format, startISO)) {
       return json(
         {
-          error: "Lecția la centru nu se poate programa în această zi.",
+          error: "in-person lesson not offered on this day",
           code: "physical_trial_weekend_only",
         },
         409,
@@ -501,6 +490,12 @@ Deno.serve(async (req) => {
         status: "confirmed",
         language,
         gdpr_consent_at: new Date().toISOString(),
+        // The owner's deliberate override of a clash he was shown; the
+        // database refuses every other overlap
+        // (20261215030000_booking_overlap_guard.sql).
+        ...(internalCall && body.force === true && found.length > 0
+          ? { allow_overlap: true }
+          : {}),
         ...(bonus
           ? {
               trial_outcome: "bonus",
@@ -513,7 +508,12 @@ Deno.serve(async (req) => {
       .single();
     if (insErr || !inserted) {
       const msg = (insErr?.message || "").toLowerCase();
-      if (msg.includes("duplicate") || msg.includes("unique")) {
+      if (
+        insErr?.code === "23P01" ||
+        msg.includes("duplicate") ||
+        msg.includes("unique") ||
+        msg.includes("overlaps")
+      ) {
         return json({ error: "slot just taken", code: "conflict" }, 409);
       }
       console.error("[booking-create] insert failed", insErr);
@@ -533,20 +533,6 @@ Deno.serve(async (req) => {
         .eq("lead_status", "incomplete");
       if (clearErr)
         console.error("[booking-create] promote lead failed", clearErr);
-
-      // A booked free trial owes nothing: saved as "free", not "unpaid".
-      // Only from unpaid, so a saved card ("card_saved") or a no-show fee
-      // keeps its own status.
-      if (et.slug === "trial" && reg?.form_type === "trial") {
-        const { error: freeErr } = await supabase
-          .from("registrations")
-          .update({ payment_status: "free" })
-          .eq("id", body.registration_id)
-          .eq("form_type", "trial")
-          .eq("payment_status", "unpaid");
-        if (freeErr)
-          console.error("[booking-create] mark trial free failed", freeErr);
-      }
 
       const { error: legacyErr } = await supabase
         .from("registrations")

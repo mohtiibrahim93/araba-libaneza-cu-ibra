@@ -11,6 +11,7 @@ import Footer from "@/components/Footer";
 import NativeScheduler from "@/components/NativeScheduler";
 import { useI18n } from "@/lib/i18n";
 import { useTrialRegistration } from "@/hooks/useTrialRegistration";
+import { useSearchParams } from "@/lib/router-compat";
 import instructorPhotoJpg from "@/assets/instructor-photo.jpg";
 import instructorPhotoWebp from "@/assets/instructor-photo.webp";
 
@@ -18,6 +19,14 @@ const TrialPage = () => {
   const { t, lang } = useI18n();
   const en = lang === "en";
   const ensureRegistration = useTrialRegistration();
+  // Back from Stripe's card page without saving the card
+  // (create-checkout-session's cancel_url): say that nothing was reserved,
+  // and offer the same time and format again if they are still free.
+  const [params] = useSearchParams();
+  const cardCanceled = params.get("trial_card") === "canceled";
+  const canceledSlot = cardCanceled ? params.get("start") : null;
+  const canceledFormat =
+    cardCanceled && params.get("format") === "physical" ? "physical" : "online";
 
   // No <head> written here: the route serves the title, description and
   // canonical from src/lib/seoHead.ts. A second copy in the component is how
@@ -72,9 +81,21 @@ const TrialPage = () => {
               {/* booking-create promotes the lead from "incomplete" to a real one
                   server-side once the slot is taken; RLS blocks browser updates,
                   and the scheduler shows its own confirmation. */}
+              {cardCanceled && (
+                <p
+                  role="status"
+                  className="mb-4 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-foreground"
+                >
+                  {en
+                    ? "No card, no booking — your slot was not reserved. If it is still free, it is selected below: confirm it to try again."
+                    : "Fără card, fără rezervare — intervalul nu a fost reținut. Dacă e încă liber, e selectat mai jos: confirmă-l ca să încerci din nou."}
+                </p>
+              )}
               <NativeScheduler
                 eventType="trial"
                 ensureRegistration={ensureRegistration}
+                defaultFormat={canceledFormat}
+                initialSlot={canceledSlot}
               />
             </div>
 

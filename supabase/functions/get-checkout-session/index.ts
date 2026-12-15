@@ -41,7 +41,7 @@ serve(async (req) => {
     const { data: registration, error: registrationError } =
       await supabaseAdmin
         .from("registrations")
-        .select("id, email")
+        .select("id, email, trial_booking_error")
         .or(
           `stripe_session_id.eq.${sessionId},deposit_session_id.eq.${sessionId}`,
         )
@@ -92,7 +92,43 @@ serve(async (req) => {
       );
     }
 
+    // The free trial is booked by stripe-webhook after the card is saved, and
+    // can be refused there (the time was taken while the visitor was on
+    // Stripe). /proba-confirmata asks here before saying "booked":
+    // "booked" once the booking exists, "failed" (with booking-create's code)
+    // once the webhook recorded a refusal, "pending" until either happens.
+    let trialBooking: "booked" | "failed" | "pending" | null = null;
+    let trialBookingError: string | null = null;
+    if (session.metadata?.course_type === "trial") {
+      const startAt = session.metadata?.booking_start_at;
+      const startMs = startAt ? Date.parse(startAt) : NaN;
+      let booked = false;
+      if (Number.isFinite(startMs)) {
+        const { data: rows } = await supabaseAdmin
+          .from("bookings")
+          .select("id")
+          .eq("registration_id", registration.id)
+          .eq("start_at", new Date(startMs).toISOString())
+          .in("status", ["confirmed", "completed"])
+          .limit(1);
+        booked = (rows ?? []).length > 0;
+      }
+      // stripe-webhook writes "<code>:<session id>": only this session's.
+      const marker =
+        (registration as { trial_booking_error?: string | null })
+          .trial_booking_error ?? "";
+      const sep = marker.lastIndexOf(":");
+      const failed =
+        sep > 0 && marker.slice(sep + 1) === session.id
+          ? marker.slice(0, sep)
+          : null;
+      trialBooking = booked ? "booked" : failed ? "failed" : "pending";
+      trialBookingError = booked ? null : failed;
+    }
+
     const payload = {
+      trialBooking,
+      trialBookingError,
       id: session.id,
       status: session.status,
       paymentStatus: session.payment_status,

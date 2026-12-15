@@ -242,7 +242,8 @@ describe("an unfinished trial does not look like a booking", () => {
       resolve(process.cwd(), "supabase/functions/trial-registration/index.ts"),
       "utf8",
     );
-    expect(trial).toContain('lead_status: "incomplete"');
+    // A level-check callback request is a lead to call at once ("new").
+    expect(trial).toContain('lead_status: callback ? "new" : "incomplete"');
     expect(trial).not.toContain("NEALES");
   });
 
@@ -280,7 +281,9 @@ describe("an unfinished trial does not look like a booking", () => {
       resolve(process.cwd(), "src/components/NativeScheduler.tsx"),
       "utf8",
     );
-    expect(sched).toContain("registration_id: resolvedRegistrationId");
+    // bookSlot(regId, …) is called with the resolved id.
+    expect(sched).toContain("registration_id: regId");
+    expect(sched).toContain("await bookSlot(resolvedRegistrationId, selectedSlot)");
     expect(sched).toMatch(
       /if \(mode === "create" && !resolvedRegistrationId\)/,
     );
