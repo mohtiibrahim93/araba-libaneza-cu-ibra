@@ -3,3 +3,6 @@
 
 # Prettier over the whole codebase
 40a8bdcf3c907affd1df47371d1cea351d68f608
+
+# Prettier pass, package G (eslint --fix --fix-type layout)
+af5603fa249b23ca311220cdb73fe65a9131bf6c
