@@ -19,7 +19,7 @@ Aplicăm pe rând, câte un val, cu verificare după fiecare. Fiecare pagină no
 
 - Pagină nouă `/contact` (română) și `/en/contact` (engleză), în meniu și în footer.
 - Formular: nume, email, telefon opțional, mesaj, bifă de consimțământ. Mesajul se salvează în baza de date și ajunge pe email la centru.
-- Afișăm canalele existente: WhatsApp +40 763 124 514, email mohtiibrahim@gmail.com, centrul din București (aceleași date folosite deja pe site) și programul de răspuns.
+- Afișăm canalele existente: WhatsApp +40 763 124 514, email <owner email>, centrul din București (aceleași date folosite deja pe site) și programul de răspuns.
 - Protecție anti-spam pe formular (aceeași ca la înscrieri).
 
 ## Valul 3 — Corectări de date afișate

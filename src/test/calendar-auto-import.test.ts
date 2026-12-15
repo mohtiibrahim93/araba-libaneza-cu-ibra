@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { loadEdgeModule } from "./helpers/edge-handler";
 
 /**
- * Lessons the owner puts straight into Google (Radu, Ioan, Ioana, Diana) are
+ * Lessons the owner puts straight into Google (one private student each) are
  * picked up by the sync itself (owner-approved rule, 13 October 2026): the
  * title says "araba libaneza" and the event has exactly one guest, whose email
  * is the student. Nothing is written to Google and no reminder email is sent.
@@ -128,7 +128,7 @@ describe("the sync picks up lessons put straight into Google", () => {
 
   it("reuses the student's existing private registration", async () => {
     const db = database([
-      { id: "reg-ioan", name: "Ioan J", phone: "0700", format: "online" },
+      { id: "reg-sorin", name: "Sorin J", phone: "0700", format: "online" },
     ]);
     await mod().reconcileCalendar(
       db,
@@ -136,8 +136,8 @@ describe("the sync picks up lessons put straight into Google", () => {
       google([
         {
           ...dan,
-          id: "ev-ioan",
-          summary: "Ioan , lectia 27 araba libaneza- 2/20",
+          id: "ev-sorin",
+          summary: "Sorin , lectia 27 araba libaneza- 2/20",
         },
       ]).request,
     );
@@ -145,8 +145,8 @@ describe("the sync picks up lessons put straight into Google", () => {
     expect(
       db.inserts.find((i) => i.table === "bookings")!.payload,
     ).toMatchObject({
-      registration_id: "reg-ioan",
-      student_name: "Ioan J",
+      registration_id: "reg-sorin",
+      student_name: "Sorin J",
       student_phone: "0700",
     });
   });
@@ -169,12 +169,12 @@ describe("the sync picks up lessons put straight into Google", () => {
         {
           ...dan,
           id: "other-title",
-          summary: "Romanian lessson 38 7/20 carlo",
+          summary: "Romanian lessson 38 7/20 victor",
         },
         {
           ...dan,
           id: "no-guest",
-          summary: "Edge advisors- consultant financiar job",
+          summary: "Dentist appointment",
           attendees: [owner],
         },
       ]).request,
@@ -208,18 +208,18 @@ describe("names and package sizes", () => {
     const { lessonStudentName } = mod();
     expect(
       lessonStudentName(
-        "Ioan , lectia 27 araba libaneza- 2/20",
-        "ioan@example.test",
+        "Sorin , lectia 27 araba libaneza- 2/20",
+        "sorin@example.test",
         null,
       ),
-    ).toBe("Ioan");
+    ).toBe("Sorin");
     expect(
       lessonStudentName(
-        "Ioana- Uk lectia 8/20 araba libaneza",
+        "Mirela- Uk lectia 8/20 araba libaneza",
         "x@example.test",
         "Someone",
       ),
-    ).toBe("Ioana");
+    ).toBe("Mirela");
     expect(
       lessonStudentName(
         "Lectia 2 (araba libaneza)",

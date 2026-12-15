@@ -157,7 +157,7 @@ curl -s -w '\nHTTP %{http_code}\n' -X POST "$U/functions/v1/<fn>" \
   `h4MoYRUNZUYzXyaEnLT2`; Supabase project ref `pzouzxgswccyhxhpgfwb`.
 - The connected Gmail is `marhaba@centruldearabalibaneza.com`; a `+alias` of
   it receives test codes. Two confirmed test users are the owner's on
-  purpose: `marhaba+e2etrial@…` and `mohtiibrahim+e2etrial@gmail.com`.
+  purpose: `marhaba+e2etrial@…` and `<owner email>+e2etrial` (personal address).
 - The cloud container's proxy refuses `maps.app.goo.gl` and `g.page`: a
   `000` / `curl: (56)` there means blocked, not dead. Chromium and
   Playwright are preinstalled; do not run `playwright install`.

@@ -5559,44 +5559,18 @@ Deno.serve(async (req) => {
 
     // Anonymize action (GDPR / rows with payments): strips personal data,
     // keeps the financial and status history intact. Irreversible.
+    // One database function clears every copy of the person's details in one
+    // transaction (registration, contact email, lessons, credits, withdrawal
+    // requests, excusal reasons, the student record when nothing else uses
+    // it) and writes the audit rows: migration
+    // 20261215020100_anonymize_registrations_everywhere.
     if (action === "anonymize" && Array.isArray(ids) && ids.length > 0) {
-      const { data: updated, error } = await supabase
-        .from("registrations")
-        .update({
-          name: "Anonimizat (GDPR)",
-          email: null,
-          phone: "anonimizat",
-          notes: null,
-          child_age: null,
-          anonymized_at: new Date().toISOString(),
-        })
-        .in("id", ids)
-        .is("anonymized_at", null)
-        .select("id");
+      const { data: anonymized, error } = await supabase.rpc(
+        "anonymize_registrations",
+        { p_ids: ids, p_actor: callerEmail! },
+      );
       if (error) throw error;
-
-      const done = (updated ?? []).map((r) => r.id);
-      if (done.length > 0) {
-        // The requests sent from "Contul meu" hold the name, the address and
-        // the statement: they go too. Amounts and dates stay.
-        const { error: scrubErr } = await supabase
-          .from("cancellation_requests")
-          .update({
-            name: null,
-            email: null,
-            statement: "Anonimizat (GDPR)",
-          })
-          .in("registration_id", done);
-        if (scrubErr)
-          console.error("[anonymize] cancellation requests", scrubErr);
-        await supabase.from("audit_logs").insert(
-          done.map((rid) => ({
-            actor: callerEmail!,
-            action: "anonymize",
-            registration_id: rid,
-          })),
-        );
-      }
+      const done = (anonymized ?? []) as unknown[];
       return jsonResponse({ success: true, anonymized: done.length });
     }
 

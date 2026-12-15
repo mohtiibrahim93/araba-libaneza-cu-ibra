@@ -85,9 +85,9 @@ describe("code clean-up", () => {
     }
   });
 
-  it("drizzle is pinned to a minor version", () => {
+  it("drizzle is gone (one migration tool: supabase/migrations)", () => {
     const pkg = read("package.json");
-    expect(pkg).not.toContain('"drizzle-kit": "0.x"');
-    expect(pkg).not.toContain('"drizzle-orm": "0.x"');
+    expect(pkg).not.toContain('"drizzle-kit"');
+    expect(pkg).not.toContain('"drizzle-orm"');
   });
 });
