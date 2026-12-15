@@ -38,8 +38,12 @@ domain only updates on Publish.
 
 ## Local development
 
+Lovable installs from `bun.lock` through its own registry; there is no
+`package-lock.json` on purpose (a second lockfile would drift). Outside
+Lovable, install with npm and skip the peer-dependency check:
+
 ```sh
-npm i
+npm install --legacy-peer-deps
 npm run dev        # vite dev server
 npm run build      # production build
 npx vitest run     # unit tests (includes the money/price table tests)
