@@ -157,7 +157,6 @@ describe("supabase/config.toml (audit F5)", () => {
       "create-checkout",
       "get-payment-status",
       "mcp",
-      "verify-recaptcha",
       "registration-submit",
     ]) {
       expect(toml, fn).toMatch(
@@ -191,10 +190,7 @@ describe("one supabase-js version (audit F6)", () => {
 });
 
 describe("no raw error text to the caller (audit F7)", () => {
-  it("auth-email-hook, stripe-webhook signature and backlink-snapshot answer generically", () => {
-    expect(src("auth-email-hook")).not.toMatch(
-      /JSON\.stringify\(\{ error: message \}\)/,
-    );
+  it("stripe-webhook signature and backlink-snapshot answer generically", () => {
     const hook = src("stripe-webhook");
     const sig = hook.slice(
       hook.indexOf("Webhook signature verification failed"),

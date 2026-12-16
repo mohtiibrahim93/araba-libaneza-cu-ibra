@@ -109,17 +109,18 @@ describe("no sender anywhere uses the project slug", () => {
 
   // src/lib/email-templates/send-email.ts was a fourth, never imported: it
   // was removed (audit F4).
-  it("finds the three senders", () => {
+  // auth-email-hook was removed on 16 Dec 2026: auth emails go through the
+  // site route (src/routes/lovable/email/auth/webhook.ts).
+  it("finds the two senders", () => {
     expect(senders.map((s) => s.f).sort()).toEqual(
       [
         "src/routes/lovable/email/auth/webhook.ts",
         "supabase/functions/_shared/managed-email.ts",
-        "supabase/functions/auth-email-hook/index.ts",
       ].sort(),
     );
   });
 
-  it.each(["webhook", "managed-email", "auth-email-hook"])(
+  it.each(["webhook", "managed-email"])(
     "%s names the sender Centrul de Arabă Libaneză",
     (which) => {
       const { src } = senders.find((s) => s.f.includes(which))!;
@@ -141,8 +142,6 @@ describe("no sender anywhere uses the project slug", () => {
         "notify.centruldearabalibaneza.com",
       "supabase/functions/_shared/managed-email.ts":
         "centruldearabalibaneza.com",
-      "supabase/functions/auth-email-hook/index.ts":
-        "notify.centruldearabalibaneza.com",
     });
   });
 });

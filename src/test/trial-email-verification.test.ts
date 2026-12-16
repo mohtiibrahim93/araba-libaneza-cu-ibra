@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { code } from "./helpers/sourceText";
 
@@ -180,28 +180,17 @@ describe("the email", () => {
     expect(hookMagic).toContain("token: data.token ?? undefined");
   });
 
-  it("is rendered the same by both auth hooks, whichever one Supabase calls", () => {
-    // There are two implementations: the site route and the auth-email-hook
-    // edge function, each with its own copy of the templates. Only one is
-    // configured in Supabase, and nothing in the repo says which -- so both
-    // have to carry the code, and both have to say the same thing in the
-    // subject, which is what someone waiting for a code scans for.
-    const edgeHook = read("supabase/functions/auth-email-hook/index.ts");
-    expect(edgeHook).toContain("token: payload.data.token");
+  it("is sent by the site route only (auth-email-hook removed 16 Dec 2026)", () => {
+    // Lovable's managed auth emails call src/routes/lovable/email/auth/webhook.ts
+    // (verified from delivery records); the auth-email-hook edge function and
+    // its template copies were unused and are gone.
+    expect(existsSync("supabase/functions/auth-email-hook")).toBe(false);
+    expect(existsSync("supabase/functions/_shared/email-templates")).toBe(
+      false,
+    );
     for (const subject of ["'Your confirmation code'", "'Your login code'"]) {
       expect(code(hook), `site route subject ${subject}`).toContain(
         code(subject),
-      );
-      expect(code(edgeHook), `edge function subject ${subject}`).toContain(
-        code(subject),
-      );
-    }
-    for (const f of [
-      "supabase/functions/_shared/email-templates/signup.tsx",
-      "supabase/functions/_shared/email-templates/magic-link.tsx",
-    ]) {
-      expect(read(f), `${f} must render the code too`).toContain(
-        "<Text style={codeStyle}>{token}</Text>",
       );
     }
   });
