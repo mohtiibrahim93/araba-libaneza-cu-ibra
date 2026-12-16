@@ -117,8 +117,13 @@ export function publicRegistrationRow(
     (language !== "ro" && language !== "en") ||
     (teaching !== null && teaching !== "ro" && teaching !== "en") ||
     (lead !== "new" && lead !== "incomplete") ||
-    // The policy refuses a deposit row from the browser.
-    (b["is_waitlist_deposit"] != null && b["is_waitlist_deposit"] !== false)
+    // A waiting-list deposit is a choice on the kids form only (owner,
+    // 16 Dec 2026: the kids form must work when the course opens). It only
+    // records the intent; the deposit itself is paid through create-checkout
+    // (kids_deposit) and marked by stripe-webhook (deposit_paid_at).
+    (b["is_waitlist_deposit"] != null &&
+      typeof b["is_waitlist_deposit"] !== "boolean") ||
+    (b["is_waitlist_deposit"] === true && formType !== "kids")
   )
     return null;
 
@@ -133,7 +138,7 @@ export function publicRegistrationRow(
     notes,
     child_age: childAge,
     level: level as string | null,
-    is_waitlist_deposit: false,
+    is_waitlist_deposit: b["is_waitlist_deposit"] === true,
     referral_code: referral,
     cohort_id: cohort as string | null,
     kids_slot_id: kidsSlot as string | null,

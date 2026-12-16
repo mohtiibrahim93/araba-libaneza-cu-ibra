@@ -191,13 +191,42 @@ describe("registration-submit", () => {
     ["no format", { format: "" }],
     ["a long note", { notes: "x".repeat(2001) }],
     ["a quantity over 100", { quantity: 101 }],
-    ["a deposit row", { is_waitlist_deposit: true }],
+    ["a deposit row outside the kids form", { is_waitlist_deposit: true }],
     ["another form type", { form_type: "trial" }],
     ["a bad cohort id", { cohort_id: "x" }],
   ])("refuses %s, as the row policy does", async (_label, patch) => {
     const s = setup();
     expect((await s.call({ ...valid, ...patch })).status).toBe(400);
     expect(s.inserts).toHaveLength(0);
+  });
+
+  it("accepts the waiting-list deposit choice on the kids form (owner, 16 Dec)", async () => {
+    const s = setup();
+    const res = await s.call({
+      ...valid,
+      form_type: "kids",
+      level: null,
+      cohort_id: null,
+      child_age: "8",
+      is_waitlist_deposit: true,
+    });
+    expect(res.status).toBe(200);
+    expect(s.inserts[0]).toMatchObject({
+      form_type: "kids",
+      is_waitlist_deposit: true,
+    });
+  });
+
+  it("refuses a non-boolean deposit flag", async () => {
+    const s = setup();
+    const res = await s.call({
+      ...valid,
+      form_type: "kids",
+      level: null,
+      cohort_id: null,
+      is_waitlist_deposit: "yes",
+    });
+    expect(res.status).toBe(400);
   });
 
   it("keeps a private purchase incomplete and needs no group", async () => {
