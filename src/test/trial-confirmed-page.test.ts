@@ -82,3 +82,28 @@ describe("trial confirmation screen", () => {
     expect(page).toContain("trial_booking_complete");
   });
 });
+
+describe("trial-slot-taken email: three cases (owner, 16 Dec 2026)", () => {
+  const t = read(
+    "supabase/functions/_shared/transactional-email-templates/trial-slot-taken.tsx",
+  );
+  it("time taken → pick another time", () => {
+    expect(t).toContain('reason === "conflict"');
+    expect(t).toContain("a fost rezervată de altcineva");
+    expect(t).toContain('pick: "Alege altă oră"');
+  });
+  it("trial already used → says so, no button", () => {
+    expect(t).toContain("proba gratuită a mai fost folosită");
+    expect(t).toContain("{!used && (");
+  });
+  it("any other failure → try again", () => {
+    expect(t).toContain("din cauza unei erori. Te rugăm să încerci din nou.");
+    expect(t).toContain('retry: "Încearcă din nou"');
+    expect(t).toContain("used ? c.used : taken ? c.taken : c.failed");
+  });
+  it("every case ends with the WhatsApp line", () => {
+    expect(t).toContain(
+      "Dacă ai întrebări, scrie-ne pe WhatsApp la +40 763 124 514 sau răspunde la acest email.",
+    );
+  });
+});

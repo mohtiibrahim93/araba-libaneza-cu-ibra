@@ -33,7 +33,10 @@ const T = {
     taken:
       "Cât timp erai pe pagina Stripe, ora aleasă pentru lecția de probă a fost rezervată de altcineva, așa că nu am putut-o programa. Cardul tău este salvat, dar nu s-a încasat nimic.",
     used: "Lecția de probă nu s-a putut programa: proba gratuită a mai fost folosită pentru această adresă de email sau pentru acest card. Nu s-a încasat nimic.",
+    failed:
+      "Lecția de probă nu s-a putut programa din cauza unei erori. Te rugăm să încerci din nou. Cardul tău este salvat, dar nu s-a încasat nimic.",
     pick: "Alege altă oră",
+    retry: "Încearcă din nou",
     help: "Dacă ai întrebări, scrie-ne pe WhatsApp la +40 763 124 514 sau răspunde la acest email.",
     url: "https://centruldearabalibaneza.com/trial",
   },
@@ -43,7 +46,10 @@ const T = {
     taken:
       "While you were on Stripe's page, the time you chose for your trial lesson was booked by someone else, so we could not book it for you. Your card is saved, but nothing was charged.",
     used: "Your trial lesson could not be booked: the free trial was already used for this email address or this card. Nothing was charged.",
+    failed:
+      "Your trial lesson could not be booked because of an error. Please try again. Your card is saved, but nothing was charged.",
     pick: "Pick another time",
+    retry: "Try again",
     help: "Any questions? Message us on WhatsApp at +40 763 124 514 or reply to this email.",
     url: "https://centruldearabalibaneza.com/en/trial",
   },
@@ -51,10 +57,16 @@ const T = {
 
 const usedReason = (reason?: string) =>
   reason === "trial_used" || reason === "trial_card_used";
+/** The time was taken while the visitor was on Stripe's page. */
+const takenReason = (reason?: string) => reason === "conflict";
 
 const TrialSlotTakenEmail = ({ name, reason, lang }: Props) => {
   const c = T[lang === "en" ? "en" : "ro"];
   const used = usedReason(reason);
+  const taken = takenReason(reason);
+  // Three cases (owner, 16 Dec 2026): the time was taken → pick another;
+  // the trial was already used → say so, no button; anything else failed →
+  // try again.
   return (
     <Html lang={lang === "en" ? "en" : "ro"} dir="ltr">
       <Head />
@@ -63,10 +75,10 @@ const TrialSlotTakenEmail = ({ name, reason, lang }: Props) => {
         <Container style={container}>
           <Heading style={h1}>{c.subject}</Heading>
           <Text style={text}>{c.hi(name)}</Text>
-          <Text style={text}>{used ? c.used : c.taken}</Text>
+          <Text style={text}>{used ? c.used : taken ? c.taken : c.failed}</Text>
           {!used && (
             <Button href={c.url} style={button}>
-              {c.pick}
+              {taken ? c.pick : c.retry}
             </Button>
           )}
           <Text style={text}>{c.help}</Text>
