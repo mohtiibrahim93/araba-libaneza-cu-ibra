@@ -204,17 +204,18 @@ describe("anonymize clears every copy of the person's details", () => {
 });
 
 describe("smaller database fixes", () => {
-  it("leaves the two rate_limit_events migrations alone and documents the replay problem", () => {
-    for (const m of [
-      "20260701155030_f4a1e8b2-9c3d-4e6a-8b1f-7d2e5c9a3b6f.sql",
-      "20260702095246_fe241130-ef21-4248-a8b8-1406ebc73eda.sql",
-    ])
-      expect(read(`supabase/migrations/${m}`)).toContain(
-        "CREATE TABLE public.rate_limit_events (",
-      );
+  it("the second rate_limit_events migration is idempotent, so a fresh replay passes (owner, 16 Dec 2026)", () => {
+    expect(
+      read("supabase/migrations/20260701155030_f4a1e8b2-9c3d-4e6a-8b1f-7d2e5c9a3b6f.sql"),
+    ).toContain("CREATE TABLE public.rate_limit_events (");
+    const second = read(
+      "supabase/migrations/20260702095246_fe241130-ef21-4248-a8b8-1406ebc73eda.sql",
+    );
+    expect(second).toContain("CREATE TABLE IF NOT EXISTS public.rate_limit_events (");
+    expect(second).toContain("CREATE INDEX IF NOT EXISTS rate_limit_events_bucket_created_idx");
     const doc = read("docs/MIGRATIONS_REPLAY.md");
     expect(doc).toContain("20260702095246");
-    expect(doc).toContain("migration repair");
+    expect(doc).toContain("Fixed on 16 December 2026");
   });
 
   it("drops the policy for the service role, which never applied", () => {

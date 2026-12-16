@@ -1,10 +1,10 @@
-CREATE TABLE public.rate_limit_events (
+CREATE TABLE IF NOT EXISTS public.rate_limit_events (
   id bigserial PRIMARY KEY,
   bucket text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
-CREATE INDEX rate_limit_events_bucket_created_idx
+CREATE INDEX IF NOT EXISTS rate_limit_events_bucket_created_idx
   ON public.rate_limit_events (bucket, created_at);
 
 ALTER TABLE public.rate_limit_events ENABLE ROW LEVEL SECURITY;
