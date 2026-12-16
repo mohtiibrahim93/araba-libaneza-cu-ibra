@@ -313,6 +313,7 @@ export type Database = {
       }
       bookings: {
         Row: {
+          allow_overlap: boolean
           appeal_at: string | null
           appeal_decided_at: string | null
           appeal_decision: string | null
@@ -361,6 +362,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          allow_overlap?: boolean
           appeal_at?: string | null
           appeal_decided_at?: string | null
           appeal_decision?: string | null
@@ -408,6 +410,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          allow_overlap?: boolean
           appeal_at?: string | null
           appeal_decided_at?: string | null
           appeal_decision?: string | null
@@ -1449,6 +1452,7 @@ export type Database = {
           refund_reason: string | null
           refunded_amount: number | null
           refunded_at: string | null
+          refunded_by_charge: NonNullable<Json>
           seat_hold_until: string | null
           sms_confirmation_opt_in: boolean
           source: string
@@ -1458,6 +1462,7 @@ export type Database = {
           subscription_status: string | null
           teaching_language: string | null
           track_preference: string | null
+          trial_booking_error: string | null
           whatsapp_sent_at: string | null
         }
         ComputedFields: never
@@ -1512,6 +1517,7 @@ export type Database = {
           refund_reason?: string | null
           refunded_amount?: number | null
           refunded_at?: string | null
+          refunded_by_charge?: NonNullable<Json>
           seat_hold_until?: string | null
           sms_confirmation_opt_in?: boolean
           source?: string
@@ -1521,6 +1527,7 @@ export type Database = {
           subscription_status?: string | null
           teaching_language?: string | null
           track_preference?: string | null
+          trial_booking_error?: string | null
           whatsapp_sent_at?: string | null
         }
         Update: {
@@ -1574,6 +1581,7 @@ export type Database = {
           refund_reason?: string | null
           refunded_amount?: number | null
           refunded_at?: string | null
+          refunded_by_charge?: NonNullable<Json>
           seat_hold_until?: string | null
           sms_confirmation_opt_in?: boolean
           source?: string
@@ -1583,6 +1591,7 @@ export type Database = {
           subscription_status?: string | null
           teaching_language?: string | null
           track_preference?: string | null
+          trial_booking_error?: string | null
           whatsapp_sent_at?: string | null
         }
         Relationships: [
@@ -2062,6 +2071,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      anonymize_registrations: {
+        Args: { p_actor: string; p_ids: string[] }
+        Returns: string[]
+      }
       check_and_record_rate_limit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number }
         Returns: boolean
@@ -2112,6 +2125,7 @@ export type Database = {
       }
       move_booking_atomically: {
         Args: {
+          p_allow_overlap?: boolean
           p_end: string
           p_expected_event: string
           p_expected_start: string
