@@ -44,17 +44,13 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // Rate limit per IP and per target email so the endpoint can't be used to
-    // spam the school inbox.
+    // Rate limit per IP only, so the endpoint can't be used to spam the school
+    // inbox. Never key a limit on the submitted email: nobody has proved they
+    // own it, so a stranger could use up the real owner's requests. Repeat
+    // emails for one address are already collapsed by the idempotency key.
     const ip = getClientIp(req) || "unknown";
     const ipOk = await checkRateLimit(supabase, `gdpr:ip:${ip}`, 3, 3600);
-    const emailOk = await checkRateLimit(
-      supabase,
-      `gdpr:email:${email.trim().toLowerCase()}`,
-      2,
-      86400,
-    );
-    if (!ipOk || !emailOk) {
+    if (!ipOk) {
       return json({ error: "Prea multe cereri. Încearcă mai târziu." }, 429);
     }
 

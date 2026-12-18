@@ -161,6 +161,17 @@ export function resolveRedirect(pathname: string): string | null {
   // `/Blog/` style casing on an otherwise valid path: retry the lowercase form.
   // Compared decoded, so a path that only differs by percent-encoding
   // ("/caf%C3%A9" vs "/café") is not sent round in a 301 loop.
-  if (clean !== (decoded.replace(/\/+$/, "") || "/")) return clean;
+  if (clean !== (decoded.replace(/\/+$/, "") || "/")) {
+    // Only ever redirect to a path on this site. A decoded "//host" or
+    // "/\host" (from "/%2Fhost/A") is read by browsers as another website, and
+    // they drop control characters first ("/\t/host" becomes "//host").
+    return isSameSitePath(clean) ? clean : null;
+  }
   return null;
+}
+
+/** A plain path on this site: one leading slash, no backslash or control character. */
+function isSameSitePath(path: string): boolean {
+  // eslint-disable-next-line no-control-regex
+  return /^\/(?!\/)[^\\\u0000-\u001f\u007f]*$/.test(path);
 }
