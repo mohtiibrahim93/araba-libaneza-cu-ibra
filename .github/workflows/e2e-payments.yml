@@ -45,7 +45,7 @@ jobs:
           esac
           mkdir -p "$LOGS"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: oven-sh/setup-bun@v2
 
@@ -75,7 +75,18 @@ jobs:
           # failure names the file. `supabase start` would apply them itself.
           mv supabase/migrations "$RUNNER_TEMP/migrations"
           mkdir supabase/migrations
-          supabase start -x studio,imgproxy,vector,logflare
+          # Image pulls from public.ecr.aws are sometimes refused with "Rate
+          # exceeded": up to three tries, a minute apart.
+          for attempt in 1 2 3; do
+            if supabase start -x studio,imgproxy,vector,logflare; then break; fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error::supabase start failed three times (see above)"
+              exit 1
+            fi
+            echo "supabase start failed (try $attempt of 3); retrying in 60s"
+            supabase stop --no-backup || true
+            sleep 60
+          done
           supabase status -o env > "$RUNNER_TEMP/supabase.env"
           set -a; . "$RUNNER_TEMP/supabase.env"; set +a
           anon="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
@@ -153,7 +164,7 @@ jobs:
             echo "::endgroup::"
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: e2e-payments-logs
