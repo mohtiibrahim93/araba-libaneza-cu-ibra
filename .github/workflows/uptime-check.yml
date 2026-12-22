@@ -1,0 +1,46 @@
+# Checks that the site is up, and warms it at the same time.
+#
+# - Uptime: the health endpoint and the homepage must both answer 200. Each gets
+#   three attempts, so a brief glitch does not fail the run. A failed run makes
+#   GitHub email the owner.
+# - Warmth: loading the homepage helps keep the site awake between visitors.
+#
+# Limits: five minutes is GitHub's minimum, and scheduled runs are often delayed,
+# sometimes by hours. GitHub also pauses schedules after 60 days without
+# repository activity. For fast outage alerts, use an external uptime monitor.
+name: uptime-check
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+# Nothing in the repository is read, so the token needs no access at all.
+permissions: {}
+
+concurrency:
+  group: uptime-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check the health endpoint and warm the homepage
+        shell: bash
+        run: |
+          check() {
+            for attempt in 1 2 3; do
+              code=$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 30 "$1" || true)
+              echo "$1 attempt $attempt: $code"
+              if [ "$code" = "200" ]; then return 0; fi
+              sleep 20
+            done
+            echo "::error::$1 did not answer 200 after 3 attempts"
+            return 1
+          }
+          failed=0
+          check https://centruldearabalibaneza.com/api/health || failed=1
+          check https://centruldearabalibaneza.com/ || failed=1
+          exit $failed
