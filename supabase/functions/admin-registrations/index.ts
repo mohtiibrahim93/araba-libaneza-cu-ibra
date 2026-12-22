@@ -3,7 +3,7 @@ import {
   reconcileCalendar,
   repairBookingCalendar,
 } from "../_shared/calendar-reconciliation.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { Stripe, stripeClient } from "../_shared/stripe.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import {

@@ -20,7 +20,7 @@ import {
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Stripe, stripeClient } from "../_shared/stripe.ts";
 import { offeredSlot } from "../_shared/booking.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { closeOtherStripePayments } from "../_shared/stripe-close.ts";
 import { buildCorsHeaders, resolveReturnOrigin } from "../_shared/cors.ts";
 import { signRegistrationId } from "../_shared/registration-access.ts";

@@ -199,7 +199,7 @@ function prepare(
         },
       },
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       // The real withdrawal check: a withdrawn sign-up must not pay a month.
       "../_shared/group-enrolment.ts": loadEdgeModule(
@@ -469,7 +469,7 @@ function webhook(
         },
       },
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       "../_shared/managed-email.ts": {
         sendTemplateEmail: async () => ({ sent: true }),

@@ -1,5 +1,5 @@
 import { googleBookingEventId } from "../_shared/calendar-reconciliation.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import {
   TZ,
   json as _json,

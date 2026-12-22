@@ -49,7 +49,7 @@ function notify(reg: Reg, rows: Record<string, Reg>) {
   const handler = loadEdgeHandler(
     "supabase/functions/notify-registration/index.ts",
     {
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       "../_shared/managed-email.ts": { sendTemplateEmail },
       "../_shared/registration-access.ts": {

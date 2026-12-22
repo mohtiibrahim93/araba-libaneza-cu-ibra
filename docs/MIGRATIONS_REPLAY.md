@@ -18,3 +18,22 @@ replays the whole folder. Every other statement in the file was already
 re-runnable (`CREATE OR REPLACE FUNCTION`, `DROP TRIGGER IF EXISTS`).
 
 The general rule still holds: do not edit applied migrations; add a new one.
+
+## Still needed on an empty database (found 22 December 2026)
+
+The folder does not replay on its own past two more points, neither of them a
+bug in a migration:
+
+- `20260510111800_…` (and three later files) alter, revoke and grant on the
+  managed email queue functions (`enqueue_email`, `read_email_batch`,
+  `delete_email`, `move_to_dlq`, `email_queue_dispatch`, `email_queue_wake`)
+  and `20260825044648_…` alters `public.email_send_log`. The Lovable platform
+  created these on the live project; no migration does.
+- `20261009120000_cohort_sessions.sql` inserts `cohort_calendar` rows for
+  three live groups that were made in the admin, so the foreign key fails.
+
+The e2e payment workflow (docs/E2E_PAYMENTS.md) supplies both from
+`e2e/db/` on its throwaway stack only, and then the whole folder replays
+(checked on 22 December 2026 against Postgres 16 with Supabase's schemas
+stubbed; the workflow checks it on the real Supabase image on every run).
+The migrations themselves were not edited.

@@ -90,7 +90,7 @@ function setup(
   const handler = loadEdgeHandler(
     "supabase/functions/registration-submit/index.ts",
     {
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       "../_shared/rate-limit.ts": {
         getClientIp: () => "203.0.113.9",

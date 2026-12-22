@@ -1,0 +1,16 @@
+{
+  "//": "Type check for the e2e scenarios (npx tsc -p e2e/tsconfig.json). Not part of the app's tsconfig.",
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "noUncheckedIndexedAccess": true
+  },
+  "include": ["./**/*.ts"]
+}

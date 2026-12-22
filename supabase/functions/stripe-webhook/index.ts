@@ -9,7 +9,7 @@ import {
   recordCatchUpPayment,
 } from "../_shared/catch-up-fee.ts";
 import { isLiveSubscription } from "../_shared/subscription-status.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { sendTemplateEmail } from "../_shared/managed-email.ts";
 import { privateLessonStarts } from "../_shared/private-series.ts";

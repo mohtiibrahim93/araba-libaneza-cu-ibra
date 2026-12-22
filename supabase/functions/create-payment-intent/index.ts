@@ -8,7 +8,7 @@ import {
 } from "../_shared/registration-plan.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { stripeClient } from "../_shared/stripe.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { offeredSlot } from "../_shared/booking.ts";
 import { closeOtherStripePayments } from "../_shared/stripe-close.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";

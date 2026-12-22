@@ -1,0 +1,173 @@
+# End-to-end payment tests: a throwaway local Supabase stack, the real edge
+# functions, and Stripe TEST mode. Nothing here talks to the live Supabase
+# project or the live Stripe account. What it does and how to run it by hand:
+# docs/E2E_PAYMENTS.md.
+#
+# Needs one repository secret: STRIPE_TEST_SECRET_KEY (sk_test_… or rk_test_…).
+name: e2e-payments
+
+on:
+  push:
+    branches: [main, ci/e2e-stripe]
+  workflow_dispatch:
+
+# The code is read; nothing is written back.
+permissions:
+  contents: read
+
+# One run at a time: the runs share one Stripe test account, and `stripe
+# listen` forwards every event of that account.
+concurrency:
+  group: e2e-payments
+  cancel-in-progress: false
+
+jobs:
+  payments:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      STRIPE_TEST_SECRET_KEY: ${{ secrets.STRIPE_TEST_SECRET_KEY }}
+      SUPABASE_CLI_VERSION: 3.7.0
+      STRIPE_CLI_VERSION: 1.57.0
+      LOGS: /tmp/e2e-logs
+      WEBHOOK_URL: http://127.0.0.1:54321/functions/v1/stripe-webhook
+    steps:
+      - name: Check the Stripe test key
+        run: |
+          if [ -z "${STRIPE_TEST_SECRET_KEY}" ]; then
+            echo "::error title=Missing secret::Add the repository secret STRIPE_TEST_SECRET_KEY (a Stripe TEST key, sk_test_… or rk_test_…). See docs/E2E_PAYMENTS.md."
+            exit 1
+          fi
+          case "${STRIPE_TEST_SECRET_KEY}" in
+            sk_test_*|rk_test_*) echo "Stripe key: test mode (${STRIPE_TEST_SECRET_KEY:0:8}…)";;
+            *) echo "::error title=Not a test key::STRIPE_TEST_SECRET_KEY must start with sk_test_ or rk_test_. Refusing to run against a live key."
+               exit 1;;
+          esac
+          mkdir -p "$LOGS"
+
+      - uses: actions/checkout@v6
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type-check the scenarios
+        run: npx tsc -p e2e/tsconfig.json
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: ${{ env.SUPABASE_CLI_VERSION }}
+
+      - name: Install the Stripe CLI
+        run: |
+          set -euo pipefail
+          url="https://github.com/stripe/stripe-cli/releases/download/v${STRIPE_CLI_VERSION}/stripe_${STRIPE_CLI_VERSION}_linux_x86_64.tar.gz"
+          curl -fsSL "$url" -o "$RUNNER_TEMP/stripe.tgz"
+          tar -xzf "$RUNNER_TEMP/stripe.tgz" -C "$RUNNER_TEMP" stripe
+          sudo install "$RUNNER_TEMP/stripe" /usr/local/bin/stripe
+          stripe version
+
+      - name: Start a local Supabase stack (empty database)
+        run: |
+          set -euo pipefail
+          # The migrations are applied by the next step, one by one, so a
+          # failure names the file. `supabase start` would apply them itself.
+          mv supabase/migrations "$RUNNER_TEMP/migrations"
+          mkdir supabase/migrations
+          # Image pulls from public.ecr.aws are sometimes refused with "Rate
+          # exceeded": up to three tries, a minute apart.
+          for attempt in 1 2 3; do
+            if supabase start -x studio,imgproxy,vector,logflare; then break; fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error::supabase start failed three times (see above)"
+              exit 1
+            fi
+            echo "supabase start failed (try $attempt of 3); retrying in 60s"
+            supabase stop --no-backup || true
+            sleep 60
+          done
+          supabase status -o env > "$RUNNER_TEMP/supabase.env"
+          set -a; . "$RUNNER_TEMP/supabase.env"; set +a
+          anon="${ANON_KEY:-${PUBLISHABLE_KEY:-}}"
+          service="${SERVICE_ROLE_KEY:-${SECRET_KEY:-}}"
+          if [ -z "$anon" ] || [ -z "$service" ] || [ -z "${DB_URL:-}" ]; then
+            echo "::error::supabase status did not give the keys (got: $(cut -d= -f1 "$RUNNER_TEMP/supabase.env" | tr '\n' ' '))"
+            exit 1
+          fi
+          echo "::add-mask::$service"
+          {
+            echo "E2E_SUPABASE_URL=${API_URL:-http://127.0.0.1:54321}"
+            echo "E2E_SUPABASE_ANON_KEY=$anon"
+            echo "E2E_SUPABASE_SERVICE_ROLE_KEY=$service"
+            echo "E2E_DB_URL=$DB_URL"
+          } >> "$GITHUB_ENV"
+
+      - name: Replay every migration from scratch
+        run: MIGRATIONS_DIR="$RUNNER_TEMP/migrations" e2e/db/replay.sh "$E2E_DB_URL"
+
+      - name: Webhook signing secret from stripe listen
+        run: |
+          set -euo pipefail
+          secret="$(stripe listen --api-key "$STRIPE_TEST_SECRET_KEY" --print-secret)"
+          case "$secret" in whsec_*) ;; *) echo "::error::stripe listen --print-secret gave no whsec_ secret"; exit 1;; esac
+          echo "::add-mask::$secret"
+          echo "STRIPE_WEBHOOK_SECRET=$secret" >> "$GITHUB_ENV"
+
+      - name: Functions env (Stripe test settings only; no email, calendar or Zoom keys)
+        run: node e2e/scripts/prepare-functions-env.mjs "$RUNNER_TEMP/functions.env"
+
+      - name: Serve the edge functions
+        run: |
+          set -euo pipefail
+          nohup supabase functions serve --env-file "$RUNNER_TEMP/functions.env" \
+            > "$LOGS/functions-serve.log" 2>&1 &
+          # Up when the webhook answers an unsigned request with 400.
+          for i in $(seq 1 90); do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -X POST "$WEBHOOK_URL" || true)"
+            if [ "$code" = "400" ]; then echo "edge functions ready after ~$((i * 2))s"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::the edge functions did not come up (last HTTP $code)"
+          tail -n 80 "$LOGS/functions-serve.log"
+          exit 1
+
+      - name: Forward Stripe test events to the local webhook
+        run: |
+          set -euo pipefail
+          nohup stripe listen --api-key "$STRIPE_TEST_SECRET_KEY" \
+            --forward-to "$WEBHOOK_URL" \
+            --events checkout.session.completed,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,checkout.session.expired,payment_intent.succeeded,payment_intent.payment_failed,invoice.paid,invoice.payment_failed,customer.subscription.updated,customer.subscription.deleted,charge.refunded \
+            > "$LOGS/stripe-listen.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if grep -q "Ready!" "$LOGS/stripe-listen.log"; then echo "stripe listen ready"; exit 0; fi
+            sleep 2
+          done
+          echo "::error::stripe listen did not get ready"
+          sed -E 's/(whsec|sk_test|rk_test)_[A-Za-z0-9]+/\1_***/g' "$LOGS/stripe-listen.log" | tail -n 40
+          exit 1
+
+      - name: Payment scenarios
+        env:
+          E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: npx vitest run --config e2e/vitest.config.ts
+
+      - name: Logs of a failed run
+        if: failure()
+        run: |
+          for f in "$LOGS"/*.log; do
+            [ -f "$f" ] || continue
+            # The artifact is public on a public repository: secrets out.
+            sed -i -E 's/(whsec|sk_test|rk_test|sk_live|rk_live)_[A-Za-z0-9]+/\1_***/g' "$f"
+            echo "::group::last 150 lines of $(basename "$f")"
+            tail -n 150 "$f"
+            echo "::endgroup::"
+          done
+
+      - uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: e2e-payments-logs
+          path: /tmp/e2e-logs/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifyRegistrationSignature } from "../_shared/registration-access.ts";
 import { UUID_RE } from "../_shared/uuid.ts";
