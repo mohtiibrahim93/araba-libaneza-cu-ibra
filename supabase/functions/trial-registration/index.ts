@@ -14,7 +14,7 @@
 // Anonymous by design (verify_jwt = false in supabase/config.toml): the form
 // is filled in without an account. The service role is needed because the
 // browser may not read `registrations`; the response carries only the id.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { getClientIp } from "../_shared/rate-limit.ts";
 import {

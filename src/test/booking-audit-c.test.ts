@@ -235,7 +235,7 @@ function fakeDb(raceRow?: Row) {
 
 function handlerFor(db: unknown) {
   return loadEdgeHandler("supabase/functions/trial-registration/index.ts", {
-    "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+    "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
     "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
     "../_shared/trial-dedupe.ts": loadEdgeModule(
       "supabase/functions/_shared/trial-dedupe.ts",

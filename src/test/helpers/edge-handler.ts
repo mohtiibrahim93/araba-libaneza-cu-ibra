@@ -89,9 +89,10 @@ export function loadEdgeHandler(
       // (`stripe-close.ts`, through the stubbed SDK), the Înscrieri tab and
       // seat rules (`lead-segment.ts`, `cohort-seat.ts`), and the shared
       // Stripe client, auth checks and format rules (`stripe.ts`, `auth.ts`,
-      // `uuid.ts`, `email-format.ts`, `admin-recipient.ts`, `public-registration.ts`; Stripe through the stubbed SDK).
+      // `uuid.ts`, `email-format.ts`, `admin-recipient.ts`, `public-registration.ts`; Stripe through the stubbed SDK), and the one supabase-js import
+      // (`supabase-client.ts`, through the stubbed `npm:@supabase/supabase-js@2.57.2`).
       if (
-        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months|billing-timing)|month-payment|credit|early-start|money-received|subscription-status|trial-card|catch-up-fee|refund-ledger|stripe-close|lead-segment|cohort-seat|stripe|auth|uuid|email-format|admin-recipient|public-registration)\.ts$/.test(
+        /^\.\.?\/(_shared\/)?(package-(lessons|titles)|group-(refund|months|online-months|billing-timing)|month-payment|credit|early-start|money-received|subscription-status|trial-card|catch-up-fee|refund-ledger|stripe-close|lead-segment|cohort-seat|stripe|supabase-client|auth|uuid|email-format|admin-recipient|public-registration)\.ts$/.test(
           name,
         )
       )

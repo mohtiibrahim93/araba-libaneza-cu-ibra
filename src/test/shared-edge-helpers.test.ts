@@ -169,7 +169,10 @@ describe("supabase/config.toml (audit F5)", () => {
 });
 
 describe("one supabase-js version (audit F6)", () => {
-  it("every edge import pins @2.57.2", () => {
+  // One specifier, in one file: _shared/supabase-client.ts. npm: since
+  // 22 Dec 2026 (esm.sh's build of 2.57.2 stopped booting in the edge
+  // runtime); every function imports createClient from that file.
+  it("only _shared/supabase-client.ts imports the package, pinned @2.57.2", () => {
     const files: string[] = [];
     const walk = (d: string) => {
       for (const e of readdirSync(d, { withFileTypes: true })) {
@@ -179,13 +182,24 @@ describe("one supabase-js version (audit F6)", () => {
       }
     };
     walk(FN_DIR);
+    const shared = resolve(FN_DIR, "_shared/supabase-client.ts");
+    const importers: string[] = [];
     for (const f of files) {
-      for (const m of readFileSync(f, "utf8").matchAll(/supabase-js@([\d.]+)/g))
-        expect(m[0], f).toBe("supabase-js@2.57.2");
-      expect(readFileSync(f, "utf8"), f).not.toContain(
-        "npm:@supabase/supabase-js",
-      );
+      const text = readFileSync(f, "utf8");
+      const specifiers = [
+        ...text.matchAll(/from\s+"([^"]*supabase-js[^"]*)"/g),
+      ].map((m) => m[1]);
+      if (f === shared) {
+        expect(new Set(specifiers)).toEqual(
+          new Set(["npm:@supabase/supabase-js@2.57.2"]),
+        );
+        continue;
+      }
+      expect(specifiers, f).toEqual([]);
+      if (/supabase-client\.ts"/.test(text)) importers.push(f);
     }
+    // Every function that reaches the database goes through the one import.
+    expect(importers.length).toBeGreaterThanOrEqual(25);
   });
 });
 

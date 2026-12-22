@@ -17,7 +17,7 @@
 //    keep the database's words, which the form recognises.
 //
 // Anonymous by design (verify_jwt = false in supabase/config.toml).
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { checkRateLimit, getClientIp } from "../_shared/rate-limit.ts";
 import { verifyRecaptchaToken } from "../_shared/recaptcha-verify.ts";

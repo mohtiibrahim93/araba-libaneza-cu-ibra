@@ -1,4 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { json as _json } from "../_shared/booking.ts";
 import {
   ADMIN_RECIPIENT,

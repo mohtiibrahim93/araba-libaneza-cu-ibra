@@ -42,7 +42,7 @@ function sendWith(settings: Record<string, string> | null) {
           sent.push(request);
         }),
       },
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "./transactional-email-templates/registry.ts": {
         TEMPLATES: {
           "booking-confirmation": { component: () => null, subject: "S" },

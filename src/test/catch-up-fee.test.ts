@@ -404,7 +404,7 @@ function prepare(
         },
       },
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       // The real withdrawal check and the real ownership check.
       "../_shared/group-enrolment.ts": loadEdgeModule(
@@ -642,7 +642,7 @@ function webhook(
         },
       },
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       "../_shared/managed-email.ts": {
         sendTemplateEmail: async () => {
@@ -1080,7 +1080,7 @@ function admin(
   const handler = loadEdgeHandler(
     "supabase/functions/admin-registrations/index.ts",
     {
-      "https://esm.sh/@supabase/supabase-js@2.57.2": { createClient: () => db },
+      "npm:@supabase/supabase-js@2.57.2": { createClient: () => db },
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
       "../_shared/booking.ts": {},

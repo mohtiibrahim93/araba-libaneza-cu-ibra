@@ -12,7 +12,7 @@
 // started and abandoned must not make an enrolled student look unpaid.
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { Stripe, stripeClient } from "../_shared/stripe.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "../_shared/supabase-client.ts";
 import { buildCorsHeaders } from "../_shared/cors.ts";
 import { verifiedRegistrationOwner } from "../_shared/verified-registration-owner.ts";
 import type { MonthPaymentRow } from "../_shared/group-months.ts";

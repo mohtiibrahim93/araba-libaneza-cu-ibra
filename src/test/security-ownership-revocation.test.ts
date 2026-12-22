@@ -62,7 +62,7 @@ function checkoutCase(
         },
       },
       "https://esm.sh/stripe@18.5.0": { default: FakeStripe },
-      "https://esm.sh/@supabase/supabase-js@2.57.2": {
+      "npm:@supabase/supabase-js@2.57.2": {
         createClient: () => db,
       },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },
@@ -159,7 +159,7 @@ function icsCase(registration: Row, requests: Row[]) {
   const handler = loadEdgeHandler(
     "supabase/functions/registration-ics/index.ts",
     {
-      "https://esm.sh/@supabase/supabase-js@2.57.2": {
+      "npm:@supabase/supabase-js@2.57.2": {
         createClient: () => ({ from }),
       },
       "../_shared/cors.ts": { buildCorsHeaders: () => ({}) },

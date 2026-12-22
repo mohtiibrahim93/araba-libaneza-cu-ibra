@@ -7,7 +7,7 @@
 import * as React from "npm:react@19.3.1";
 import { render } from "npm:@react-email/components@1.0.12";
 import { EmailAPIError, sendLovableEmail } from "npm:@lovable.dev/email-js";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { createClient } from "./supabase-client.ts";
 import { TEMPLATES } from "./transactional-email-templates/registry.ts";
 
 // The sender name every email shows (owner, 30 Nov 2026). It was the project
