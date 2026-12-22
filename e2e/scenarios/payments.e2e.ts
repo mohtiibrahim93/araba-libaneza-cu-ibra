@@ -5,8 +5,11 @@
  * PaymentMethods, waits for the webhook (forwarded by `stripe listen`) and
  * checks the database through the service role.
  *
- * Every Stripe customer lives on its own test clock; the clocks (and with
- * them the customers and subscriptions) are deleted at the end.
+ * The functions make their own Stripe customers (found or created by
+ * email); every customer of the run's addresses is deleted at the end, which
+ * cancels its subscriptions. Test clocks cannot be used: Stripe leaves
+ * customers on a test clock out of customers.list, so the functions would
+ * never use them.
  */
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import {
@@ -14,14 +17,12 @@ import {
   groupMonthlyUnitAmount,
   groupMonthsFor,
 } from "../../supabase/functions/_shared/prices";
-import { chargeInstant } from "../../supabase/functions/_shared/group-billing-timing";
 import { e2eEnv } from "../lib/env";
 import {
-  advanceClock,
-  clockCustomer,
   confirmIntent,
-  deleteClocks,
+  deleteRunCustomers,
   intentIdFromSecret,
+  rememberCustomerEmail,
   signatureHeader,
   stripe,
 } from "../lib/stripe";
@@ -32,12 +33,7 @@ import {
   expectStatus,
   registration,
 } from "../lib/supabase";
-import {
-  secondMonthDate,
-  seedGroup,
-  seedGroupSignup,
-  trialSlot,
-} from "../lib/seed";
+import { seedGroup, seedGroupSignup, trialSlot } from "../lib/seed";
 import { pick, waitFor } from "../lib/wait";
 
 const MONTHLY = groupMonthlyUnitAmount("A1", "online");
@@ -86,7 +82,6 @@ interface MonthlySignup {
   token: string;
   subscriptionId: string;
   intentId: string;
-  clockId: string;
   startDate: string;
 }
 
@@ -101,9 +96,7 @@ async function monthlySignup(label: string): Promise<MonthlySignup> {
     plan: "monthly",
   });
   const token = await confirmedUser(address);
-  // create-subscription reuses the customer with this email: it is made on
-  // a test clock first, so time can move and the run can clean up after it.
-  const { clockId } = await clockCustomer(address, `E2E ${label}`);
+  rememberCustomerEmail(address);
   const res = await callFunction(
     "create-subscription",
     { email: address, name: `E2E ${label}`, registrationId, earlyStart: false },
@@ -121,7 +114,6 @@ async function monthlySignup(label: string): Promise<MonthlySignup> {
     token,
     subscriptionId: res.body.subscriptionId,
     intentId: intentIdFromSecret(res.body.clientSecret),
-    clockId,
     startDate: group.startDate,
   };
 }
@@ -144,7 +136,7 @@ describe.sequential("payments", () => {
     e2eEnv();
   });
   afterAll(async () => {
-    await deleteClocks();
+    await deleteRunCustomers();
   });
 
   let monthly: MonthlySignup | null = null;
@@ -170,25 +162,39 @@ describe.sequential("payments", () => {
     expect(Number(rows[0]!.amount_lei)).toBe(MONTHLY / 100);
   });
 
-  test("a2. renewal: test clock moved past the first course anniversary → months_paid 2", async () => {
+  test("a2. next month charged (Stripe's course-anniversary charge, brought forward with trial_end=now) → months_paid 2", async () => {
     if (!monthly)
       throw new Error("depends on scenario a, which did not finish");
-    const due = Math.floor(
-      chargeInstant(secondMonthDate(monthly.startDate)) / 1000,
-    );
-    // Stripe finalises and charges a renewal invoice about an hour after
-    // making it: three hours past the anniversary covers it.
-    await advanceClock(monthly.clockId, due + 3 * 3600);
+    // By design the month paid at sign-up runs as Stripe's "trial" and
+    // month 2 is charged at trial_end, the course's first anniversary
+    // (create-subscription, group-billing-timing.ts). A test clock cannot
+    // move that date here (the function's customer is not on a clock), so
+    // the run asks Stripe to end the trial now: the same charge, the same
+    // invoice.paid, a few weeks early.
+    await stripe("POST", `/subscriptions/${monthly.subscriptionId}`, {
+      trial_end: "now",
+      proration_behavior: "none",
+    });
     await waitForRow(
       "invoice.paid for month 2",
       monthly.registrationId,
       (r) => r["months_paid"] === 2 && r["payment_status"] === "paid",
       120_000,
     );
-    const rows = await payments(monthly.registrationId);
+    const row = await registration(monthly.registrationId);
+    expect(row["subscription_status"]).toBe("active");
+    const rows = await waitFor(
+      "the month-2 payment row",
+      () => payments(monthly!.registrationId),
+      (list) => list.length === 2,
+    );
     expect(rows.map((r) => [r.kind, r.month_from, r.month_to])).toEqual([
       ["month", 1, 1],
       ["month", 2, 2],
+    ]);
+    expect(rows.map((r) => Number(r.amount_lei))).toEqual([
+      MONTHLY / 100,
+      MONTHLY / 100,
     ]);
   });
 
@@ -202,7 +208,7 @@ describe.sequential("payments", () => {
       plan: "full",
     });
     const token = await confirmedUser(address);
-    await clockCustomer(address, "E2E b-full");
+    rememberCustomerEmail(address);
     const res = await callFunction(
       "create-payment-intent",
       {
@@ -260,7 +266,7 @@ describe.sequential("payments", () => {
     expectStatus("trial-registration", lead, 200);
     const registrationId: string = lead.body.id;
     const token = await confirmedUser(address);
-    const { customerId } = await clockCustomer(address, "E2E Trial");
+    rememberCustomerEmail(address);
     const startAt = trialSlot();
     const res = await callFunction(
       "create-checkout-session",
@@ -283,7 +289,10 @@ describe.sequential("payments", () => {
       `/checkout/sessions/${res.body.sessionId}`,
     );
     expect(session["mode"]).toBe("setup");
-    expect(session["customer"]).toBe(customerId);
+    // The customer the function found or made for this email.
+    const customerId: string = session["customer"];
+    const customer = await stripe("GET", `/customers/${customerId}`);
+    expect(customer["email"]).toBe(address);
 
     // Stripe's hosted page needs a browser; what it does on submit is save
     // the card through a SetupIntent. That part is real (pm_card_visa) ...
@@ -456,7 +465,7 @@ describe.sequential("payments", () => {
       plan: "full",
     });
     const token = await confirmedUser(address);
-    await clockCustomer(address, "E2E g-second");
+    rememberCustomerEmail(address);
     const first = await callFunction(
       "create-payment-intent",
       {

@@ -101,53 +101,28 @@ export async function confirmIntent(
   }
 }
 
-/** Test clocks made by this run, deleted at the end (with their customers). */
-const clocks: string[] = [];
+/**
+ * Addresses this run used. The payment functions find or create the Stripe
+ * customer by email (customers.list), so the run cannot hand them a
+ * customer of its own: Stripe leaves customers on a test clock out of that
+ * list. At the end every customer with one of these addresses is deleted,
+ * which cancels its subscriptions.
+ */
+const emails = new Set<string>();
 
-/** A customer on its own test clock, so time can be moved and all of it deleted. */
-export async function clockCustomer(
-  email: string,
-  name: string,
-): Promise<{ customerId: string; clockId: string }> {
-  const clock = await stripe("POST", "/test_helpers/test_clocks", {
-    frozen_time: Math.floor(Date.now() / 1000),
-    name: `e2e ${email}`.slice(0, 60),
-  });
-  clocks.push(clock["id"]);
-  const customer = await stripe("POST", "/customers", {
-    email,
-    name,
-    test_clock: clock["id"],
-    metadata: { e2e: "1" },
-  });
-  return { customerId: customer["id"], clockId: clock["id"] };
+export function rememberCustomerEmail(email: string): void {
+  emails.add(email);
 }
 
-/** Moves a test clock and waits until Stripe has caught up with it. */
-export async function advanceClock(
-  clockId: string,
-  toUnix: number,
-  timeoutMs = 180_000,
-): Promise<void> {
-  await stripe("POST", `/test_helpers/test_clocks/${clockId}/advance`, {
-    frozen_time: toUnix,
-  });
-  const until = Date.now() + timeoutMs;
-  while (Date.now() < until) {
-    const c = await stripe("GET", `/test_helpers/test_clocks/${clockId}`);
-    if (c["status"] === "ready") return;
-    if (c["status"] === "internal_failure")
-      throw new Error(`test clock ${clockId} failed to advance`);
-    await new Promise((r) => setTimeout(r, 2000));
+export async function deleteRunCustomers(): Promise<void> {
+  for (const email of emails) {
+    const list = await stripe("GET", "/customers", { email, limit: 10 }).catch(
+      () => ({ data: [] }),
+    );
+    for (const c of (list["data"] ?? []) as StripeObject[])
+      await stripe("DELETE", `/customers/${c["id"]}`).catch(() => {});
   }
-  throw new Error(
-    `test clock ${clockId} still advancing after ${timeoutMs} ms`,
-  );
-}
-
-export async function deleteClocks(): Promise<void> {
-  for (const id of clocks.splice(0))
-    await stripe("DELETE", `/test_helpers/test_clocks/${id}`).catch(() => {});
+  emails.clear();
 }
 
 /**

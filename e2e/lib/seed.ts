@@ -4,10 +4,7 @@
  * needs a reCAPTCHA token, so the rows are inserted here with the service
  * role, with the same fields the form sends.
  */
-import {
-  addMonths,
-  bucharestToday,
-} from "../../supabase/functions/_shared/group-months";
+import { bucharestToday } from "../../supabase/functions/_shared/group-months";
 import { db } from "./supabase";
 
 /** YYYY-MM-DD plus whole days. */
@@ -80,11 +77,6 @@ export async function seedGroupSignup(input: {
   if (error || !data)
     throw new Error(`registration not seeded: ${error?.message}`);
   return data.id as string;
-}
-
-/** The first course anniversary (when month 2 is charged), YYYY-MM-DD. */
-export function secondMonthDate(startDate: string): string {
-  return addMonths(startDate, 1);
 }
 
 /**

@@ -33,23 +33,27 @@ Runs on every push to `main`, on pushes to `ci/e2e-stripe`, and by hand
 5. Runs the scenarios (`e2e/scenarios/payments.e2e.ts`, own runner config
    `e2e/vitest.config.ts`; the normal `npx vitest run` does not include them):
 
-   |     | Scenario                                                                   | Checks                                                                           |
-   | --- | -------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-   | a   | group monthly subscription, `pm_card_visa`                                 | `paid`, `months_paid` 1, one `month` row (card_online, month 1)                  |
-   | a2  | renewal: the customer's test clock moved past the first course anniversary | `months_paid` 2, months 1 and 2 recorded                                         |
-   | b   | group pay-in-full                                                          | `paid`, one `full` row for months 1–4 at the discounted price                    |
-   | c   | free trial card (setup Checkout session)                                   | `card_saved`, fingerprint stored, one confirmed trial booking at the chosen time |
-   | d   | refund of one subscription month through the Stripe API                    | `refunded_by_charge = {ch_…: amount}`, `refunded_amount`, sign-up stays `paid`   |
-   | e   | student cancels from "Contul meu" (student-cancel)                         | Stripe `cancel_at` = end of the period already paid, request recorded            |
-   | f   | first invoice declined (`pm_card_chargeDeclined`)                          | `failed`, not `past_due`                                                         |
-   | g   | second payment on a paid sign-up                                           | 409 from create-payment-intent, create-subscription and create-checkout-session  |
-   | h   | side effects                                                               | no email sent, no Google Calendar event                                          |
+   |     | Scenario                                                                                                              | Checks                                                                           |
+   | --- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+   | a   | group monthly subscription, `pm_card_visa`                                                                            | `paid`, `months_paid` 1, one `month` row (card_online, month 1)                  |
+   | a2  | month 2: the subscription's trial (the month paid at sign-up) ended now, so Stripe makes the anniversary charge early | `months_paid` 2, months 1 and 2 recorded                                         |
+   | b   | group pay-in-full                                                                                                     | `paid`, one `full` row for months 1–4 at the discounted price                    |
+   | c   | free trial card (setup Checkout session)                                                                              | `card_saved`, fingerprint stored, one confirmed trial booking at the chosen time |
+   | d   | refund of one subscription month through the Stripe API                                                               | `refunded_by_charge = {ch_…: amount}`, `refunded_amount`, sign-up stays `paid`   |
+   | e   | student cancels from "Contul meu" (student-cancel)                                                                    | Stripe `cancel_at` = end of the period already paid, request recorded            |
+   | f   | first invoice declined (`pm_card_chargeDeclined`)                                                                     | `failed`, not `past_due`                                                         |
+   | g   | second payment on a paid sign-up                                                                                      | 409 from create-payment-intent, create-subscription and create-checkout-session  |
+   | h   | side effects                                                                                                          | no email sent, no Google Calendar event                                          |
 
    Each scenario seeds its own group and sign-up (service role; the sign-up
    form itself needs reCAPTCHA), creates a confirmed Auth user with the
    sign-up's email and calls the functions with that user's token, as the
-   website does. Every Stripe customer is created on its own **test clock**;
-   the clocks (with their customers and subscriptions) are deleted at the end.
+   website does. The functions find or create the Stripe customer by email,
+   as in production; at the end every customer with one of the run's
+   addresses is deleted (which cancels its subscriptions). Test clocks are not
+   used: Stripe leaves customers on a test clock out of `customers.list`, so
+   the functions would make a second customer and the clock would move
+   nothing (found in run #2).
 
    Scenario c: Stripe's hosted card page needs a browser. The card is saved
    for real (a SetupIntent with `pm_card_visa`), and the page's completion
@@ -74,7 +78,7 @@ secret:
 - Value: the **test-mode** secret key from the Stripe dashboard (Developers →
   API keys, with "Test mode" on): `sk_test_…`. A restricted key (`rk_test_…`)
   works only if it may create customers, products, PaymentIntents,
-  SetupIntents, subscriptions, refunds, Checkout sessions and test clocks, and
+  SetupIntents, subscriptions, refunds and Checkout sessions, delete customers, and
   run `stripe listen`; the plain secret test key is simpler.
 
 Nothing else is needed. The run creates one test product,
@@ -109,6 +113,6 @@ Put the migrations folder back before committing anything.
 
 Add a `test(...)` in `e2e/scenarios/payments.e2e.ts`, named with the next
 letter and what it proves. Seed with `seedGroup` / `seedGroupSignup`, make the
-Stripe customer with `clockCustomer` (so it is cleaned up), call functions
+register its email with `rememberCustomerEmail` (so its Stripe customer is deleted at the end), call functions
 with `callFunction`, and wait for the webhook with `waitForRow`, whose timeout
 message shows the row as it was last seen.
